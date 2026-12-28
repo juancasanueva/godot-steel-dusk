@@ -1,0 +1,67 @@
+class_name UnitCatalog
+extends RefCounted
+## Every vehicle in the game. Armour and penetration are in rough millimetres of steel.
+
+const SCALE := 1.45  ## Vehicles are drawn larger than life so they read from the air.
+
+const ROLE_NAMES := {"scout": "Scout", "ifv": "Infantry fighting vehicle", "mbt": "Main battle tank", "heavy": "Heavy tank",
+	"artillery": "Self-propelled howitzer"}
+
+const UNITS := {
+	"fennek": {"name": "Fennek", "faction": "nato", "role": "scout", "cost": 90, "health": 260, "length": 5.7, "width": 2.5,
+		"armour": {"front": 60, "side": 30, "rear": 25}, "speed": 22.0, "turn": 95.0, "vision": 280.0, "wheeled": true,
+		"weapons": [{"kind": "autocannon", "damage": 11, "penetration": 70, "reload": 0.24, "range": 170.0, "velocity": 300.0, "spread": 0.9, "traverse": 120.0}]},
+	"brdm2": {"name": "BRDM-2", "faction": "russia", "role": "scout", "cost": 85, "health": 250, "length": 5.75, "width": 2.35,
+		"armour": {"front": 55, "side": 30, "rear": 25}, "speed": 21.0, "turn": 95.0, "vision": 270.0, "wheeled": true,
+		"weapons": [{"kind": "autocannon", "damage": 12, "penetration": 75, "reload": 0.26, "range": 165.0, "velocity": 300.0, "spread": 1.0, "traverse": 110.0}]},
+	"bradley": {"name": "M2A3 Bradley", "faction": "nato", "role": "ifv", "cost": 170, "health": 620, "length": 6.6, "width": 3.3,
+		"armour": {"front": 220, "side": 130, "rear": 70}, "speed": 16.5, "turn": 70.0, "vision": 220.0,
+		"weapons": [{"kind": "autocannon", "damage": 24, "penetration": 170, "reload": 0.32, "range": 185.0, "velocity": 320.0, "spread": 0.7, "traverse": 75.0},
+			{"kind": "missile", "damage": 420, "penetration": 900, "reload": 13.0, "range": 235.0, "velocity": 95.0, "spread": 0.0, "traverse": 75.0}]},
+	"bmp3": {"name": "BMP-3", "faction": "russia", "role": "ifv", "cost": 165, "health": 580, "length": 7.1, "width": 3.3,
+		"armour": {"front": 200, "side": 120, "rear": 65}, "speed": 17.5, "turn": 72.0, "vision": 215.0,
+		"weapons": [{"kind": "autocannon", "damage": 23, "penetration": 165, "reload": 0.3, "range": 185.0, "velocity": 320.0, "spread": 0.8, "traverse": 80.0},
+			{"kind": "missile", "damage": 390, "penetration": 860, "reload": 12.0, "range": 230.0, "velocity": 95.0, "spread": 0.0, "traverse": 80.0}]},
+	"leopard2a7": {"name": "Leopard 2A7", "faction": "nato", "role": "mbt", "cost": 280, "health": 1150, "length": 7.7, "width": 3.75,
+		"armour": {"front": 1000, "side": 330, "rear": 130}, "speed": 15.0, "turn": 56.0, "vision": 215.0,
+		"weapons": [{"kind": "cannon", "damage": 235, "penetration": 830, "reload": 5.2, "range": 225.0, "velocity": 330.0, "spread": 0.55, "traverse": 52.0}]},
+	"t90m": {"name": "T-90M", "faction": "russia", "role": "mbt", "cost": 265, "health": 1080, "length": 6.9, "width": 3.75,
+		"armour": {"front": 980, "side": 310, "rear": 120}, "speed": 14.5, "turn": 54.0, "vision": 205.0,
+		"weapons": [{"kind": "cannon", "damage": 240, "penetration": 800, "reload": 5.4, "range": 220.0, "velocity": 325.0, "spread": 0.65, "traverse": 46.0}]},
+	"m1a2": {"name": "M1A2 Abrams", "faction": "nato", "role": "heavy", "cost": 390, "health": 1520, "length": 7.9, "width": 3.7,
+		"armour": {"front": 1100, "side": 380, "rear": 140}, "speed": 13.5, "turn": 50.0, "vision": 210.0,
+		"weapons": [{"kind": "cannon", "damage": 285, "penetration": 880, "reload": 5.8, "range": 230.0, "velocity": 335.0, "spread": 0.5, "traverse": 46.0}]},
+	"t14": {"name": "T-14 Armata", "faction": "russia", "role": "heavy", "cost": 400, "health": 1480, "length": 8.7, "width": 3.6,
+		"armour": {"front": 1120, "side": 370, "rear": 140}, "speed": 14.5, "turn": 52.0, "vision": 215.0,
+		"weapons": [{"kind": "cannon", "damage": 290, "penetration": 870, "reload": 5.6, "range": 230.0, "velocity": 340.0, "spread": 0.55, "traverse": 50.0}]},
+	"pzh2000": {"name": "PzH 2000", "faction": "nato", "role": "artillery", "cost": 330, "health": 520, "length": 7.9, "width": 3.6,
+		"armour": {"front": 110, "side": 80, "rear": 50}, "speed": 11.5, "turn": 38.0, "vision": 150.0,
+		"weapons": [{"kind": "howitzer", "damage": 260, "penetration": 420, "reload": 6.5, "range": 620.0, "minimum": 95.0, "velocity": 120.0, "spread": 7.0, "splash": 15.0, "traverse": 30.0}]},
+	"msta": {"name": "2S19 Msta-S", "faction": "russia", "role": "artillery", "cost": 320, "health": 500, "length": 7.2, "width": 3.6,
+		"armour": {"front": 100, "side": 75, "rear": 50}, "speed": 11.5, "turn": 38.0, "vision": 150.0,
+		"weapons": [{"kind": "howitzer", "damage": 270, "penetration": 420, "reload": 7.0, "range": 600.0, "minimum": 95.0, "velocity": 120.0, "spread": 8.0, "splash": 15.0, "traverse": 28.0}]},
+}
+
+const ROLE_ORDER: Array[String] = ["scout", "ifv", "mbt", "heavy", "artillery"]
+
+const SUPPORTS := {
+	"drone": {"name": "Recon drone", "cost": 60, "cooldown": 25.0, "radius": 170.0, "hint": "Reveals an area for 25 seconds"},
+	"barrage": {"name": "Artillery barrage", "cost": 170, "cooldown": 50.0, "radius": 42.0, "hint": "Ten heavy shells after a short delay"},
+	"airstrike": {"name": "Air strike", "cost": 260, "cooldown": 80.0, "radius": 26.0, "hint": "A jet drops a line of guided bombs"},
+}
+
+const FACTION_NAMES := {"nato": "NATO", "russia": "Russia"}
+const FACTION_COLOURS := {"nato": Color(0.30, 0.64, 1.0), "russia": Color(1.0, 0.35, 0.30)}
+
+
+static func roster(faction: String) -> Array[String]:
+	var out: Array[String] = []
+	for role in ROLE_ORDER:
+		for id: String in UNITS:
+			if UNITS[id].faction == faction and UNITS[id].role == role:
+				out.append(id)
+	return out
+
+
+static func opponent(faction: String) -> String:
+	return "russia" if faction == "nato" else "nato"

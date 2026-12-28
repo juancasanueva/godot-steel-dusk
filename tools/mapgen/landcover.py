@@ -327,7 +327,7 @@ def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int
     _rails(osm, lc, bounds, detail)
     _markings(osm, lc, marked, vertex_use, road, detail)
     _sports(groups.get("pitch", []), osm, lc, detail)
-    _parked_cars(groups.get("parking", []), lc, marked, vertex_use, road, detail, rng)
+    _parked_cars(groups.get("parking", []), lc, marked, vertex_use, road, detail, rng, kind)
     lc.green = shapely.union_all(green) if green else Polygon()
     return lc
 
@@ -439,7 +439,7 @@ def _sports(pitches: list[Feature], osm: OsmData, lc: Landcover, detail) -> None
         lc.layers.append(Layer("pitch_paint", 0.245, paint, COL["mark"], MARKING, detail=True))
 
 
-def _parked_cars(parkings, lc: Landcover, marked, vertex_use, road, detail, rng) -> None:
+def _parked_cars(parkings, lc: Landcover, marked, vertex_use, road, detail, rng, kind) -> None:
     shapely.prepare(road)
     bay_lines = []
     for poly in parkings:
@@ -455,6 +455,8 @@ def _parked_cars(parkings, lc: Landcover, marked, vertex_use, road, detail, rng)
     shapely.prepare(clear)
     for line, width, tags in marked:
         if tags["highway"] not in {"residential", "tertiary", "living_street", "secondary", "unclassified"} or width < 6.4:
+            continue
+        if kind == "fields" and tags["highway"] not in {"residential", "living_street"}:
             continue
         d = 5.0
         while d < line.length - 4:

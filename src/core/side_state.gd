@@ -1,0 +1,56 @@
+class_name SideState
+extends RefCounted
+## Supply, tickets and battle statistics of one faction.
+
+const START_SUPPLY := 420.0
+const START_TICKETS := 600.0
+const BASE_INCOME := 4.2
+const POINT_INCOME := 1.9
+const BLEED := 0.62
+const TICKETS_PER_COST := 0.11
+const UNIT_LIMIT := 20
+
+var faction: String
+var supply := START_SUPPLY
+var tickets := START_TICKETS
+var income_factor := 1.0
+var cooldowns := {}
+var kills := 0
+var losses := 0
+var damage_dealt := 0.0
+
+
+func _init(side: String) -> void:
+	faction = side
+
+
+func income(points: int) -> float:
+	return (BASE_INCOME + POINT_INCOME * points) * income_factor
+
+
+func earn(points: int, delta: float) -> void:
+	supply = minf(supply + income(points) * delta, 2000.0)
+	for id: String in cooldowns.keys():
+		cooldowns[id] -= delta
+		if cooldowns[id] <= 0.0:
+			cooldowns.erase(id)
+
+
+func spend(amount: float) -> bool:
+	if amount > supply:
+		return false
+	supply -= amount
+	return true
+
+
+func lose_unit(cost: float) -> void:
+	losses += 1
+	tickets = maxf(tickets - cost * TICKETS_PER_COST, 0.0)
+
+
+static func bleed(first: SideState, second: SideState, first_points: int, second_points: int, delta: float) -> void:
+	var lead := first_points - second_points
+	if lead > 0:
+		second.tickets = maxf(second.tickets - lead * BLEED * delta, 0.0)
+	elif lead < 0:
+		first.tickets = maxf(first.tickets + lead * BLEED * delta, 0.0)

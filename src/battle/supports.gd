@@ -1,0 +1,204 @@
+class_name Supports
+extends Node3D
+## Off-map help: recon drone, artillery barrage and air strike.
+
+const DRONE_TIME := 25.0
+const JET_SPEED := 250.0
+const JET_HEIGHT := 62.0
+const CRASH := {"kind": "howitzer", "damage": 260, "penetration": 300, "splash": 14.0}
+const SHELL := {"kind": "howitzer", "damage": 300, "penetration": 480, "splash": 15.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
+const BOMB := {"kind": "howitzer", "damage": 620, "penetration": 900, "splash": 21.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
+
+var battle: Battle
+
+var flyers: Array[Flyer] = []
+
+var _events: Array[Dictionary] = []
+var _zones: Array[Dictionary] = []
+
+
+func ready_in(side: String, id: String) -> float:
+	return battle.sides[side].cooldowns.get(id, 0.0)
+
+
+func can_call(side: String, id: String) -> bool:
+	return not battle.over and ready_in(side, id) <= 0.0 and battle.sides[side].supply >= UnitCatalog.SUPPORTS[id].cost
+
+
+func call_in(side: String, id: String, at: Vector3) -> bool:
+	if not can_call(side, id):
+		return false
+	var def: Dictionary = UnitCatalog.SUPPORTS[id]
+	battle.sides[side].spend(def.cost)
+	battle.sides[side].cooldowns[id] = def.cooldown
+	at = battle.data.on_ground(at)
+	match id:
+		"drone":
+			_launch_drone(side, at)
+		"barrage":
+			_zone(side, at, def.radius, 7.5)
+			for i in 10:
+				var offset: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * def.radius * 0.9
+				_events.append({"time": 2.6 + i * 0.42 + randf() * 0.2, "side": side, "at": at + Vector3(offset.x, 0, offset.y), "weapon": SHELL})
+			battle.sound.at("howitzer", battle.bases[side], 0.0)
+		"airstrike":
+			_zone(side, at, def.radius, 5.5)
+			_launch_jet(side, at)
+	if side != battle.player and battle.player != "":
+		battle.notice.emit("Enemy %s incoming" % def.name.to_lower(), side)
+	return true
+
+
+func _zone(side: String, at: Vector3, radius: float, time: float) -> void:
+	var ring := Fx.make_ring(2, radius, UnitCatalog.FACTION_COLOURS[side] if side == battle.player else Color(1.0, 0.4, 0.25))
+	ring.position = at + Vector3.UP * 1.2
+	add_child(ring)
+	_zones.append({"node": ring, "time": time})
+
+
+func _model(id: String, side: String, factor: float) -> VehicleView:
+	var view := VehicleView.new()
+	add_child(view)
+	view.setup(id, UnitCatalog.FACTION_COLOURS[side], factor)
+	return view
+
+
+func _launch_drone(side: String, at: Vector3) -> void:
+	var drone := _flyer("drone", "drone", side, 2.4, 60.0)
+	drone.view.position = battle.bases[side] + Vector3.UP * 60.0
+	drone.goal = at
+	drone.time = DRONE_TIME
+	battle.sound.at("drone", at, -6.0)
+
+
+func _launch_jet(side: String, at: Vector3) -> void:
+	var way: Vector3 = (at - battle.bases[side])
+	way.y = 0.0
+	way = way.normalized() if way.length() > 1.0 else Vector3.RIGHT
+	var jet := _flyer("jet", "f35" if side == "nato" else "su34", side, 1.5, 200.0)
+	jet.view.rotation.y = atan2(-way.x, -way.z)
+	jet.goal = at
+	jet.way = way
+	jet.along = -620.0
+	jet.view.position = at + way * jet.along + Vector3.UP * JET_HEIGHT
+
+
+func _flyer(kind: String, model: String, side: String, factor: float, health: float) -> Flyer:
+	var flyer := Flyer.new()
+	flyer.kind = kind
+	flyer.side = side
+	flyer.health = health
+	flyer.view = _model(model, side, factor)
+	flyers.append(flyer)
+	return flyer
+
+
+func eyes(side: String) -> Array:
+	var out := []
+	for flyer in flyers:
+		if flyer.kind == "drone" and flyer.side == side and flyer.alive:
+			out.append([flyer.view.position, UnitCatalog.SUPPORTS.drone.radius])
+	return out
+
+
+## Closest jet or drone of a side, or null.
+func nearest_flyer(side: String, from: Vector3, reach: float) -> Flyer:
+	var best: Flyer = null
+	for flyer in flyers:
+		if flyer.side != side or not flyer.alive:
+			continue
+		var distance := from.distance_to(flyer.view.position)
+		if distance < reach:
+			reach = distance
+			best = flyer
+	return best
+
+
+func shot_at(flyer: Flyer, damage: float) -> void:
+	if not flyer.suffer(damage):
+		return
+	flyer.velocity = flyer.way * JET_SPEED * 0.55
+	battle.notice.emit("%s shot down" % ("Jet" if flyer.kind == "jet" else "Drone"), UnitCatalog.opponent(flyer.side))
+
+
+func tick(delta: float) -> void:
+	for i in range(flyers.size() - 1, -1, -1):
+		var flyer := flyers[i]
+		var done := false
+		if not flyer.alive:
+			done = _fall(flyer, delta)
+		elif flyer.kind == "drone":
+			done = _patrol(flyer, delta)
+		else:
+			done = _attack_run(flyer, delta)
+		if done:
+			flyer.alive = false
+			flyer.view.queue_free()
+			flyers.remove_at(i)
+	for i in range(_events.size() - 1, -1, -1):
+		var event := _events[i]
+		event.time -= delta
+		if event.time <= 0.0:
+			_events.remove_at(i)
+			var from: Vector3 = event.at + Vector3(30 if event.side == "russia" else -30, 170, 0)
+			_drop(event.side, SHELL, from, event.at, 210.0)
+	for i in range(_zones.size() - 1, -1, -1):
+		_zones[i].time -= delta
+		if _zones[i].time <= 0.0:
+			_zones[i].node.queue_free()
+			_zones.remove_at(i)
+
+
+func _drop(side: String, weapon: Dictionary, from: Vector3, to: Vector3, velocity: float) -> void:
+	var shell := weapon.duplicate()
+	shell.faction = side
+	shell.velocity = velocity
+	battle.shells.launch(null, shell, from, to, null)
+
+
+func _patrol(drone: Flyer, delta: float) -> bool:
+	drone.time -= delta
+	drone.angle += delta * 0.5
+	var view := drone.view
+	var post := drone.goal + Vector3(cos(drone.angle) * 34.0, 46.0, sin(drone.angle) * 34.0)
+	var before := view.position
+	view.position = view.position.move_toward(post, delta * 95.0)
+	var way: Vector3 = view.position - before
+	if Vector2(way.x, way.z).length() > 0.01:
+		view.rotation.y = lerp_angle(view.rotation.y, atan2(-way.x, -way.z), delta * 4.0)
+	for unit in battle.units:
+		if unit.faction != drone.side and Vector2(unit.position.x - view.position.x, unit.position.z - view.position.z).length() < UnitCatalog.SUPPORTS.drone.radius:
+			unit.seen_until[drone.side] = battle.clock + 1.0
+	return drone.time <= 0.0
+
+
+func _attack_run(jet: Flyer, delta: float) -> bool:
+	jet.along += delta * JET_SPEED
+	var climb := maxf(jet.along - 60.0, 0.0)
+	jet.view.position = jet.goal + jet.way * jet.along + Vector3.UP * (JET_HEIGHT + climb * climb * 0.0009)
+	jet.view.rotation.x = clampf(climb * 0.0012, 0.0, 0.5)
+	if not jet.heard and jet.along > -330.0:
+		jet.heard = true
+		battle.sound.at("jet", jet.goal, 5.0)
+	while jet.dropped < 5 and jet.along > -95.0 + jet.dropped * 14.0:
+		_drop(jet.side, BOMB, jet.view.position, battle.data.on_ground(jet.goal + jet.way * (jet.dropped - 2) * 14.0), 110.0)
+		jet.dropped += 1
+	return jet.along > 900.0
+
+
+## Shot down: trail smoke to the ground and blow up.
+func _fall(flyer: Flyer, delta: float) -> bool:
+	var view := flyer.view
+	flyer.velocity.y -= 26.0 * delta
+	view.position += flyer.velocity * delta
+	view.rotate_object_local(Vector3.BACK, 3.0 * delta)
+	view.rotation.x = lerpf(view.rotation.x, -0.5, delta)
+	battle.fx.smoke(view.position, 1.6, Color(0.16, 0.13, 0.17), 1.0)
+	battle.fx.flame(view.position, 1.2)
+	if view.position.y > battle.data.height(view.position.x, view.position.z) + 2.0:
+		return false
+	if flyer.kind == "jet":
+		battle.burst(view.position, CRASH, null, flyer.side)
+	else:
+		battle.fx.explosion(view.position, 0.7)
+	return true

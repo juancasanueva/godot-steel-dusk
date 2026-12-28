@@ -1,0 +1,179 @@
+class_name Commander
+extends RefCounted
+## Plays one side: buys vehicles, sends groups to points, calls support and pulls damaged vehicles back.
+
+const LEVELS := [
+	{"think": 4.0, "income": 0.75, "retreat": false, "supports": 0.15},
+	{"think": 2.4, "income": 1.0, "retreat": true, "supports": 0.5},
+	{"think": 1.4, "income": 1.3, "retreat": true, "supports": 1.0},
+]
+const MIX := {"scout": 1.0, "ifv": 3.0, "mbt": 5.0, "heavy": 2.6, "artillery": 1.6, "sam": 0.35, "helicopter": 1.8}
+
+var _battle: Battle
+var _side: String
+var _level: Dictionary
+var _wait := 2.0
+var _saving := ""
+var _missions := {}  ## Unit instance id to point index.
+
+
+func _init(battle: Battle, side: String, difficulty: int) -> void:
+	_battle = battle
+	_side = side
+	_level = LEVELS[clampi(difficulty, 0, 2)]
+	battle.sides[side].income_factor = _level.income
+
+
+func tick(delta: float) -> void:
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	_wait = _level.think * randf_range(0.8, 1.2)
+	_buy()
+	_command()
+	if randf() < _level.supports:
+		_support()
+
+
+func _buy() -> void:
+	if _saving == "":
+		_saving = _next_purchase()
+	if _saving != "" and _battle.can_deploy(_saving):
+		_battle.deploy(_saving)
+		_saving = ""
+
+
+func _next_purchase() -> String:
+	var have := {}
+	for unit in _battle.units:
+		if unit.faction == _side:
+			have[unit.def.role] = have.get(unit.def.role, 0) + 1
+	var rivals := {}
+	for unit in _battle.units:
+		if unit.faction != _side:
+			rivals[unit.def.role] = rivals.get(unit.def.role, 0) + 1
+	var best := ""
+	var best_need := -INF
+	for id in UnitCatalog.roster(_side):
+		var role: String = UnitCatalog.UNITS[id].role
+		var want: float = MIX[role]
+		if role == "sam":
+			want += rivals.get("helicopter", 0) * 2.4
+		elif role == "helicopter":
+			want /= 1.0 + rivals.get("sam", 0) * 1.3
+		var need: float = want / (have.get(role, 0) + 0.7) * randf_range(0.7, 1.3)
+		if need > best_need:
+			best_need = need
+			best = id
+	return best
+
+
+func _command() -> void:
+	var idle: Array[Unit] = []
+	var load_ := {}
+	for unit in _battle.units:
+		if unit.faction != _side:
+			continue
+		var key := unit.get_instance_id()
+		if _level.retreat and unit.health < unit.max_health * (0.45 if unit.airborne else 0.28) and not _battle.is_friendly_ground(unit):
+			_missions.erase(key)
+			unit.command_move(_battle.navigator.formation(_battle.bases[_side], 9, 13.0)[randi() % 9])
+			continue
+		if unit.health < unit.max_health * 0.7 and _battle.is_friendly_ground(unit) and unit.target == null and _level.retreat:
+			continue
+		if unit.airborne:
+			_hunt(unit)
+			continue
+		if unit.is_moving() and _missions.has(key) and _needs_us(_battle.points[_missions[key]]):
+			load_[_missions[key]] = load_.get(_missions[key], 0) + 1
+		elif unit.target == null or not _missions.has(key):
+			idle.append(unit)
+	for unit in idle:
+		var at := unit.get_instance_id()
+		var pick := _choose_point(unit, load_)
+		if pick < 0:
+			continue
+		load_[pick] = load_.get(pick, 0) + 1
+		if _missions.get(at, -1) == pick and unit.position.distance_to(_battle.points[pick].position) < CapturePoint.RADIUS:
+			continue
+		_missions[at] = pick
+		var goal := _battle.points[pick].position
+		if unit.def.role in ["artillery", "sam"]:
+			var behind := 210.0 if unit.def.role == "artillery" else 75.0
+			goal = goal.lerp(_battle.bases[_side], clampf(behind / maxf(goal.distance_to(_battle.bases[_side]), 1.0), 0.0, 1.0))
+		var slots := _battle.navigator.formation(goal, 8, 12.0)
+		unit.command_move(slots[load_[pick] % slots.size()], unit.def.role != "scout")
+
+
+## Helicopters look for something worth a missile and keep away from air defences.
+func _hunt(unit: Unit) -> void:
+	if unit.target or (unit.is_moving() and randf() < 0.6):
+		return
+	var best: Unit = null
+	var best_score := 0.0
+	for enemy in _battle.units:
+		if enemy.faction == _side or enemy.airborne or not _battle.sees(_side, enemy):
+			continue
+		var score: float = enemy.def.cost / (120.0 + unit.position.distance_to(enemy.position))
+		for guard in _battle.units:
+			if guard.faction != _side and guard.def.has("radar") and _battle.sees(_side, guard) and guard.position.distance_to(enemy.position) < 260.0:
+				score *= 0.35
+		if score > best_score:
+			best_score = score
+			best = enemy
+	if best:
+		unit.command_move(best.position, true)
+	else:
+		unit.command_move(_battle.points[_choose_point(unit, {})].position + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60)), true)
+
+
+func _needs_us(point: CapturePoint) -> bool:
+	return point.owner != _side or point.progress < 1.0 or point.contested
+
+
+func _choose_point(unit: Unit, load_: Dictionary) -> int:
+	var best := -1
+	var best_score := INF
+	for i in _battle.points.size():
+		var point := _battle.points[i]
+		var score := unit.position.distance_to(point.position)
+		score += load_.get(i, 0) * 130.0
+		if not _needs_us(point):
+			score += 420.0 + point.position.distance_to(_battle.bases[_side]) * -0.35
+		if point.owner == UnitCatalog.opponent(_side):
+			score -= 90.0
+		score += _threat(point.position) * (45.0 if unit.def.role in ["heavy", "mbt"] else 110.0)
+		score *= randf_range(0.88, 1.12)
+		if score < best_score:
+			best_score = score
+			best = i
+	return best
+
+
+func _threat(at: Vector3) -> int:
+	var total := 0
+	for enemy in _battle.units:
+		if enemy.faction != _side and _battle.sees(_side, enemy) and enemy.position.distance_to(at) < 130.0:
+			total += 1
+	return total
+
+
+func _support() -> void:
+	var best: Unit = null
+	var crowd := 1
+	for enemy in _battle.units:
+		if enemy.faction == _side or not _battle.sees(_side, enemy) or enemy.speed > 5.0:
+			continue
+		var near := 0
+		for other in _battle.units:
+			if other.position.distance_to(enemy.position) < 34.0:
+				near += 1 if other.faction != _side else -2
+		if near > crowd:
+			crowd = near
+			best = enemy
+	if best == null:
+		return
+	if crowd >= 3 and _battle.supports.can_call(_side, "airstrike"):
+		_battle.supports.call_in(_side, "airstrike", best.position)
+	elif _battle.supports.can_call(_side, "barrage"):
+		_battle.supports.call_in(_side, "barrage", best.position)

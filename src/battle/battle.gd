@@ -1,0 +1,583 @@
+class_name Battle
+extends Node3D
+## Runs one battle: owns units, points, both sides and the rules that connect them.
+
+signal unit_added(unit: Unit)
+signal unit_lost(unit: Unit, killer: Unit)
+signal promoted(unit: Unit)
+signal point_changed(point: CapturePoint, change: String)
+signal ended(winner: String)
+signal notice(text: String, side: String)
+signal floated(at: Vector3, text: String, colour: Color)
+
+const DEPLOY_DELAY := 1.1
+const HQ_RADIUS := 62.0
+const WRECK_TIME := 38.0
+const SEEN_FOR := 1.6
+const FLARES_WORK := 0.28  ## Chance that decoys fool a SAM.
+
+var data: MapData
+var world: MapWorld
+var navigator: Navigator
+var fx: Fx
+var sound: AudioBank
+var shells: Shells
+var supports: Supports
+var fog: FogOfWar
+var units: Array[Unit] = []
+var points: Array[CapturePoint] = []
+var sides := {}
+var player := "nato"  ## Empty when both sides are played by commanders.
+var bases := {}
+var clock := 0.0
+var over := false
+var commanders: Array[Commander] = []
+
+var _markers: Array[PointMarker] = []
+var _wrecks: Array[Dictionary] = []
+var _turrets: Array[Dictionary] = []
+var _deploy_wait := {"nato": 0.0, "russia": 0.0}
+var _lines := {}
+
+
+func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank) -> void:
+	world = map_world
+	data = world.data
+	player = faction
+	sound = audio
+	navigator = Navigator.new(data)
+	fx = Fx.new()
+	fx.data = data
+	add_child(fx)
+	shells = Shells.new()
+	shells.battle = self
+	add_child(shells)
+	supports = Supports.new()
+	supports.battle = self
+	add_child(supports)
+	fog = FogOfWar.new(data.play)
+	for side: String in ["nato", "russia"]:
+		sides[side] = SideState.new(side)
+		var at: Array = data.meta.spawns[side]
+		bases[side] = data.on_ground(Vector3(at[0], 0, at[1]))
+		var marker := PointMarker.new()
+		add_child(marker)
+		marker.setup(data, bases[side], HQ_RADIUS * 0.7)
+		marker.show_state(side, side, 1.0)
+	for entry: Dictionary in data.meta.objectives:
+		var point := CapturePoint.new()
+		point.id = entry.id
+		point.title = entry.name
+		point.position = data.on_ground(Vector3(entry.x, 0, entry.z))
+		points.append(point)
+		var marker := PointMarker.new()
+		add_child(marker)
+		marker.setup(data, point.position, CapturePoint.RADIUS)
+		_markers.append(marker)
+	for side: String in ["nato", "russia"]:
+		if side != player:
+			commanders.append(Commander.new(self, side, difficulty))
+	for side: String in ["nato", "russia"]:
+		_opening_force(side)
+	if player == "":
+		fog.reveal_all()
+
+
+func _opening_force(side: String) -> void:
+	var roster := UnitCatalog.roster(side)
+	var force: Array[String] = [roster[2], roster[2], roster[1], roster[1], roster[0]]
+	var slots := navigator.formation(bases[side], force.size(), 15.0)
+	for i in force.size():
+		_spawn(force[i], slots[i])
+
+
+func _spawn(id: String, at: Vector3) -> Unit:
+	var unit := Unit.new()
+	add_child(unit)
+	var side: String = UnitCatalog.UNITS[id].faction
+	unit.setup(self, id, at, -PI / 2 if side == "nato" else PI / 2)
+	unit.spotted = side == player or player == ""
+	unit.visible = true
+	units.append(unit)
+	unit_added.emit(unit)
+	return unit
+
+
+func _process(delta: float) -> void:
+	if data == null:
+		return
+	delta = minf(delta, 0.05)
+	clock += delta
+	navigator.tick()
+	world.damage.tick(delta)
+	for unit: Unit in units.duplicate():
+		if unit.alive:
+			unit.tick(delta)
+	shells.tick(delta)
+	supports.tick(delta)
+	_bury_the_dead()
+	_tick_wrecks(delta)
+	if not over:
+		_tick_points(delta)
+		for commander in commanders:
+			commander.tick(delta)
+	for side: String in _deploy_wait:
+		_deploy_wait[side] = maxf(_deploy_wait[side] - delta, 0.0)
+	if player != "":
+		for unit in units:
+			unit.spotted = unit.faction == player or unit.seen_until[player] > clock
+		fog.tick(delta, _eyes())
+
+
+func _exit_tree() -> void:
+	if navigator:
+		navigator.finish()
+
+
+func _eyes() -> Array:
+	var eyes := [[bases[player], 130.0]]
+	for unit in units:
+		if unit.faction == player:
+			eyes.append([unit.position, unit.def.vision])
+	for point in points:
+		if point.owner == player:
+			eyes.append([point.position, 95.0])
+	eyes.append_array(supports.eyes(player))
+	return eyes
+
+
+# --- Points and victory -----------------------------------------------------
+
+func _tick_points(delta: float) -> void:
+	var held := held_points()
+	for side: String in sides:
+		sides[side].earn(held[side], delta)
+	SideState.bleed(sides.nato, sides.russia, held.nato, held.russia, delta)
+	for i in points.size():
+		var present := {"nato": 0, "russia": 0}
+		for unit in units:
+			if unit.alive and not unit.airborne and Vector2(unit.position.x - points[i].position.x, unit.position.z - points[i].position.z).length() < CapturePoint.RADIUS:
+				present[unit.faction] += 1
+		var change := points[i].advance(present, delta)
+		_markers[i].show_state(points[i].owner, points[i].taking, points[i].progress)
+		if change != "":
+			point_changed.emit(points[i], change)
+			if change != "neutral":
+				notice.emit("%s captured %s" % [UnitCatalog.FACTION_NAMES[change], points[i].title], change)
+				if player != "":
+					sound.ui("captured" if change == player else "lost")
+	for side: String in sides:
+		var crushed: bool = sides[side].tickets <= 0.0
+		if crushed:
+			_finish(UnitCatalog.opponent(side))
+			return
+
+
+func held_points() -> Dictionary:
+	var out := {"nato": 0, "russia": 0}
+	for point in points:
+		if point.owner != "":
+			out[point.owner] += 1
+	return out
+
+
+func _finish(winner: String) -> void:
+	over = true
+	ended.emit(winner)
+
+
+# --- Reinforcements ---------------------------------------------------------
+
+func count(side: String) -> int:
+	var total := 0
+	for unit in units:
+		if unit.faction == side and unit.alive:
+			total += 1
+	return total
+
+
+func can_deploy(id: String) -> bool:
+	var def: Dictionary = UnitCatalog.UNITS[id]
+	return not over and sides[def.faction].supply >= def.cost and count(def.faction) < SideState.UNIT_LIMIT and _deploy_wait[def.faction] <= 0.0
+
+
+func deploy(id: String) -> Unit:
+	if not can_deploy(id):
+		return null
+	var def: Dictionary = UnitCatalog.UNITS[id]
+	sides[def.faction].spend(def.cost)
+	_deploy_wait[def.faction] = DEPLOY_DELAY
+	var at: Vector3 = bases[def.faction]
+	for slot in navigator.formation(at, 24, 14.0):
+		var free := true
+		for unit in units:
+			if unit.position.distance_to(slot) < 11.0:
+				free = false
+				break
+		if free:
+			at = slot
+			break
+	return _spawn(id, at)
+
+
+# --- Seeing -----------------------------------------------------------------
+
+func sees(side: String, unit: Unit) -> bool:
+	return unit.faction == side or unit.seen_until[side] > clock
+
+
+func _clear(from: Vector3, to: Vector3) -> bool:
+	return data.building_between(from, to, world.damage.collapsed) == 0
+
+
+func clear_shot(shooter: Unit, enemy: Unit) -> bool:
+	var key := shooter.get_instance_id() * 100003 + enemy.get_instance_id()
+	var known: Array = _lines.get(key, [])
+	if not known.is_empty() and known[0] > clock:
+		return known[1]
+	if _lines.size() > 1500:
+		_lines.clear()
+	var open := _clear(shooter.position + Vector3.UP * shooter.aim_height(), enemy.aim_point())
+	_lines[key] = [clock + 0.25, open]
+	return open
+
+
+## Refresh which enemies this unit can see right now.
+func look_around(unit: Unit) -> void:
+	var rival := UnitCatalog.opponent(unit.faction)
+	for enemy in units:
+		if enemy.faction != rival or not enemy.alive or enemy.seen_until[unit.faction] > clock + SEEN_FOR * 0.6:
+			continue
+		var distance := unit.position.distance_to(enemy.position)
+		var on_radar: bool = enemy.airborne and distance < unit.def.get("radar", 0.0)
+		if on_radar or (distance < unit.def.vision and (distance < 40.0 or clear_shot(unit, enemy))):
+			enemy.seen_until[unit.faction] = clock + SEEN_FOR
+
+
+func pick_target(unit: Unit) -> Unit:
+	var best: Unit = null
+	var best_score := INF
+	for enemy in units:
+		if enemy.faction == unit.faction or not enemy.alive or not sees(unit.faction, enemy):
+			continue
+		var weapon := unit.weapon_for(enemy)
+		if weapon.is_empty():
+			continue
+		var distance := unit.position.distance_to(enemy.position)
+		if distance > weapon.range or distance < weapon.get("minimum", 0.0):
+			continue
+		var score := distance + enemy.health / enemy.max_health * 40.0
+		var travel := (enemy.position - unit.position).normalized()
+		var plate := Ballistics.plate(enemy.def.armour, Ballistics.facing(enemy.forward(), travel))
+		if not unit.def.weapons.any(func(w: Dictionary) -> bool: return Ballistics.damage(1.0, w.penetration, plate) > 0.0):
+			score += 160.0
+		if unit.airborne and enemy.def.has("radar"):
+			score -= 60.0
+		if enemy == unit.target:
+			score -= 35.0
+		if score < best_score and (weapon.kind in ["howitzer", "sam"] or clear_shot(unit, enemy)):
+			best_score = score
+			best = enemy
+	return best
+
+
+# --- Shooting ---------------------------------------------------------------
+
+func fire(unit: Unit, weapon: Dictionary, target: Unit) -> void:
+	var from := unit.view.launch_position() if weapon.kind == "missile" else unit.view.muzzle_position()
+	var distance := from.distance_to(target.position)
+	var aim := target.aim_point()
+	if not weapon.kind in ["missile", "sam"]:
+		aim += (target.flight.velocity if target.airborne else target.forward() * target.speed) * (distance / weapon.velocity)
+		var error := deg_to_rad(weapon.spread) * distance * (1.0 + minf(absf(unit.speed) / 14.0, 0.9)) / (1.0 + unit.rank * 0.15)
+		if weapon.kind == "howitzer":
+			error = weapon.spread * (0.5 + distance / weapon.range)
+			aim = data.on_ground(aim)
+		aim += Vector3(randfn(0.0, 0.5), randfn(0.0, 0.18) if weapon.kind != "howitzer" else 0.0, randfn(0.0, 0.5)) * error
+	shells.launch(unit, weapon, from, aim, target, weapon.kind == "sam" and randf() < FLARES_WORK)
+	unit.seen_until[UnitCatalog.opponent(unit.faction)] = maxf(unit.seen_until[UnitCatalog.opponent(unit.faction)],
+		clock + (2.4 if _heard(unit) else 0.0))
+	if not unit.spotted:
+		return
+	var way := (aim - from).normalized() if weapon.kind != "howitzer" else (unit.forward() + Vector3.UP).normalized()
+	match String(weapon.kind):
+		"cannon":
+			fx.muzzle(from, way, 1.25)
+			sound.at("cannon", from, 0.0)
+		"howitzer":
+			fx.muzzle(from, way, 1.6)
+			sound.at("howitzer", from, 2.0)
+		"missile", "sam":
+			fx.muzzle(from, way, 0.6)
+			sound.at("missile", from, -2.0)
+		_:
+			fx.muzzle(from, way, 0.36)
+			sound.at("autocannon", from, -7.0)
+
+
+func fire_at_flyer(unit: Unit, weapon: Dictionary, flyer: Flyer) -> void:
+	var from := unit.view.muzzle_position()
+	shells.launch(unit, weapon, from, flyer.aim_point(), flyer, randf() < FLARES_WORK)
+	if unit.spotted:
+		fx.muzzle(from, Vector3.UP, 0.7)
+		sound.at("missile", from, 0.0)
+
+
+## A SAM reached its target.
+func intercept(victim: Object, weapon: Dictionary, shooter: Unit, at: Vector3, travel: Vector3) -> void:
+	if victim is Unit:
+		strike(victim, weapon, shooter, "", travel, at, 0.0)
+	elif victim is Flyer:
+		fx.explosion(at, 1.1, false)
+		sound.at("explosion", at, 1.0)
+		supports.shot_at(victim, weapon.damage)
+
+
+## A shot gives the position away to anyone reasonably close.
+func _heard(unit: Unit) -> bool:
+	for enemy in units:
+		if enemy.faction != unit.faction and enemy.position.distance_to(unit.position) < enemy.def.vision * 1.15:
+			return true
+	return false
+
+
+func strike(unit: Unit, weapon: Dictionary, shooter: Unit, _side: String, travel: Vector3, at: Vector3, distance: float) -> void:
+	if weapon.has("splash"):
+		burst(at, weapon, shooter, _side)
+		return
+	var side := Ballistics.facing(unit.forward(), travel)
+	var penetration: float = weapon.penetration if weapon.kind == "missile" else Ballistics.penetration_at(weapon.penetration, distance, weapon.range)
+	var amount := Ballistics.damage(weapon.damage, penetration, Ballistics.plate(unit.def.armour, side))
+	var big: bool = weapon.kind != "autocannon"
+	if unit.spotted:
+		if amount <= 0.0:
+			fx.sparks(at, 9 if big else 3, 20.0, Color(1.0, 0.9, 0.6))
+			sound.at("ricochet", at, -4.0 if big else -14.0)
+			if big and _concerns_player(unit, shooter):
+				floated.emit(at, "BOUNCE", Color(0.85, 0.85, 0.95))
+		else:
+			fx.sparks(at, 16 if big else 4, 18.0)
+			if big:
+				fx.explosion(at, 0.75, false)
+				sound.at("hit", at, 0.0)
+				if _concerns_player(unit, shooter):
+					floated.emit(at, "-%d%s" % [int(amount), "  FLANK" if side != Ballistics.Facing.FRONT else ""],
+						Color(1.0, 0.78, 0.35) if unit.faction != player else Color(1.0, 0.45, 0.4))
+	_wound(unit, amount, shooter)
+
+
+func _concerns_player(unit: Unit, shooter: Unit) -> bool:
+	return player != "" and (unit.faction == player or (is_instance_valid(shooter) and shooter.faction == player))
+
+
+func _wound(unit: Unit, amount: float, shooter: Unit) -> void:
+	if amount <= 0.0 or not unit.alive:
+		return
+	var real := minf(amount, unit.health)
+	unit.suffer(amount, shooter)
+	if is_instance_valid(shooter) and shooter.faction != unit.faction:
+		shooter.credit(real)
+		sides[shooter.faction].damage_dealt += real
+	if not unit.alive:
+		unit.set_meta("killer", shooter if is_instance_valid(shooter) else null)
+
+
+func burst(at: Vector3, weapon: Dictionary, shooter: Unit, side: String) -> void:
+	var radius: float = weapon.get("splash", 6.0)
+	at = data.on_ground(at)
+	if player == "" or _visible_spot(at):
+		fx.explosion(at, radius / 8.5)
+		sound.at("explosion", at, 2.0)
+	for unit in units:
+		if not unit.alive or (unit.faction == side and weapon.get("safe", false)):
+			continue
+		var gap := maxf(unit.position.distance_to(at) - unit.radius * 0.6, 0.0)
+		var amount := Ballistics.splash(weapon.damage, gap, radius)
+		if amount > 0.0:
+			_wound(unit, Ballistics.damage(amount, weapon.penetration, unit.def.armour.rear), shooter)
+	world.props.crush(at, radius * 0.7, Vector3.ZERO)
+	for n in 5:
+		var a := TAU * n / 5.0
+		var p := at + (Vector3(cos(a), 0, sin(a)) * radius * 0.6 if n > 0 else Vector3.ZERO)
+		var id := data.building_at(p)
+		if id > 0:
+			_damage_building(id, weapon.damage * 0.45)
+
+
+func _visible_spot(at: Vector3) -> bool:
+	for eye: Array in _eyes():
+		if eye[0].distance_to(at) < eye[1] + 60.0:
+			return true
+	return false
+
+
+func miss(at: Vector3, weapon: Dictionary) -> void:
+	if weapon.has("splash"):
+		return
+	if weapon.kind == "autocannon":
+		fx.dust(at, 0.9, Vector3.UP * 3.0, Color(0.6, 0.5, 0.48))
+	else:
+		fx.explosion(at, 0.7)
+		sound.at("impact", at, -3.0)
+
+
+func hit_building(id: int, at: Vector3, weapon: Dictionary) -> void:
+	if weapon.kind == "autocannon":
+		fx.dust(at, 0.8, Vector3.UP * 1.5, Color(0.72, 0.62, 0.60))
+	else:
+		fx.explosion(at, 0.8, false)
+		fx.debris(at, 8, 9.0, Color(0.55, 0.45, 0.42), 0.6)
+		sound.at("impact", at, 0.0)
+	_damage_building(id, weapon.damage)
+
+
+func _damage_building(id: int, amount: float) -> void:
+	if not world.damage.hit(id, amount):
+		return
+	var centre := Vector3(data.building_value(id, MapData.Building.X), data.building_value(id, MapData.Building.GROUND), data.building_value(id, MapData.Building.Z))
+	fx.collapse(centre, data.building_value(id, MapData.Building.RADIUS), data.building_value(id, MapData.Building.TOP))
+	sound.at("collapse", centre, 4.0)
+	navigator.open_building(id)
+
+
+func crush(unit: Unit, at: Vector3) -> void:
+	for hit in world.props.crush(at, unit.def.width * 0.5 * UnitCatalog.SCALE, unit.forward() * signf(unit.speed)):
+		if not unit.spotted:
+			continue
+		var kind: String = hit.kind
+		if kind.begins_with("car"):
+			fx.sparks(hit.position + Vector3.UP, 8, 9.0)
+			fx.debris(hit.position + Vector3.UP, 6, 7.0, Color(0.5, 0.5, 0.56), 0.35)
+			sound.at("crush", hit.position, -2.0)
+		elif kind.begins_with("tree") or kind == "bush":
+			for i in 5:
+				fx.dust(hit.position + Vector3.UP * (1.0 + i * 0.7), 1.1, Vector3.UP * 1.5, Color(0.16, 0.36, 0.15))
+			sound.at("branch", hit.position, -9.0)
+		else:
+			fx.sparks(hit.position + Vector3.UP * 3.0, 10, 8.0, Color(1.0, 0.85, 0.5))
+			sound.at("crush", hit.position, -8.0)
+
+
+# --- Movement help ----------------------------------------------------------
+
+func separation(unit: Unit) -> Vector3:
+	var push := Vector3.ZERO
+	for other in units:
+		if other == unit or not other.alive or other.airborne != unit.airborne:
+			continue
+		var away := unit.position - other.position
+		away.y = 0.0
+		var limit := unit.radius + other.radius + 1.0
+		var distance := away.length()
+		if distance < limit:
+			if distance < 0.05:
+				away = Vector3(randf() - 0.5, 0, randf() - 0.5)
+				distance = maxf(away.length(), 0.01)
+			var yield_ := 1.0 if unit.is_moving() == other.is_moving() else (0.55 if unit.is_moving() else 1.5)
+			push += away / distance * (limit - distance) * 2.6 * yield_
+	return push.limit_length(9.0)
+
+
+func is_friendly_ground(unit: Unit) -> bool:
+	if unit.position.distance_to(bases[unit.faction]) < HQ_RADIUS:
+		return true
+	for point in points:
+		if point.owner == unit.faction and point.position.distance_to(unit.position) < CapturePoint.RADIUS * 1.3:
+			return true
+	return false
+
+
+# --- Losses -----------------------------------------------------------------
+
+func _bury_the_dead() -> void:
+	for i in range(units.size() - 1, -1, -1):
+		var unit := units[i]
+		if unit.alive:
+			continue
+		units.remove_at(i)
+		var killer: Unit = unit.get_meta("killer") if unit.has_meta("killer") and is_instance_valid(unit.get_meta("killer")) else null
+		sides[unit.faction].lose_unit(unit.def.cost)
+		sides[UnitCatalog.opponent(unit.faction)].kills += 1
+		unit_lost.emit(unit, killer)
+		_wreck(unit)
+
+
+func _wreck(unit: Unit) -> void:
+	unit.set_selected(false)
+	unit.view.paint("burnt", 1.0)
+	unit.view.paint("flash", 0.0)
+	var at := unit.position + Vector3.UP * 2.0
+	if unit.spotted:
+		fx.explosion(at, 1.9)
+		sound.at("destroyed", at, 4.0)
+	var turret := unit.view.turret if not unit.airborne else null
+	if turret and randf() < 0.75:
+		turret.reparent(self)
+		_turrets.append({"node": turret, "velocity": Vector3(randf_range(-4, 4), randf_range(15, 24), randf_range(-4, 4)),
+			"spin": Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)), "rest": false})
+	_wrecks.append({"unit": unit, "turret": turret, "age": 0.0, "puff": 0.0, "seen": unit.spotted,
+		"falling": unit.airborne, "drop": unit.flight.velocity if unit.airborne else Vector3.ZERO})
+
+
+func _tick_crash(w: Dictionary, unit: Unit, delta: float) -> void:
+	w.drop.y -= 15.0 * delta
+	unit.position += w.drop * delta
+	unit.rotate(Vector3.UP, 4.2 * delta)
+	unit.view.animate(delta * 0.4, 0.0, 0.0)
+	if w.seen and randf() < delta * 30.0:
+		fx.flame(unit.position, 1.0)
+	var id := data.building_at(unit.position)
+	if unit.position.y <= unit.flight.roof(unit.position, world.damage.collapsed) + 1.5:
+		w.falling = false
+		w.age = 0.0
+		if w.seen:
+			fx.explosion(unit.position, 2.0)
+			sound.at("destroyed", unit.position, 4.0)
+		if id > 0:
+			_damage_building(id, 420.0)
+		world.props.crush(unit.position, 6.0, Vector3.ZERO)
+
+
+func _tick_wrecks(delta: float) -> void:
+	for t in _turrets:
+		if t.rest or not is_instance_valid(t.node):
+			continue
+		var node: Node3D = t.node
+		t.velocity.y -= 24.0 * delta
+		node.position += t.velocity * delta
+		node.rotate(Vector3.RIGHT, t.spin.x * delta)
+		node.rotate(Vector3.FORWARD, t.spin.z * delta)
+		if randf() < delta * 24.0:
+			fx.flame(node.position, 0.8)
+		var floor_ := data.height(node.position.x, node.position.z) + 1.0
+		if node.position.y < floor_ and t.velocity.y < 0.0:
+			node.position.y = floor_
+			if t.velocity.y < -7.0:
+				t.velocity = Vector3(t.velocity.x * 0.5, -t.velocity.y * 0.25, t.velocity.z * 0.5)
+				t.spin *= 0.4
+				fx.explosion(node.position, 0.5)
+				sound.at("impact", node.position, -4.0)
+			else:
+				t.rest = true
+	for i in range(_wrecks.size() - 1, -1, -1):
+		var w := _wrecks[i]
+		w.age += delta
+		w.puff -= delta
+		var unit: Unit = w.unit
+		if w.falling:
+			_tick_crash(w, unit, delta)
+		if w.puff <= 0.0 and w.age < WRECK_TIME - 6.0 and w.seen:
+			w.puff = 0.16 + w.age * 0.006
+			fx.smoke(unit.position + Vector3.UP * 3.4, 1.7, Color(0.15, 0.125, 0.17), 6.5)
+			if w.age < 18.0:
+				fx.flame(unit.position + Vector3.UP * 2.6, 1.15)
+		if w.age > WRECK_TIME - 5.0:
+			unit.position.y -= delta * 1.1
+			if is_instance_valid(w.turret) and w.turret.get_parent() == self:
+				w.turret.position.y -= delta * 1.1
+		if w.age > WRECK_TIME:
+			if is_instance_valid(w.turret):
+				w.turret.queue_free()
+			unit.queue_free()
+			_wrecks.remove_at(i)
+	_turrets = _turrets.filter(func(t: Dictionary) -> bool: return is_instance_valid(t.node) and not t.rest)

@@ -1,0 +1,115 @@
+extends TestCase
+## Helicopters, SAMs and what may shoot at what.
+
+
+## 192 m square. Building 1 is a 20 m block, building 2 a 150 m tower, both in the way from west to east.
+func world() -> MapData:
+	var size := 64
+	var costs := PackedByteArray()
+	costs.resize(size * size)
+	costs.fill(12)
+	var ids := PackedByteArray()
+	ids.resize(size * size * 2)
+	for spec: Array in [[1, Rect2i(14, 26, 6, 12)], [2, Rect2i(34, 28, 8, 8)]]:
+		for y in range(spec[1].position.y, spec[1].end.y):
+			for x in range(spec[1].position.x, spec[1].end.x):
+				costs[y * size + x] = 0
+				ids.encode_u16((y * size + x) * 2, spec[0])
+	var heights := PackedFloat32Array()
+	heights.resize(25 * 25)
+	var data := MapData.new()
+	data.setup({"half": 96.0, "play": 96.0, "nav_size": size, "nav_cell": 3.0, "height_step": 8.0}, heights, costs, ids,
+		PackedFloat32Array([0, 0, 0, 0, 0, 0, -45, 0, 0, 20, 18, 600, 18, 0, 0, 150, 14, 500]))
+	return data
+
+
+func weapon_kinds(id: String, airborne: bool) -> Array:
+	return UnitCatalog.UNITS[id].weapons.filter(func(w: Dictionary) -> bool: return UnitCatalog.can_target(w, airborne)) \
+		.map(func(w: Dictionary) -> String: return w.kind)
+
+
+func test_each_side_has_one_attack_helicopter_and_one_mobile_sam() -> void:
+	for side: String in ["nato", "russia"]:
+		var roles := UnitCatalog.roster(side).map(func(id: String) -> String: return UnitCatalog.UNITS[id].role)
+		equal(roles.count("helicopter"), 1, side + " helicopters")
+		equal(roles.count("sam"), 1, side + " SAMs")
+	check(UnitCatalog.UNITS.ah64.get("air", false) and UnitCatalog.UNITS.ka52.get("air", false), "both helicopters fly")
+
+
+func test_tank_guns_and_howitzers_cannot_hit_aircraft() -> void:
+	for id: String in ["leopard2a7", "t90m", "m1a2", "t14", "pzh2000", "msta"]:
+		equal(weapon_kinds(id, true), [], id + " against air")
+
+
+func test_autocannons_defend_against_helicopters() -> void:
+	equal(weapon_kinds("bradley", true), ["autocannon"])
+	equal(weapon_kinds("bmp3", true), ["autocannon"])
+
+
+func test_sam_missiles_only_engage_aircraft_and_outrange_helicopters() -> void:
+	for pair: Array in [["iris_t", "ka52"], ["pantsir", "ah64"]]:
+		var sam: Dictionary = UnitCatalog.UNITS[pair[0]].weapons[0]
+		equal(sam.kind, "sam")
+		check(UnitCatalog.can_target(sam, true) and not UnitCatalog.can_target(sam, false), pair[0] + " is air only")
+		for weapon: Dictionary in UnitCatalog.UNITS[pair[1]].weapons:
+			check(sam.range > weapon.range, "%s outranges %s" % pair)
+
+
+func test_two_sam_hits_bring_down_a_helicopter() -> void:
+	for pair: Array in [["iris_t", "ka52"], ["pantsir", "ah64"]]:
+		var sam: Dictionary = UnitCatalog.UNITS[pair[0]].weapons[0]
+		var victim: Dictionary = UnitCatalog.UNITS[pair[1]]
+		var hit := Ballistics.damage(sam.damage, sam.penetration, victim.armour.side)
+		check(hit * 2.0 >= victim.health, "%s does %s of %s" % [pair[0], hit, victim.health])
+
+
+func test_helicopter_reaches_its_goal_without_touching_a_building() -> void:
+	var data := world()
+	for goal: Vector3 in [Vector3(85, 0, 0), Vector3(85, 0, 3), Vector3(60, 0, -60)]:
+		var flight := Flight.new(data, Vector3(-85, 0, 0), -PI / 2)
+		flight.goal = goal
+		var arrived := false
+		for i in 1200:
+			flight.tick(0.05, 30.0, {})
+			var id := data.building_at(flight.position)
+			if id > 0:
+				check(flight.position.y > data.building_value(id, MapData.Building.TOP) + 2.0, "inside building %d at %s" % [id, flight.position])
+			if not flight.travelling():
+				arrived = true
+				break
+		check(arrived, "arrives at %s, stopped at %s" % [goal, flight.position])
+		check(Vector2(flight.position.x - goal.x, flight.position.z - goal.z).length() < 8.0, "close to %s: %s" % [goal, flight.position])
+
+
+func test_helicopter_goes_round_a_skyscraper_and_over_a_block() -> void:
+	var data := world()
+	var flight := Flight.new(data, Vector3(-85, 0, 0), -PI / 2)
+	flight.goal = Vector3(85, 0, 0)
+	var top := 0.0
+	var crossed_block := false
+	for i in 1200:
+		flight.tick(0.05, 30.0, {})
+		top = maxf(top, flight.position.y)
+		crossed_block = crossed_block or data.building_at(flight.position) == 1
+	check(top < 90.0, "never climbs over the tower: %s" % top)
+	check(crossed_block, "flies straight over the low block")
+
+
+func test_helicopter_can_fly_over_a_collapsed_tower() -> void:
+	var data := world()
+	var flight := Flight.new(data, Vector3(-30, 0, 0), -PI / 2)
+	flight.goal = Vector3(85, 0, 0)
+	var crossed := false
+	for i in 600:
+		flight.tick(0.05, 30.0, {2: true})
+		crossed = crossed or data.building_at(flight.position) == 2
+	check(crossed, "rubble is no obstacle")
+
+
+func test_helicopter_stays_inside_the_battlefield() -> void:
+	var data := world()
+	var flight := Flight.new(data, Vector3(0, 0, 60), 0.0)
+	flight.goal = Vector3(500, 0, 60)
+	for i in 600:
+		flight.tick(0.05, 30.0, {})
+		check(absf(flight.position.x) <= 96.0, "left the map: %s" % flight.position)

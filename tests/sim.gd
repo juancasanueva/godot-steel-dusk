@@ -1,0 +1,47 @@
+extends Node3D
+## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	seed(7)
+	var file := MapFile.open(args[0])
+	var data := MapData.from_file(file)
+	var world := MapWorld.new()
+	add_child(world)
+	await world.load_map(file, data)
+	var battle := Battle.new()
+	add_child(battle)
+	var audio := AudioBank.new()
+	add_child(audio)
+	battle.begin(world, "", 1, audio)
+	battle.point_changed.connect(func(point: CapturePoint, change: String) -> void: print("%4d s  %s -> %s" % [battle.clock, point.title, change]))
+	battle.ended.connect(func(winner: String) -> void: print("%4d s  winner %s" % [battle.clock, winner]))
+	var built := {}
+	var lost := {}
+	battle.unit_added.connect(func(unit: Unit) -> void: built[unit.id] = built.get(unit.id, 0) + 1)
+	battle.unit_lost.connect(func(unit: Unit, killer: Unit) -> void:
+		var key := "%s by %s" % [unit.id, killer.id if killer else "support"]
+		lost[key] = lost.get(key, 0) + 1)
+	battle.notice.connect(func(text: String, side: String) -> void:
+		if text.contains("shot down"):
+			print("%4d s  %s (%s)" % [battle.clock, text, side]))
+	var limit := float(args[1])
+	var worst := 0
+	var total := 0
+	var frames := 0
+	while battle.clock < limit and not battle.over:
+		var before := Time.get_ticks_usec()
+		await get_tree().process_frame
+		var spent := Time.get_ticks_usec() - before
+		worst = maxi(worst, spent)
+		total += spent
+		frames += 1
+	for side: String in battle.sides:
+		var s: SideState = battle.sides[side]
+		print("%s units %d tickets %d supply %d kills %d losses %d damage %d" % [side, battle.count(side), s.tickets, s.supply, s.kills, s.losses, s.damage_dealt])
+	print("built ", built)
+	print("lost ", lost)
+	print("buildings down %d, frame avg %.2f ms, worst %.1f ms, units moving %d" % [world.damage.collapsed.size(), total / 1000.0 / frames, worst / 1000.0,
+		battle.units.filter(func(u: Unit) -> bool: return u.is_moving()).size()])
+	get_tree().quit()

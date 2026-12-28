@@ -5,7 +5,7 @@ extends RefCounted
 const SCALE := 1.45  ## Vehicles are drawn larger than life so they read from the air.
 
 const ROLE_NAMES := {"scout": "Scout", "ifv": "Infantry fighting vehicle", "mbt": "Main battle tank", "heavy": "Heavy tank",
-	"artillery": "Self-propelled howitzer"}
+	"artillery": "Self-propelled howitzer", "sam": "Mobile air defence", "helicopter": "Attack helicopter"}
 
 const UNITS := {
 	"fennek": {"name": "Fennek", "faction": "nato", "role": "scout", "cost": 90, "health": 260, "length": 5.7, "width": 2.5,
@@ -40,9 +40,24 @@ const UNITS := {
 	"msta": {"name": "2S19 Msta-S", "faction": "russia", "role": "artillery", "cost": 320, "health": 500, "length": 7.2, "width": 3.6,
 		"armour": {"front": 100, "side": 75, "rear": 50}, "speed": 11.5, "turn": 38.0, "vision": 150.0,
 		"weapons": [{"kind": "howitzer", "damage": 270, "penetration": 420, "reload": 7.0, "range": 600.0, "minimum": 95.0, "velocity": 120.0, "spread": 8.0, "splash": 15.0, "traverse": 28.0}]},
+	"iris_t": {"name": "IRIS-T SLM", "faction": "nato", "role": "sam", "cost": 210, "health": 340, "length": 10.3, "width": 2.6,
+		"armour": {"front": 40, "side": 30, "rear": 25}, "speed": 14.0, "turn": 60.0, "vision": 190.0, "radar": 420.0, "wheeled": true,
+		"weapons": [{"kind": "sam", "damage": 250, "penetration": 200, "reload": 6.5, "range": 400.0, "velocity": 210.0, "spread": 0.0, "traverse": 90.0}]},
+	"pantsir": {"name": "Pantsir-S1", "faction": "russia", "role": "sam", "cost": 215, "health": 360, "length": 10.4, "width": 2.9,
+		"armour": {"front": 40, "side": 30, "rear": 25}, "speed": 14.0, "turn": 60.0, "vision": 190.0, "radar": 360.0, "wheeled": true,
+		"weapons": [{"kind": "sam", "damage": 240, "penetration": 200, "reload": 5.0, "range": 340.0, "velocity": 215.0, "spread": 0.0, "traverse": 90.0},
+			{"kind": "autocannon", "damage": 13, "penetration": 80, "reload": 0.2, "range": 170.0, "velocity": 330.0, "spread": 1.1, "traverse": 90.0}]},
+	"ah64": {"name": "AH-64 Apache", "faction": "nato", "role": "helicopter", "cost": 360, "health": 500, "length": 13.0, "width": 5.0, "air": true,
+		"armour": {"front": 60, "side": 50, "rear": 40}, "speed": 31.0, "turn": 100.0, "vision": 260.0,
+		"weapons": [{"kind": "missile", "damage": 400, "penetration": 950, "reload": 7.5, "range": 240.0, "velocity": 110.0, "spread": 0.0, "traverse": 100.0},
+			{"kind": "autocannon", "damage": 17, "penetration": 110, "reload": 0.22, "range": 165.0, "velocity": 300.0, "spread": 1.1, "traverse": 100.0}]},
+	"ka52": {"name": "Ka-52 Hokum", "faction": "russia", "role": "helicopter", "cost": 350, "health": 520, "length": 13.0, "width": 5.0, "air": true,
+		"armour": {"front": 60, "side": 50, "rear": 40}, "speed": 30.0, "turn": 110.0, "vision": 250.0,
+		"weapons": [{"kind": "missile", "damage": 385, "penetration": 930, "reload": 7.0, "range": 235.0, "velocity": 110.0, "spread": 0.0, "traverse": 100.0},
+			{"kind": "autocannon", "damage": 19, "penetration": 120, "reload": 0.27, "range": 165.0, "velocity": 300.0, "spread": 1.0, "traverse": 100.0}]},
 }
 
-const ROLE_ORDER: Array[String] = ["scout", "ifv", "mbt", "heavy", "artillery"]
+const ROLE_ORDER: Array[String] = ["scout", "ifv", "mbt", "heavy", "artillery", "sam", "helicopter"]
 
 const SUPPORTS := {
 	"drone": {"name": "Recon drone", "cost": 60, "cooldown": 25.0, "radius": 170.0, "hint": "Reveals an area for 25 seconds"},
@@ -61,6 +76,24 @@ static func roster(faction: String) -> Array[String]:
 			if UNITS[id].faction == faction and UNITS[id].role == role:
 				out.append(id)
 	return out
+
+
+## Missiles for tanks stay on the ground, SAMs only look up, and autocannons do both.
+static func can_target(weapon: Dictionary, airborne: bool) -> bool:
+	match String(weapon.kind):
+		"sam":
+			return airborne
+		"autocannon":
+			return true
+	return not airborne
+
+
+## First weapon of a vehicle that can engage this kind of enemy, or an empty dictionary.
+static func weapon_against(def: Dictionary, airborne: bool) -> Dictionary:
+	for weapon: Dictionary in def.weapons:
+		if can_target(weapon, airborne):
+			return weapon
+	return {}
 
 
 static func opponent(faction: String) -> String:

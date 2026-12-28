@@ -1,0 +1,13 @@
+# Godot
+.godot/
+*.tmp
+/build/
+/android/
+
+# Local tooling state
+.atl/
+.codegraph/
+tools/.cache/
+tools/**/__pycache__/
+tools/.venv/
+.venv/

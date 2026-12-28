@@ -1,0 +1,93 @@
+[
+  {
+    "id": "berlin",
+    "name": "Berlin",
+    "subtitle": "Alexanderplatz and Karl-Marx-Allee",
+    "kind": "city",
+    "lat": 52.5203,
+    "lon": 13.4125,
+    "landmarks": [
+      {
+        "type": "tv_tower",
+        "lat": 52.520815,
+        "lon": 13.409419,
+        "clear": 17
+      }
+    ],
+    "objectives": [
+      "Rotes Rathaus",
+      "Berliner Fernsehturm",
+      "Alexanderplatz",
+      "Alexa",
+      "Jannowitzbrücke"
+    ]
+  },
+  {
+    "id": "dresden",
+    "name": "Dresden",
+    "subtitle": "Old Town and the Elbe bridges",
+    "kind": "city",
+    "lat": 51.054,
+    "lon": 13.7395,
+    "objectives": [
+      "Zwinger",
+      "Kulturpalast",
+      "Augustusbrücke",
+      "Goldener Reiter",
+      "Albertinum"
+    ]
+  },
+  {
+    "id": "cologne",
+    "name": "Cologne",
+    "subtitle": "Cathedral and the Rhine crossing",
+    "kind": "city",
+    "lat": 50.9402,
+    "lon": 6.961,
+    "objectives": [
+      "Kölner Dom",
+      "Gürzenich",
+      "Groß Sankt Martin",
+      "Hohenzollernbrücke",
+      "Deutzer Brücke"
+    ]
+  },
+  {
+    "id": "frankfurt",
+    "name": "Frankfurt",
+    "subtitle": "The banking district",
+    "kind": "city",
+    "lat": 50.1112,
+    "lon": 8.6725,
+    "objectives": [
+      "Bahnhofsviertel",
+      "Taunusanlage",
+      "Willy-Brandt-Platz",
+      "Hauptwache",
+      "Karmeliterkloster"
+    ]
+  },
+  {
+    "id": "hamburg",
+    "name": "Hamburg",
+    "subtitle": "Speicherstadt and the harbour",
+    "kind": "city",
+    "lat": 53.5467,
+    "lon": 9.9935,
+    "objectives": [
+      "Hopfenmarkt",
+      "Speicherstadt",
+      "Hauptkirche St. Katharinen",
+      "Gerhart-Hauptmann-Platz",
+      "León-Brücke"
+    ]
+  },
+  {
+    "id": "fulda",
+    "name": "Fulda Gap",
+    "subtitle": "Open fields near Point Alpha",
+    "kind": "fields",
+    "lat": 50.719,
+    "lon": 9.9112
+  }
+]

@@ -36,4 +36,4 @@ All inline: the parts share the same model and shader include, so there are no i
 - **L5** Checks: 82 unit tests, the flow test and 116 map tool tests pass. Native assessment of the branch: medium, no review due (`under_budget`).
 - **L6** Balance, AI against AI, 20 battles of 420 s for each of three maps under six kinds of weather (360 battles): no kind of weather favours a side beyond chance. Fulda in rain first gave NATO +182 tickets; 40 new battles gave -10 (clear dusk +76), so that was chance. Cologne leans to NATO by 83 to 171 tickets in every weather, clear dusk included (+141). It did so before weather (+92), so it is open map balance, not weather.
 - **L7** Linux, Windows and macOS exports have no errors and the Linux build starts. Not checked: the sounds by ear, and real iPhone, iPad, Mac and Windows devices.
-- **L8** Next: the user decides about merging `feat/weather` into `main` and pushing.
+- **L8** (2026-12-29) User: "yes" to merging `feat/weather` into `main` and pushing. Fast-forward merge, pushed to `origin/main`.

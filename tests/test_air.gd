@@ -188,3 +188,23 @@ func test_a_hill_blocks_the_line_of_fire() -> void:
 		data._heights[row * 25 + 12] = 14.0
 	check(data.hill_between(from, to), "blocked by a ridge")
 	check(not data.hill_between(from + Vector3.UP * 20, to + Vector3.UP * 20), "open above it")
+
+
+func test_a_ridge_between_two_tanks_blocks_the_shot() -> void:
+	var battle := Battle.new()
+	battle.data = world()
+	battle.world = MapWorld.new()
+	battle.world.damage = BuildingDamage.new(battle.data)
+	var tanks: Array[Unit] = []
+	for spec: Array in [["leopard2a7", -80.0], ["t90m", 80.0]]:
+		var tank := Unit.new()
+		tank.def = UnitCatalog.UNITS[spec[0]]
+		tank.position = Vector3(spec[1], 0, 90)
+		tanks.append(tank)
+	check(battle.clear_shot(tanks[0], tanks[1]), "open over flat ground")
+	for row in 25:
+		battle.data._heights[row * 25 + 12] = 14.0
+	battle.clock += 1.0
+	check(not battle.clear_shot(tanks[0], tanks[1]), "blocked by the ridge")
+	for node: Node in [tanks[0], tanks[1], battle.world, battle]:
+		node.free()

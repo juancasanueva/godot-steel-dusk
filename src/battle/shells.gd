@@ -36,7 +36,7 @@ func launch(shooter: Unit, weapon: Dictionary, from: Vector3, to: Vector3, targe
 	var direction := (to - from).normalized()
 	if weapon.kind == "sam":
 		direction = direction.lerp(Vector3.UP, 0.55).normalized()
-	_flying.append({"decoyed": decoyed, "shooter": shooter, "faction": shooter.faction if shooter else weapon.faction, "weapon": weapon, "from": from, "to": to, "at": from,
+	_flying.append({"decoyed": decoyed, "shooter": shooter, "faction": shooter.faction if shooter else weapon.get("faction", ""), "weapon": weapon, "from": from, "to": to, "at": from,
 		"direction": direction, "target": target, "node": node, "age": 0.0, "travelled": 0.0,
 		"time": maxf(distance / weapon.velocity, 0.6), "arc": arc, "height": weapon.get("arch", distance * 0.3), "trail": 0.0,
 		"ignore": _overlapping(from)})
@@ -71,9 +71,8 @@ func to_save(numbers: Dictionary) -> Array:
 
 func from_save(saved: Array, units: Array[Unit]) -> void:
 	for entry: Dictionary in saved:
-		var weapon: Dictionary = entry.weapon.duplicate()
-		weapon.faction = entry.faction
-		launch(units[entry.shooter] if entry.shooter >= 0 else null, weapon, entry.from, entry.to, null)
+		launch(units[entry.shooter] if entry.shooter >= 0 else null, entry.weapon.duplicate(), entry.from, entry.to, null)
+		_flying.back().faction = entry.faction
 		_flying.back().age = entry.age
 
 

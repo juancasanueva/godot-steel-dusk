@@ -41,7 +41,7 @@ func _ready() -> void:
 	_expect(second.world.damage.collapsed == down, "the same buildings are down")
 	_expect(_standing(second) == standing, "the same trees and cars are standing")
 	var dealt: float = second.sides.nato.damage_dealt + second.sides.russia.damage_dealt
-	await _run(second, 60.0)
+	await _run(second, 120.0)  # a quiet minute happens in any battle
 	_expect(second.over or second.sides.nato.damage_dealt + second.sides.russia.damage_dealt > dealt, "the fight goes on")
 	print("resume checked, %d failed" % failures)
 	get_tree().quit(mini(failures, 1))

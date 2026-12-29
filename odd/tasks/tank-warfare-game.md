@@ -40,7 +40,7 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - [x] T10 (S8) Campaign map data: territories, borders, relief, rivers, towns and lights from open data (`tools/mapgen/campaign.py`). Route: inline. Commit: `335570a`.
 - [x] T11 (S8) Campaign rules, saved progress, 3D campaign map as the menu, battle results that move the front. Route: inline. Commit: `335570a`.
 - [x] T12 (S9) First set of small towns, balanced and on the campaign map. Route: inline. Commit: `314d5ce`.
-- [x] T13 (S5) Full code review of `main` and fixes for what it found, on `fix/review-findings`. Route: inline. Commits: `a8250dd`, `b13c45d`, `1a21995`, `823e533`, `4025965`, `7af8a53`, `5b116a8`, `ba92119`, `e462658`.
+- [x] T13 (S5) Full code review of `main` and fixes for what it found, on `fix/review-findings`. Route: inline. Commits: `a8250dd`, `b13c45d`, `1a21995`, `823e533`, `4025965`, `7af8a53`, `5b116a8`, `ba92119`, `e462658`, and three follow-ups after the second review.
 
 ## Log
 
@@ -75,3 +75,4 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L28 Evidence for T13: 61 Godot tests and 104 pipeline tests pass, the campaign walk covers interrupted map changes, a map that cannot be opened, pausing during a gesture, Escape in the settings and engine noise (0 failed, and most of these steps fail on the old code). Leer, Berlin, the Börde and the campaign map were rebuilt offline: identical to the committed files except for the lamp light at the rim. Vehicles exported by the changed script are identical. Linux, Windows and macOS exports exit 0.
 - L29 Decision: the maps are not rebuilt for the lamp light at the rim, because that adds about 90 MB to the history. The next rebuild brings it.
 - L30 Open: unattended battles with 16 seeds show that some maps lean to one side: Leer by about 290 of 600 tickets and Frankfurt by about 230 to NATO, Görlitz by about 170 to Russia. Leer and Görlitz leaned as much before T13, so the estimate in L25, from fewer battles, was too low. Frankfurt leans more since vehicles pick the weapon that reaches.
+- L31 The fixes up to `e462658` were reviewed too, allowed by the user, and approved without a correction. Its three suggestions are done: the campaign survives a full disk (before, one more victory on a full disk erased it; checked by hand on a full 16 kB file system, because the test runner cannot fill a disk), a test pins that a ridge blocks the shot, and the vehicle check reports files that cannot be opened. 62 Godot tests, 104 pipeline tests and the campaign walk pass.

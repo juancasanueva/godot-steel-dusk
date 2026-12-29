@@ -85,9 +85,12 @@ The macOS and Windows builds are not signed or notarised, so both systems warn o
 
 This part needs a Mac with Xcode and an Apple developer team.
 
-1. In Godot open Project > Export > iOS. Enter your **App Store Team ID** and change the bundle identifier if you want your own.
+1. In Godot open Project > Export > iOS. Replace the **App Store Team ID** with your own if you are on another team, and change the bundle identifier if you want your own.
 2. Run `godot --headless --path . --export-release iOS`.
-3. Open `build/ios/SteelDusk.xcodeproj` in Xcode, choose your device and press Run.
+3. Open `build/ios/SteelDusk.xcodeproj` in Xcode, choose your device and press Run. The iOS Simulator does not work, because it cannot run the renderer the game uses.
+4. To release, raise `version` in the iOS preset, export again, choose **Any iOS Device** and use Product > Archive.
+
+Change settings in the Godot preset, not in Xcode: every export overwrites the Xcode project.
 
 If a device runs warm or slow, choose **Balanced** or **Battery** under Settings > Graphics.
 

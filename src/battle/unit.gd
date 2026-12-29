@@ -551,4 +551,6 @@ func credit(amount: float) -> void:
 	var now := Ballistics.rank_for(dealt)
 	if now > rank:
 		rank = now
+		if rank == Ballistics.RANK_DAMAGE.size() - 1:
+			battle.sides[faction].aces += 1
 		battle.promoted.emit(self)

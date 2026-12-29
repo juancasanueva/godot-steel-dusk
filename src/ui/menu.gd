@@ -10,6 +10,7 @@ signal mode_changed
 signal restart_requested
 signal settings_requested
 signal about_requested
+signal medals_requested
 
 const WIDTH := 412.0
 
@@ -240,6 +241,9 @@ func _build_corners(area: Control) -> void:
 	var corner := HBoxContainer.new()
 	corner.add_theme_constant_override("separation", 10)
 	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var medals := UiStyle.icon_button("medal", 58, "Medals")
+	medals.pressed.connect(func() -> void: medals_requested.emit())
+	corner.add_child(medals)
 	corner.add_child(about)
 	corner.add_child(gear)
 	area.add_child(corner)

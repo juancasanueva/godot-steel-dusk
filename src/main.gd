@@ -16,6 +16,7 @@ var hud: Hud
 var menu: MainMenu
 var board: CampaignMap  ## Only there while the menu is open.
 var campaign: Campaign
+var medals: Medals
 
 var _stage: Node3D  ## Stops while the game is paused.
 var _layer: CanvasLayer
@@ -31,6 +32,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_make_buses()
 	settings = Settings.restore()
+	medals = Medals.new()
 	dusk = Dusk.new()
 	add_child(dusk)
 	_stage = Node3D.new()
@@ -130,6 +132,7 @@ func _to_menu(fresh: Array[String] = []) -> void:
 	menu.restart_requested.connect(_ask_restart)
 	menu.settings_requested.connect(_open_settings.bind(func() -> void: pass))
 	menu.about_requested.connect(_open_about)
+	menu.medals_requested.connect(func() -> void: _open(MedalsView.page(medals, _close_modal), _close_modal))
 	audio.music("theme")
 	board.skirmish = settings.skirmish
 	board.present(campaign, fresh)
@@ -321,6 +324,7 @@ func _on_ended(winner: String) -> void:
 	if _kind != "skirmish":
 		report = campaign.settle(settings.map, won, Campaign.STRIKES[settings.difficulty])
 		campaign.keep_veterans(battle.survivors(battle.player))
+	var earned := medals.record(Medals.facts(battle, winner, _kind, settings, campaign, report))
 	_forget_battle()
 	audio.ui("victory" if won else "defeat", -2.0)
 	await get_tree().create_timer(2.6).timeout
@@ -329,7 +333,7 @@ func _on_ended(winner: String) -> void:
 	hud.visible = false
 	var fresh: Array[String] = []
 	fresh.assign([report.taken, report.lost].filter(func(id: String) -> bool: return id != ""))
-	_open(Dialogs.finished(battle, winner, campaign, _kind, report, {"restart": _restart, "leave": _to_menu.bind(fresh)}))
+	_open(Dialogs.finished(battle, winner, campaign, _kind, report, earned, {"restart": _restart, "leave": _to_menu.bind(fresh)}))
 
 
 # --- Panels -----------------------------------------------------------------

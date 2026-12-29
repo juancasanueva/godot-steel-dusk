@@ -131,8 +131,8 @@ static func pause(actions: Dictionary, attribution: String) -> Control:
 	return parts[0]
 
 
-## The end of a battle of one kind: "attack", "defend" or "skirmish". `report` is what Campaign.settle() returned.
-static func finished(battle: Battle, winner: String, campaign: Campaign, kind: String, report: Dictionary, actions: Dictionary) -> Control:
+## The end of a battle of one kind: "attack", "defend" or "skirmish". `report` is what Campaign.settle() returned, `medals` what Medals.record() did.
+static func finished(battle: Battle, winner: String, campaign: Campaign, kind: String, report: Dictionary, medals: Array[Dictionary], actions: Dictionary) -> Control:
 	var won := winner == battle.player
 	var defending := kind == "defend"
 	var skirmish := kind == "skirmish"
@@ -163,6 +163,8 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 	if not campaign.veterans.is_empty() and not skirmish:
 		_line(column, "These veterans join your next battle:", UiStyle.MUTED)
 		column.add_child(VeteransRow.of(campaign.veterans))
+	if not medals.is_empty():
+		column.add_child(MedalsView.news(medals))
 	if skirmish:
 		button(column, "Fight again", actions.restart, true)
 		button(column, "Campaign map", actions.leave)

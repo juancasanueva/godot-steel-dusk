@@ -576,6 +576,8 @@ func _bury_the_dead() -> void:
 		var killer: Unit = unit.get_meta("killer") if unit.has_meta("killer") and is_instance_valid(unit.get_meta("killer")) else null
 		sides[unit.faction].lose_unit(unit.def.cost)
 		sides[UnitCatalog.opponent(unit.faction)].kills += 1
+		if unit.airborne:
+			sides[UnitCatalog.opponent(unit.faction)].helicopters += 1
 		unit_lost.emit(unit, killer)
 		_wreck(unit)
 

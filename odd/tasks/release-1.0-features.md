@@ -1,4 +1,4 @@
-# Steel Dusk 1.0.0: counter-attacks, veterans, skirmish, translations, Game Center
+# Steel Dusk 1.0.0: counter-attacks, veterans, skirmish, translations, medals
 
 Objective: the features proposed after the first look at the game, finished before version 1.0.0 is released.
 Branch: `feat/war-update`. Delivery strategy: `ask-on-risk` (applies only when the user asks to publish).
@@ -16,8 +16,8 @@ The user asked: "Before we release v1.0.0 let also implement the other features 
   Assumption: a skirmish changes neither the campaign nor the veterans.
 - **S4 Languages.** "German and Spanish. The game is English only, and it's set in Germany, so German is the obvious first translation."
   Assumption: the game follows the language of the device, and the settings can override it.
-- **S5 Game Center.** "Game Center achievements, such as winning on Ace or taking a city without losing a tank."
-  Assumption: the achievements also work and can be read in the game itself, on every platform. The entries in App Store Connect can only be made by the user.
+- **S5 Medals.** Changed 2026-12-29: "I dont want GameCenter Achievements. Lets do our achievements and medals instead". The first proposal named "winning on Ace or taking a city without losing a tank" as examples.
+  Assumptions: medals live in the game only, on every platform. Some have three levels (bronze, silver, gold) for what adds up over many battles, others are earned once. Finished battles count, skirmishes included. Starting a campaign over keeps them.
 
 Everything new has to survive closing the game, including a battle that waits to be resumed.
 
@@ -26,7 +26,7 @@ Everything new has to survive closing the game, including a battle that waits to
 - [x] T1 (S1) Counter-attacks. Route: inline. Risk: none. Evidence: 13 new rule tests (RED first), `tests/war.tscn`; the defender wins 46 of 80 unattended battles.
 - [x] T2 (S2) Veterans. Route: inline. Risk: none. Same commit as T1.
 - [x] T3 (S3) Skirmish. Route: inline. Risk: none. Evidence: `tests/skirmish.tscn`; the menu needs at most 657 of the 665 units that an iPhone leaves.
-- [ ] T4 (S5) Achievements and the bridge to Game Center. Route: inline.
+- [x] T4 (S5) Achievements and medals of our own. Route: inline. Risk: none. Evidence: 9 new rule tests, `tests/medals.tscn`.
 - [ ] T5 (S4) German and Spanish, last, so that it covers the texts of the others. Route: inline.
 - [ ] T6 README, pictures, iOS export and build. Route: inline.
 
@@ -34,3 +34,4 @@ Everything new has to survive closing the game, including a battle that waits to
 
 - L1 (2026-12-29, user, verbatim): "Before we release v1.0.0 let also implement the other features you mentioned".
 - L2 (2026-12-29, user, verbatim): "in the iphone and ipad it works well", about `9436b37` on real devices.
+- L3 (2026-12-29, user, verbatim): "I dont want GameCenter Achievements. Lets do our achievements and medals instead". Nothing of Game Center had been built yet. S5 and T4 changed.

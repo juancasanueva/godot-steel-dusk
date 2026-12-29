@@ -187,22 +187,8 @@ func _spot(id: String) -> Vector2:
 
 
 func _store() -> void:
-	var file := ConfigFile.new()
-	if file.load(_path) != OK and FileAccess.file_exists(_path):
-		push_warning("The campaign file is damaged. A copy is kept as %s.damaged" % _path)
-		DirAccess.copy_absolute(_path, _path + ".damaged")
-		file.clear()
+	var file := ConfigStore.open(_path)
 	file.set_value("campaign", side, _held)
 	file.set_value("threat", side, threat)
 	file.set_value("veterans", side, veterans)
-	# Written beside the old file first, so that a crash or a full disk cannot destroy it.
-	var draft := _path + ".new"
-	var result := file.save(draft)
-	# save() also reports success on a full disk, where it leaves an empty file.
-	if result == OK and FileAccess.get_file_as_string(draft) != file.encode_to_text():
-		DirAccess.remove_absolute(draft)
-		result = ERR_FILE_CANT_WRITE
-	if result == OK:
-		result = DirAccess.rename_absolute(draft, _path)
-	if result != OK:
-		push_error("Cannot save the campaign: %s" % error_string(result))
+	ConfigStore.write(file, _path)

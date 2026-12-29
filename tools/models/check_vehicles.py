@@ -217,7 +217,7 @@ def inspect(vehicle_id):
     """A file that cannot be read is a failed vehicle, not the end of the run."""
     try:
         return check(vehicle_id)
-    except (ValueError, LookupError, TypeError, struct.error) as problem:
+    except (ValueError, LookupError, TypeError, ArithmeticError, OSError, struct.error) as problem:
         return [f"file cannot be read: {type(problem).__name__}: {problem}"], 0
 
 

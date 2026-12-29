@@ -60,7 +60,7 @@ def test_a_damaged_vehicle_fails_and_the_others_are_still_checked(monkeypatch, t
     check_vehicles = importlib.import_module("check_vehicles")
     (tmp_path / "vehicles").mkdir()
     (tmp_path / "vehicles" / "t90m.glb").write_bytes(b"glTF")
-    (tmp_path / "vehicles" / "t14.glb").write_bytes(b"not a model at all, but long enough")
+    (tmp_path / "vehicles" / "t14.glb").mkdir()  # Cannot be opened at all.
     good = check_vehicles.ASSETS / "vehicles" / "bmp3.glb"
     (tmp_path / "vehicles" / "bmp3.glb").write_bytes(good.read_bytes())
     monkeypatch.setattr(check_vehicles, "ASSETS", tmp_path)

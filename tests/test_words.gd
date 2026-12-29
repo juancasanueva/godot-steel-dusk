@@ -25,6 +25,16 @@ func test_translations_are_complete_and_take_the_same_values() -> void:
 			equal(slots.search_all(text).map(func(m: RegExMatch) -> String: return m.get_string()), slots.search_all(key).map(func(m: RegExMatch) -> String: return m.get_string()), "values in '%s'" % text)
 
 
+## What "Automatic" makes of the device: regions share a language, and a language without a translation gets English.
+func test_other_devices_get_the_nearest_language() -> void:
+	var seen := {}
+	for device: String in ["fr_FR", "pt_BR", "ja_JP", "en_GB", "de_AT", "es_MX"]:
+		Words.apply(device)
+		seen[device] = Words.t("Settings")
+	Words.apply("en")
+	equal(seen, {"fr_FR": "Settings", "pt_BR": "Settings", "ja_JP": "Settings", "en_GB": "Settings", "de_AT": "Einstellungen", "es_MX": "Ajustes"}, "language by device")
+
+
 func test_the_catalogues_are_translated() -> void:
 	var texts: Array = Settings.QUALITY_NAMES + Settings.DIFFICULTY_NAMES + UnitCatalog.FACTION_NAMES.values() + UnitCatalog.ROLE_NAMES.values() + ["Automatic"]
 	for kind: Dictionary in Weather.KINDS.values():

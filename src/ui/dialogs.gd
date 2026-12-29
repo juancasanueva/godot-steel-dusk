@@ -42,7 +42,7 @@ static func settings(preferences: Settings, changed: Callable, closed: Callable,
 	column.custom_minimum_size.x = 480
 	if languages:
 		var known := Words.LANGUAGES.keys()
-		choice(_row(column, "Language"), Words.LANGUAGES.values(), known.find(preferences.language), func(i: int) -> void:
+		choice(_row(column, "Language"), Words.LANGUAGES.values(), known.find(Words.spoken(preferences.language)), func(i: int) -> void:
 			preferences.language = known[i]
 			Words.apply(preferences.language))
 	_slider(column, "Music", preferences.music, func(v: float) -> void:

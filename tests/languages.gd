@@ -11,6 +11,15 @@ func _play() -> void:
 		main.campaign.settle(id, true, 0.0)
 	main.campaign.threat = "fulda"
 	main.campaign.keep_veterans([{"id": "bradley", "rank": 3, "dealt": 1900.0}, {"id": "leopard2a7", "rank": 3, "dealt": 1800.0}, {"id": "ah64", "rank": 3, "dealt": 1700.0}])
+	main.settings.language = ""
+	_press_any("settings")
+	var offered := main._modal.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text in Words.LANGUAGES.values())
+	_expect(offered.size() == 3 and not _shows_part("Automatic"), "the settings offer three languages")
+	var lit := offered.filter(func(b: Button) -> bool: return b.button_pressed).map(func(b: Button) -> String: return b.text)
+	_expect(lit == [Words.LANGUAGES[Words.spoken("")]], "the language of the device is chosen: %s" % [lit])
+	main.settings.language = "en"
+	main._close_modal()
+	await get_tree().process_frame
 	for language: String in ["Deutsch", "Español"]:
 		_press_any("settings")
 		_expect(_press(language), "the settings offer " + language)

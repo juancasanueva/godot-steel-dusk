@@ -4,13 +4,22 @@ extends RefCounted
 ##
 ## Labels and buttons translate their text by themselves. t() is for texts that are put together or drawn by hand.
 
-const LANGUAGES := {"": "Automatic", "en": "English", "de": "Deutsch", "es": "Español"}
+const LANGUAGES := {"en": "English", "de": "Deutsch", "es": "Español"}
 
 
 static func t(text: String) -> String:
 	return TranslationServer.translate(text)
 
 
-## An empty language follows the device.
 static func apply(language: String) -> void:
-	TranslationServer.set_locale(language if language else OS.get_locale())
+	TranslationServer.set_locale(spoken(language))
+
+
+## The chosen language, or that of the device as long as none is chosen.
+static func spoken(language: String) -> String:
+	return language if language else nearest(OS.get_locale())
+
+
+static func nearest(device: String) -> String:
+	var language := device.get_slice("_", 0)
+	return language if LANGUAGES.has(language) else "en"

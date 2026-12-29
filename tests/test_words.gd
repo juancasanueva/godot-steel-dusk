@@ -25,18 +25,21 @@ func test_translations_are_complete_and_take_the_same_values() -> void:
 			equal(slots.search_all(text).map(func(m: RegExMatch) -> String: return m.get_string()), slots.search_all(key).map(func(m: RegExMatch) -> String: return m.get_string()), "values in '%s'" % text)
 
 
-## What "Automatic" makes of the device: regions share a language, and a language without a translation gets English.
-func test_other_devices_get_the_nearest_language() -> void:
-	var seen := {}
-	for device: String in ["fr_FR", "pt_BR", "ja_JP", "en_GB", "de_AT", "es_MX"]:
-		Words.apply(device)
-		seen[device] = Words.t("Settings")
-	Words.apply("en")
-	equal(seen, {"fr_FR": "Settings", "pt_BR": "Settings", "ja_JP": "Settings", "en_GB": "Settings", "de_AT": "Einstellungen", "es_MX": "Ajustes"}, "language by device")
+## Regions share a language, and a language without a translation gets English.
+func test_every_device_gets_one_of_the_languages() -> void:
+	var expected := {"fr_FR": "en", "ar_EG": "en", "zh_Hans_CN": "en", "": "en", "en_GB": "en", "de": "de", "de_AT": "de", "es_MX": "es"}
+	for device: String in expected:
+		equal(Words.nearest(device), expected[device], "language of a device in '%s'" % device)
+
+
+func test_the_device_decides_until_a_language_is_chosen() -> void:
+	equal(Words.LANGUAGES.keys(), ["en", "de", "es"], "languages to choose from")
+	equal(Words.spoken(""), Words.nearest(OS.get_locale()), "nothing chosen")
+	equal(Words.spoken("de"), "de", "German chosen")
 
 
 func test_the_catalogues_are_translated() -> void:
-	var texts: Array = Settings.QUALITY_NAMES + Settings.DIFFICULTY_NAMES + UnitCatalog.FACTION_NAMES.values() + UnitCatalog.ROLE_NAMES.values() + ["Automatic"]
+	var texts: Array = Settings.QUALITY_NAMES + Settings.DIFFICULTY_NAMES + UnitCatalog.FACTION_NAMES.values() + UnitCatalog.ROLE_NAMES.values()
 	for kind: Dictionary in Weather.KINDS.values():
 		texts.append_array([kind.name, kind.news])
 	for window in Weather.WINDOWS:

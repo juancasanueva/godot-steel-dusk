@@ -1,7 +1,8 @@
 # Godot
 .godot/
 *.tmp
-/build/
+/build/*
+!/build/.gdignore
 /android/
 
 # Local tooling state

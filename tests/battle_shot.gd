@@ -36,7 +36,7 @@ func _ready() -> void:
 	for shot in shots:
 		if shot[1] == "jet":
 			battle.sides.nato.supply = 999.0
-			battle.supports.call_in("nato", "airstrike", battle.bases.russia)
+			battle.supports.call_in("nato", "airstrike", battle.points[4].position)
 			await get_tree().create_timer(1.6).timeout
 		await get_tree().create_timer(1.2).timeout
 		var at := Vector3.ZERO

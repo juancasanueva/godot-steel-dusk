@@ -162,7 +162,7 @@ func _support() -> void:
 	var best: Unit = null
 	var crowd := 1
 	for enemy in _battle.units:
-		if enemy.faction == _side or not _battle.sees(_side, enemy) or enemy.speed > 5.0:
+		if enemy.faction == _side or not _battle.sees(_side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(_side, "airstrike", enemy.position):
 			continue
 		var near := 0
 		for other in _battle.units:

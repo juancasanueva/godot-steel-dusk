@@ -63,6 +63,14 @@ func test_two_sam_hits_bring_down_a_helicopter() -> void:
 		check(hit * 2.0 >= victim.health, "%s does %s of %s" % [pair[0], hit, victim.health])
 
 
+func test_strikes_spare_the_enemy_headquarters() -> void:
+	var base := Vector3(600, 12, -40)
+	for id: String in ["barrage", "airstrike"]:
+		check(Supports.out_of_bounds(id, base + Vector3(0, 30, 90), base), id + " next to the headquarters")
+		check(not Supports.out_of_bounds(id, base + Vector3(-150, 0, 0), base), id + " on the way to it")
+	check(not Supports.out_of_bounds("drone", base, base), "a drone may look")
+
+
 func test_helicopter_reaches_its_goal_without_touching_a_building() -> void:
 	var data := world()
 	for goal: Vector3 in [Vector3(85, 0, 0), Vector3(85, 0, 3), Vector3(60, 0, -60)]:

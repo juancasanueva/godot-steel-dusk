@@ -3,7 +3,7 @@ extends Node
 ##   godot --path . res://tests/play.tscn -- "wait 2; shot menu.png; start; tap own; tap 700 300; shot battle.png"
 ## Steps: wait s | shot file | start | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
-##        go point | follow unit | zoom d | yaw degrees | fight point | strike side id point
+##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n
 
 var main: Main
 
@@ -71,6 +71,11 @@ func _find(who: String, number := 0) -> Vector2:
 	return main.camera.unproject_position(unit.aim_point())
 
 
+## A place by control point number or by the side whose base it is.
+func _place(name_or_number: String) -> Vector3:
+	return main.battle.points[int(name_or_number)].position if name_or_number.is_valid_int() else main.battle.bases[name_or_number]
+
+
 func _run(step: PackedStringArray) -> void:
 	match step[0]:
 		"wait":
@@ -94,7 +99,7 @@ func _run(step: PackedStringArray) -> void:
 				if i % 20 == 0:
 					await get_tree().process_frame
 		"go":
-			main.camera.jump_to(main.battle.points[int(step[1])].position if step[1].is_valid_int() else main.battle.bases[step[1]])
+			main.camera.jump_to(_place(step[1]))
 			await get_tree().create_timer(0.8).timeout
 		"follow":
 			for unit in main.battle.units:
@@ -110,12 +115,20 @@ func _run(step: PackedStringArray) -> void:
 					main.battle._spawn(UnitCatalog.roster(side)[i], slots[i])
 			main.camera.jump_to(at)
 			await get_tree().create_timer(0.7).timeout
+		"spawn":
+			for id in step.slice(2):
+				main.battle._spawn(id, main.battle.navigator.formation(_place(step[1]), 12, 14.0)[main.battle.units.size() % 12])
+		"tickets":
+			main.battle.sides[step[1]].tickets = float(step[2])
+		"lens":
+			main.camera.rig.tilt = float(step[1])
+			await get_tree().create_timer(0.5).timeout
 		"yaw":
 			main.camera.rig.yaw = deg_to_rad(float(step[1]))
 			await get_tree().create_timer(0.5).timeout
 		"strike":
 			main.battle.sides[step[1]].supply = 1500.0
-			main.battle.supports.call_in(step[1], step[2], main.battle.points[int(step[3])].position)
+			main.battle.supports.call_in(step[1], step[2], _place(step[3]))
 		"zoom":
 			main.camera.rig.distance = float(step[1])
 			await get_tree().create_timer(0.5).timeout
@@ -170,11 +183,13 @@ func _run(step: PackedStringArray) -> void:
 				Input.parse_input_event(event)
 				await get_tree().create_timer(0.15).timeout
 		"press":
-			_press(main._layer, " ".join(step.slice(1)))
+			if not _press(main._layer, " ".join(step.slice(1))):
+				print("no button ", " ".join(step.slice(1)))
 			await get_tree().create_timer(0.8).timeout
 		"say":
 			var c := main.control
 			print("selected ", c.selection.map(func(u: Unit) -> String: return "%s:%s" % [u.id, Unit.Order.keys()[u.order]]) if c else [],
+				" units %d supply %d flyers %s" % [main.battle.count(main.settings.side), main.battle.sides[main.settings.side].supply, main.battle.supports.flyers.map(func(f: Flyer) -> String: return "%s:%s" % [f.kind, f.alive])] if main.battle else "",
 				" yaw %.2f distance %.0f focus %s" % [main.camera.rig.yaw, main.camera.rig.distance, main.camera.rig.focus.round()], " mode '", c.mode if c else "", "'")
 
 

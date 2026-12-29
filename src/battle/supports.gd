@@ -5,6 +5,7 @@ extends Node3D
 const DRONE_TIME := 25.0
 const JET_SPEED := 250.0
 const JET_HEIGHT := 62.0
+const SAFE_RADIUS := 130.0  ## Bombs and shells may not be called this close to the enemy headquarters.
 const CRASH := {"kind": "howitzer", "damage": 260, "penetration": 300, "splash": 14.0}
 const SHELL := {"kind": "howitzer", "damage": 300, "penetration": 480, "splash": 15.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
 const BOMB := {"kind": "howitzer", "damage": 620, "penetration": 900, "splash": 21.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
@@ -25,8 +26,17 @@ func can_call(side: String, id: String) -> bool:
 	return not battle.over and ready_in(side, id) <= 0.0 and battle.sides[side].supply >= UnitCatalog.SUPPORTS[id].cost
 
 
+## Headquarters are out of bounds, so nobody loses the starting force to an opening strike. Drones may look.
+static func out_of_bounds(id: String, at: Vector3, enemy_base: Vector3) -> bool:
+	return id != "drone" and Vector2(at.x - enemy_base.x, at.z - enemy_base.z).length() < SAFE_RADIUS
+
+
+func allows(side: String, id: String, at: Vector3) -> bool:
+	return not out_of_bounds(id, at, battle.bases[UnitCatalog.opponent(side)])
+
+
 func call_in(side: String, id: String, at: Vector3) -> bool:
-	if not can_call(side, id):
+	if not can_call(side, id) or not allows(side, id, at):
 		return false
 	var def: Dictionary = UnitCatalog.SUPPORTS[id]
 	battle.sides[side].spend(def.cost)

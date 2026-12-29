@@ -189,6 +189,7 @@ func _process(delta: float) -> void:
 		var at := ground(pointer)
 		_preview.position = at + Vector3.UP * 1.2
 		_preview.scale = Vector3(def.radius, 1, def.radius)
+		_preview.set_instance_shader_parameter("colour", UnitCatalog.FACTION_COLOURS[side] if battle.supports.allows(side, mode, at) else UiStyle.MUTED)
 
 
 func _glide(delta: float) -> void:
@@ -419,6 +420,10 @@ func stop() -> void:
 
 func _call_support(at: Vector2) -> void:
 	var id := mode
+	if not battle.supports.allows(side, id, ground(at)):
+		battle.sound.ui("denied", -8.0)
+		hinted.emit("The enemy headquarters is out of bounds: choose another place")
+		return
 	set_mode("")
 	if battle.supports.call_in(side, id, ground(at)):
 		battle.sound.ui("order", -6.0)

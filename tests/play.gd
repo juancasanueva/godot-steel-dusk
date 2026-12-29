@@ -71,8 +71,11 @@ func _find(who: String, number := 0) -> Vector2:
 	return main.camera.unproject_position(unit.aim_point())
 
 
-## A place by control point number or by the side whose base it is.
+## A place by control point number, by the side whose base it is, or by coordinates such as 120,-45.
 func _place(name_or_number: String) -> Vector3:
+	if name_or_number.contains(","):
+		var at := name_or_number.split_floats(",")
+		return main.battle.data.on_ground(Vector3(at[0], 0, at[1]))
 	return main.battle.points[int(name_or_number)].position if name_or_number.is_valid_int() else main.battle.bases[name_or_number]
 
 

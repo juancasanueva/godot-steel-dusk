@@ -1,10 +1,10 @@
 extends Node3D
-## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds
+## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds [seed]
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	seed(7)
+	seed(int(args[2]) if args.size() > 2 else 7)
 	var file := MapFile.open(args[0])
 	var data := MapData.from_file(file)
 	var world := MapWorld.new()

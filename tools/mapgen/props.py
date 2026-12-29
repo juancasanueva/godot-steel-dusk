@@ -35,14 +35,19 @@ class Scatter:
     def add(self, kind: str, x: float, y: float, scale: float, yaw: float, tint=(1.0, 1.0, 1.0)) -> None:
         self.rows.setdefault(kind, []).append((x, y, scale, yaw, *tint))
 
-    def transforms(self, kind: str, terrain: Terrain) -> np.ndarray:
-        """Godot MultiMesh rows: 3x4 row-major transform followed by RGBA colour."""
+    def transforms(self, kind: str, terrain: Terrain, ground: float = 1.0, height: float = 1.0) -> np.ndarray:
+        """Godot MultiMesh rows: 3x4 row-major transform followed by RGBA colour.
+
+        Places spread by the ground factor. The props themselves grow evenly, by the height factor.
+        """
         r = np.asarray(self.rows.get(kind, []), np.float64).reshape(-1, 7)
         out = np.zeros((len(r), 16), np.float32)
         c, s = np.cos(r[:, 3]) * r[:, 2], np.sin(r[:, 3]) * r[:, 2]
         out[:, 0], out[:, 2], out[:, 3] = c, s, r[:, 0]
         out[:, 5], out[:, 7] = r[:, 2], terrain.height(r[:, 0], r[:, 1])
         out[:, 8], out[:, 10], out[:, 11] = -s, c, -r[:, 1]
+        out[:, :12] *= height
+        out[:, [3, 11]] *= ground / height
         out[:, 12:15], out[:, 15] = r[:, 4:7], 1.0
         return out
 

@@ -250,7 +250,9 @@ def _rect(poly: Polygon) -> np.ndarray | None:
 
 
 class Extruder:
-    def __init__(self, solids: list[Solid], terrain: Terrain) -> None:
+    def __init__(self, solids: list[Solid], terrain: Terrain, stretch: float = 1.0) -> None:
+        """`stretch` is how much the finished map grows in height for each metre it grows on the ground."""
+        self.stretch = stretch
         self.solids = solids
         self.terrain = terrain
         self.index = shapely.STRtree([s.poly for s in solids])
@@ -307,7 +309,7 @@ class Extruder:
                     if hidden >= top - 0.1:
                         continue
                 low = bottom if hidden <= bottom else hidden - 0.05
-                bays = max(1, round(length / (3.4 if s.style & 7 != W_GLASS else 2.4))) if length > 2.0 else 0
+                bays = max(1, round(length / (3.4 if s.style & 7 != W_GLASS else 2.4) / self.stretch)) if length > 2.0 else 0
                 v0 = (low - g - s.low) / storey
                 v1 = (top - g - s.low) / storey
                 style = c1 if bays and (hidden <= bottom + 1 or top - low > 6.5) else (c1[0], c1[1], 0, c1[3])
@@ -509,8 +511,8 @@ class Extruder:
                               [(0, 0), (5, 0), (5, 2), (0, 2)], (40, 58, 112, M_SOLAR), c1)
 
 
-def tv_tower(mesh: MeshBuilder, x: float, y: float, ground: float) -> None:
-    """Berlin's Fernsehturm: flared shaft, tiled steel sphere and striped antenna."""
+def tv_tower(mesh: MeshBuilder, x: float, y: float, ground: float, stretch: float = 1.0) -> None:
+    """Berlin's Fernsehturm: flared shaft, tiled steel sphere and striped antenna. `stretch` keeps the sphere round."""
     grey, steel = (206, 198, 200, M_TRIM), (188, 194, 212, M_GLASS)
     profile = [(16, 0, grey), (11, 8, grey), (8.6, 30, grey), (7, 90, grey), (5.6, 185, grey), (5.4, 200, grey)]
     sphere = [(math.cos(t) * 16.0, 215 + math.sin(t) * 16.0, steel) for t in np.linspace(-1.2, 1.25, 11)]
@@ -519,7 +521,7 @@ def tv_tower(mesh: MeshBuilder, x: float, y: float, ground: float) -> None:
         colour = (206, 66, 58, M_TRIM) if k % 2 == 0 else (238, 232, 232, M_TRIM)
         r = 2.4 - k * 0.2
         mast += [(r, 250 + k * 13, colour), (r - 0.1, 263 + k * 13, colour)]
-    rings = profile + sphere + mast
+    rings = [(r * stretch, z, colour) for r, z, colour in profile + sphere + mast]
     seg = 24
     ang = np.linspace(0, 2 * math.pi, seg, endpoint=False)
     for (r0, z0, _), (r1, z1, colour) in zip(rings, rings[1:]):

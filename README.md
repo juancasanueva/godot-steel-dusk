@@ -3,7 +3,7 @@
 A real-time tank battle between NATO and Russia, fought at dusk over real German cities and fields.
 Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 
-![Berlin, Alexanderplatz](docs/berlin.jpg)
+![Berlin, fighting for the Rotes Rathaus](docs/berlin.jpg)
 
 ## Play
 
@@ -16,7 +16,7 @@ Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 | Berlin, Hamburg, Cologne, Frankfurt, Dresden | City centres |
 | Fulda Gap, Magdeburg Börde | Open fields, villages, wind farm |
 
-![Cologne, the old town by the Rhine](docs/cologne.jpg)
+![Cologne, tanks in front of the cathedral](docs/cologne.jpg)
 
 ### Controls
 
@@ -79,6 +79,8 @@ Scripts in `tools/` generate everything in `maps/` and `assets/`, except the fon
 To add a place, add an entry with its latitude and longitude to `tools/mapgen/maps.json` and build it.
 The menu lists every file in `maps/`.
 
+Cities are drawn larger than life so that tanks fit the small streets: 1.4 times wider and 1.2 times taller (`CITY_SCALE` in `tools/mapgen/build.py`). Fields keep their real size.
+
 ## Test
 
 ```bash
@@ -86,7 +88,7 @@ godot --headless --path . -s tests/run_tests.gd                                 
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # menu, maps, battle and back
 cd tools && uv run pytest -q                                                        # map pipeline
 python3 tools/models/check_vehicles.py                                              # vehicle models
-godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420         # unattended battle
+godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7       # unattended battle: map, seconds, seed
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```
 

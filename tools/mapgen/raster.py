@@ -46,7 +46,7 @@ class Raster:
         draw.polygon(list(zip((px - 0.5).tolist(), (py - 0.5).tolist())), fill=value)
 
 
-def nav_costs(raster: Raster, lc, footprints: dict, clearance: float = 1.7):
+def nav_costs(raster: Raster, lc, footprints: dict, clearance: float = 1.7, roomy: float = 4.0):
     """Return (costs u8, building ids u16). Cost 0 is impassable. Only the largest connected region is kept."""
     fine = Raster(raster.half, raster.size * 2)
 
@@ -73,7 +73,7 @@ def nav_costs(raster: Raster, lc, footprints: dict, clearance: float = 1.7):
     cost[blocked | wet] = BLOCKED
     # Prefer the middle of open space so vehicles do not scrape along facades.
     room = distance_transform_edt(cost > 0) * raster.cell
-    cost = np.where((cost > 0) & (room < 4), np.minimum(cost + 4, 60), cost).astype(np.uint8)
+    cost = np.where((cost > 0) & (room < roomy), np.minimum(cost + 4, 60), cost).astype(np.uint8)
     regions, _ = label(cost > 0)
     if regions.max():
         main = np.bincount(regions[regions > 0]).argmax()

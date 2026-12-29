@@ -27,7 +27,10 @@ from .mesh import MeshBuilder
 from .pack import Pack
 from .terrain import build_terrain, cells, quadtree
 
-HALF, PLAY = 1792.0, 768.0
+HALF, PLAY = 1792.0, 768.0  # metres in the game
+# Vehicles are drawn larger than life, so cities grow with them and small streets stay passable. Heights grow less, which
+# keeps those streets in view from above.
+CITY_SCALE = 1.4, 1.2  # on the ground, in height
 OUT = Path(__file__).resolve().parents[2] / "maps"
 CONFIG = Path(__file__).with_name("maps.json")
 OVER_WATER = {"road", "sidewalk", "kerb", "ballast", "ties", "rails", "paint", "path", "track"}
@@ -52,6 +55,8 @@ class _Context:
     centres: np.ndarray
     landmarks: list
     seed: int
+    scale: float
+    tall: float
 
 
 _CONTEXT: _Context | None = None  # inherited by the forked chunk workers
@@ -71,9 +76,19 @@ def _index(layers, near: bool) -> list:
     return out
 
 
+def _is_near(cell, scale: float) -> bool:
+    """The battlefield is cut into 128 m chunks, the scenery around it into 256 m ones."""
+    return (cell[2] - cell[0]) * scale < 200
+
+
+def scale_of(kind: str) -> tuple[float, float]:
+    """How much a map is enlarged on the ground and in height."""
+    return CITY_SCALE if kind == "city" else (1.0, 1.0)
+
+
 def _chunk(cell) -> dict:
     c = _CONTEXT
-    near = cell[2] - cell[0] < 200
+    near = _is_near(cell, c.scale)
     area = box(*cell)
     leaves = quadtree(c.terrain, cell) if near else quadtree(c.terrain, cell, 0.14)
     lift = 1.0 if near else FAR_LIFT
@@ -94,8 +109,8 @@ def _chunk(cell) -> dict:
         c.extruder.build(int(i), built, rng)
     for mark in c.landmarks:
         if cell[0] <= mark["x"] < cell[2] and cell[1] <= mark["y"] < cell[3] and mark["type"] == "tv_tower":
-            buildings.tv_tower(built, mark["x"], mark["y"], float(c.terrain.height([mark["x"]], [mark["y"]])[0]))
-    return {"g": ground.arrays(), "b": built.arrays(), "w": water.arrays()}
+            buildings.tv_tower(built, mark["x"], mark["y"], float(c.terrain.height([mark["x"]], [mark["y"]])[0]), c.tall / c.scale)
+    return {part: mesh.arrays(c.scale, c.tall) for part, mesh in (("g", ground), ("b", built), ("w", water))}
 
 
 def bridge_decks(lc):
@@ -145,23 +160,26 @@ def bridge_sides(mesh, lc, decks, cell, terrain, level) -> None:
 
 
 def build(config: dict) -> str:
+    """Everything is laid out in real metres and enlarged on the way out."""
     started = time.time()
     map_id, kind = config["id"], config["kind"]
+    scale, tall = scale_of(kind)
+    half, play = HALF / scale, PLAY / scale
     seed = zlib.crc32(map_id.encode())
     crs = f"+proj=tmerc +lat_0={config['lat']} +lon_0={config['lon']} +k=1 +x_0=0 +y_0=0 +ellps=WGS84"
     forward = Transformer.from_crs(4326, crs, always_xy=True)
     back = Transformer.from_crs(crs, 4326, always_xy=True)
-    corners = [back.transform(x, y) for x in (-HALF - 58, HALF + 58) for y in (-HALF - 58, HALF + 58)]
+    corners = [back.transform(x, y) for x in (-half - 58, half + 58) for y in (-half - 58, half + 58)]
     bbox = (min(c[1] for c in corners), min(c[0] for c in corners), max(c[1] for c in corners), max(c[0] for c in corners))
 
     data = osm.parse(fetch.fetch_osm(map_id, bbox), forward.transform)
-    lc = landcover.build_landcover(data, HALF, PLAY, kind, seed)
-    terrain, level = build_terrain(fetch.fetch_elevation(map_id, bbox), back.transform, HALF, lc.water,
-                                   smooth=11.0 if kind == "city" else 5.0)
+    lc = landcover.build_landcover(data, half, play, kind, seed)
+    terrain, level = build_terrain(fetch.fetch_elevation(map_id, bbox), back.transform, half, lc.water,
+                                   step=8.0 / scale, smooth=11.0 if kind == "city" else 5.0)
     landmarks = [{**m, **dict(zip("xy", forward.transform(m["lon"], m["lat"])))} for m in config.get("landmarks", [])]
-    solids, footprints = buildings.collect(data, terrain, map_id, HALF, PLAY, landmarks, seed)
-    scatter, lamps = props.scatter(data, lc, terrain, solids, HALF, PLAY, kind, seed)
-    masts = places.pitch_masts(lc, PLAY)
+    solids, footprints = buildings.collect(data, terrain, map_id, half, play, landmarks, seed)
+    scatter, lamps = props.scatter(data, lc, terrain, solids, half, play, kind, seed)
+    masts = places.pitch_masts(lc, play)
     for x, y in masts:
         scatter.add("mast", x, y, 1.0, math.atan2(y, x))
 
@@ -173,14 +191,14 @@ def build(config: dict) -> str:
             layer.shapes = [s.difference(lc.water) for s in layer.shapes if s is not None and not s.is_empty]
     for mark in landmarks:
         if mark["type"] == "tv_tower":
-            footprints[max(footprints, default=0) + 1] = shapely.Point(mark["x"], mark["y"]).buffer(16)
+            footprints[max(footprints, default=0) + 1] = shapely.Point(mark["x"], mark["y"]).buffer(16 * tall / scale)
     context = _Context(terrain, level, lc, bridge_decks(lc), _index(layers, True), _index(layers, False), base,
-                       buildings.Extruder(solids, terrain),
-                       np.array([[s.poly.centroid.x, s.poly.centroid.y] for s in solids]).reshape(-1, 2), landmarks, seed)
-    targets = []
-    for cell in cells(HALF, 256):
-        if max(abs(cell[0] + 128), abs(cell[1] + 128)) < PLAY:
-            targets += [(cell[0] + i * 128, cell[1] + j * 128, cell[0] + i * 128 + 128, cell[1] + j * 128 + 128) for i in (0, 1) for j in (0, 1)]
+                       buildings.Extruder(solids, terrain, tall / scale),
+                       np.array([[s.poly.centroid.x, s.poly.centroid.y] for s in solids]).reshape(-1, 2), landmarks, seed, scale, tall)
+    targets, side = [], 128 / scale
+    for cell in cells(half, 2 * side):
+        if max(abs(cell[0] + side), abs(cell[1] + side)) < play:
+            targets += [(cell[0] + i * side, cell[1] + j * side, cell[0] + (i + 1) * side, cell[1] + (j + 1) * side) for i in (0, 1) for j in (0, 1)]
         else:
             targets.append(cell)
     chunks, stats = [], [0, 0]
@@ -193,26 +211,26 @@ def build(config: dict) -> str:
                     pack.put(f"{n}{part}/{key}", value)
             stats[0] += len(meshes["g"]["pos"])
             stats[1] += len(meshes["b"]["pos"])
-            chunks.append([int(cell[0]), int(-cell[3]), int(cell[2] - cell[0]), int(cell[2] - cell[0] < 200)])
+            chunks.append([round(cell[0] * scale), round(-cell[3] * scale), round((cell[2] - cell[0]) * scale), int(_is_near(cell, scale))])
 
-    nav = raster.Raster(PLAY, 512)
-    cost, ids = raster.nav_costs(nav, lc, footprints)
+    nav = raster.Raster(play, 512)
+    cost, ids = raster.nav_costs(nav, lc, footprints, clearance=1.7 / scale, roomy=4 / scale)
     room = places.Room(nav, cost)
-    named = places.places(data, PLAY - 20)
-    goals = places.objectives(places.places(data, 640), room, config.get("objectives", []),
-                              lambda x, y: float(terrain.height([x], [y])[0]) + terrain.base)
+    named = places.places(data, play - 20)
+    goals = places.objectives(places.places(data, 640 / scale), room, config.get("objectives", []),
+                              lambda x, y: float(terrain.height([x], [y])[0]) + terrain.base, scale)
     taken = {g["name"] for g in goals}
-    labels = places.spread([p for p in named if p["name"] not in taken], 62, 80)
+    labels = places.spread([p for p in named if p["name"] not in taken], 62 / scale, 80)
     all_lights = np.vstack([lamps, masts]) if len(masts) else lamps
-    light_in = raster.light_map(raster.Raster(PLAY, 2048), all_lights, [s.poly for s in solids if s.low < 2])
-    light_out = raster.light_map(raster.Raster(HALF, 1024), all_lights, [s.poly for s in solids if s.low < 2])
-    mini_light = raster.light_map(raster.Raster(PLAY, 512), lamps, [])
+    light_in = raster.light_map(raster.Raster(play, 2048), all_lights, [s.poly for s in solids if s.low < 2])
+    light_out = raster.light_map(raster.Raster(half, 1024), all_lights, [s.poly for s in solids if s.low < 2])
+    mini_light = raster.light_map(raster.Raster(play, 512), lamps, [])
     pack.put("light_in", png(light_in), False)
     pack.put("light_out", png(light_out), False)
-    pack.put("minimap", png(raster.minimap(raster.Raster(PLAY, 512), lc, solids, mini_light)), False)
+    pack.put("minimap", png(raster.minimap(raster.Raster(play, 512), lc, solids, mini_light)), False)
     pack.put("nav", cost)
     pack.put("ids", ids)
-    pack.put("height", terrain.grid[::-1].astype(np.float32))
+    pack.put("height", (terrain.grid[::-1] * tall).astype(np.float32))
 
     tops: dict[int, list[float]] = {}
     for s in solids:
@@ -224,12 +242,12 @@ def build(config: dict) -> str:
     for ident, poly in footprints.items():
         c = poly.representative_point()
         ground, top = tops.get(ident, [float(terrain.height([c.x], [c.y])[0]), 0.0])
-        table[ident] = (c.x, -c.y, ground, top, math.sqrt(poly.area / math.pi), poly.area)
+        table[ident] = (c.x * scale, -c.y * scale, ground * tall, top * tall, math.sqrt(poly.area / math.pi) * scale, poly.area * scale**2)
     pack.put("buildings", table)
 
     counts = {}
     for name in sorted(scatter.rows):
-        rows = scatter.transforms(name, terrain)
+        rows = scatter.transforms(name, terrain, scale, tall)
         inner = (np.abs(rows[:, 3]) < PLAY) & (np.abs(rows[:, 11]) < PLAY)
         size = np.where(inner, 256, 512)
         tile_x, tile_z = np.floor((rows[:, 3] + HALF) / size).astype(int), np.floor((rows[:, 11] + HALF) / size).astype(int)
@@ -239,16 +257,16 @@ def build(config: dict) -> str:
             pack.put(f"p/{name}/{int(k >= 10000)}/{k % 10000}", part)
         counts[name] = len(rows)
 
-    turbines = [[round(p.geom.x, 1), round(-p.geom.y, 1)] for p in data.points if p.tags.get("generator:source") == "wind"
+    turbines = [[round(p.geom.x * scale, 1), round(-p.geom.y * scale, 1)] for p in data.points if p.tags.get("generator:source") == "wind"
                 or p.tags.get("man_made") == "windmill"]
-    west, east = room.near(-PLAY + 95, 0, 220, 30), room.near(PLAY - 95, 0, 220, 30)
-    xz = lambda p: {**{k: v for k, v in p.items() if k not in "xy" and k != "score"}, "x": round(p["x"], 1), "z": round(-p["y"], 1)}  # noqa: E731
+    west, east = (room.near(side * (PLAY - 95) / scale, 0, 220 / scale, 30 / scale) for side in (-1, 1))
+    xz = lambda p: {**{k: v for k, v in p.items() if k not in "xy" and k != "score"}, "x": round(p["x"] * scale, 1), "z": round(-p["y"] * scale, 1)}  # noqa: E731
     pack.meta = {
         "id": map_id, "name": config["name"], "subtitle": config["subtitle"], "kind": kind, "lat": config["lat"], "lon": config["lon"],
-        "half": HALF, "play": PLAY, "height_step": terrain.step, "nav_size": nav.size, "nav_cell": nav.cell,
-        "water": level, "chunks": chunks, "objectives": [xz(g) for g in goals], "labels": [xz(p) for p in labels],
-        "streets": [{**xz(s), "heading": round(s["heading"], 3)} for s in places.street_names(lc.lines, data, PLAY)],
-        "spawns": {"nato": [round(west[0], 1), round(-west[1], 1)], "russia": [round(east[0], 1), round(-east[1], 1)]},
+        "scale": [scale, tall], "half": HALF, "play": PLAY, "height_step": terrain.step * scale, "nav_size": nav.size, "nav_cell": nav.cell * scale,
+        "water": None if level is None else level * tall, "chunks": chunks, "objectives": [xz(g) for g in goals], "labels": [xz(p) for p in labels],
+        "streets": [{**xz(s), "heading": round(s["heading"], 3), "size": round(s["size"] * scale, 2)} for s in places.street_names(lc.lines, data, play)],
+        "spawns": {side: [round(at[0] * scale, 1), round(-at[1] * scale, 1)] for side, at in (("nato", west), ("russia", east))},
         "turbines": turbines, "props": counts,
         "attribution": "Map data © OpenStreetMap contributors (ODbL). Elevation: Terrain Tiles, Mapzen/AWS open data.",
     }

@@ -101,25 +101,28 @@ class Room:
         return float(self.x.flat[k]), float(self.y.flat[k])
 
 
-def objectives(named: list[dict], room: Room, wanted: list, elevation) -> list[dict]:
-    """Five capture points: the configured landmarks, or the best named places near an even spread."""
+def objectives(named: list[dict], room: Room, wanted: list, elevation, scale: float = 1.0) -> list[dict]:
+    """Five capture points: the configured landmarks, or the best named places near an even spread.
+
+    `scale` is how much the finished map is enlarged. Distances here are what they are in the game.
+    """
     if wanted:
         index = {p["name"]: p for p in named}
         picks = [index[w] if isinstance(w, str) else w for w in wanted]
         out = []
         for letter, p in zip("ABCDE", sorted(picks, key=lambda p: p["x"])):
-            x, y = room.near(p["x"], p["y"], 120, 22)
+            x, y = room.near(p["x"], p["y"], 120 / scale, 22 / scale)
             out.append({"id": letter, "name": p["name"], "kind": p["kind"], "x": x, "y": y})
         return out
     out: list[dict] = []
-    for letter, (ix, iy) in zip("CABED", IDEAL):
+    for letter, (ix, iy) in zip("CABED", (np.array(IDEAL) / scale).tolist()):
         def fit(p):
             return p["score"] * 45 - math.hypot(p["x"] - ix, p["y"] - iy)
 
-        pool = [p for p in named if math.hypot(p["x"] - ix, p["y"] - iy) < 230 and p["score"] >= 1.2
-                and all(math.hypot(p["x"] - o["x"], p["y"] - o["y"]) > 260 and p["name"] != o["name"] for o in out)]
+        pool = [p for p in named if math.hypot(p["x"] - ix, p["y"] - iy) < 230 / scale and p["score"] >= 1.2
+                and all(math.hypot(p["x"] - o["x"], p["y"] - o["y"]) > 260 / scale and p["name"] != o["name"] for o in out)]
         best = max(pool, key=fit) if pool else {"name": f"Hill {elevation(ix, iy):.0f}", "x": ix, "y": iy, "kind": "park"}
-        x, y = room.near(best["x"], best["y"], 110, 22)
+        x, y = room.near(best["x"], best["y"], 110 / scale, 22 / scale)
         out.append({"id": letter, "name": best["name"], "kind": best["kind"], "x": x, "y": y})
     return sorted(out, key=lambda o: o["id"])
 

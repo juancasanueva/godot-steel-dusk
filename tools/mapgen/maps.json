@@ -19,7 +19,7 @@
       "Berliner Fernsehturm",
       "Alexanderplatz",
       "Alexa",
-      "Jannowitzbrücke"
+      "Parochialkirche"
     ]
   },
   {
@@ -27,7 +27,7 @@
     "name": "Dresden",
     "subtitle": "Old Town and the Elbe bridges",
     "kind": "city",
-    "lat": 51.054,
+    "lat": 51.0542,
     "lon": 13.7395,
     "objectives": [
       "Zwinger",
@@ -43,11 +43,11 @@
     "subtitle": "Cathedral and the Rhine crossing",
     "kind": "city",
     "lat": 50.9402,
-    "lon": 6.961,
+    "lon": 6.9621,
     "objectives": [
       "Kölner Dom",
       "Gürzenich",
-      "Groß Sankt Martin",
+      "Rheingarten",
       "Hohenzollernbrücke",
       "Deutzer Brücke"
     ]
@@ -58,11 +58,11 @@
     "subtitle": "The banking district",
     "kind": "city",
     "lat": 50.1112,
-    "lon": 8.6725,
+    "lon": 8.6738,
     "objectives": [
       "Bahnhofsviertel",
       "Taunusanlage",
-      "Willy-Brandt-Platz",
+      "Gallusanlage",
       "Hauptwache",
       "Karmeliterkloster"
     ]
@@ -78,7 +78,7 @@
       "Hopfenmarkt",
       "Speicherstadt",
       "Hauptkirche St. Katharinen",
-      "Gerhart-Hauptmann-Platz",
+      "Hauptkirche St. Petri",
       "León-Brücke"
     ]
   },

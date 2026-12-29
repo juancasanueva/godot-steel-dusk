@@ -42,13 +42,19 @@ class MeshBuilder:
     def indices(self) -> np.ndarray:
         return np.concatenate(self._idx) if self._idx else np.zeros(0, np.int32)
 
-    def arrays(self) -> dict[str, np.ndarray]:
-        pos = self.positions().copy()
+    def arrays(self, ground: float = 1.0, height: float = 1.0) -> dict[str, np.ndarray]:
+        """The finished buffers, enlarged by one factor on the ground and another in height."""
+        grow = np.array([ground, height, ground], np.float32)
+        pos = self.positions() * grow
+        nrm = self._cat(self._nrm, 3, np.float32)
+        if ground != height:
+            nrm = nrm / grow
+            nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
         pos[:, [0, 2]] = np.round(pos[:, [0, 2]] * 64) / 64
         pos[:, 1] = np.round(pos[:, 1] * 256) / 256
         return {
             "pos": pos,
-            "nrm": np.round(self._cat(self._nrm, 3, np.float32) * 127) / 127,
+            "nrm": np.round(nrm * 127) / 127,
             "uv": np.round(self._cat(self._uv, 2, np.float32) * 256) / 256,
             "c0": self._cat(self._c0, 4, np.uint8),
             "c1": self._cat(self._c1, 4, np.uint8),

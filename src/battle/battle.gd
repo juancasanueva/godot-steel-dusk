@@ -41,9 +41,10 @@ var _deploy_wait := {"nato": 0.0, "russia": 0.0}
 var _lines := {}
 
 
-func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null) -> void:
+## With `saved`, from to_save(), an earlier battle goes on. Its map must not have been fought over yet.
+func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null, saved := {}) -> void:
 	world = map_world
-	weather = conditions if conditions else Weather.still()
+	weather = Weather.from_save(saved.weather) if saved else conditions if conditions else Weather.still()
 	weather.turned.connect(func(kind: String) -> void: notice.emit(Weather.KINDS[kind].news, ""))
 	data = world.data
 	player = faction
@@ -80,8 +81,11 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 	for side: String in ["nato", "russia"]:
 		if side != player:
 			commanders.append(Commander.new(self, side, difficulty))
-	for side: String in ["nato", "russia"]:
-		_opening_force(side)
+	if saved:
+		_from_save(saved)
+	else:
+		for side: String in ["nato", "russia"]:
+			_opening_force(side)
 	if player == "":
 		fog.reveal_all()
 
@@ -94,11 +98,49 @@ func _opening_force(side: String) -> void:
 		_spawn(force[i], slots[i])
 
 
-func _spawn(id: String, at: Vector3) -> Unit:
+## Everything needed to go on later. Wrecks, smoke and shots that are about to hit are left out.
+func to_save() -> Dictionary:
+	var living := units.filter(func(unit: Unit) -> bool: return unit.alive)
+	var numbers := {}
+	for i in living.size():
+		numbers[living[i]] = i
+	var states := {}
+	for side: String in sides:
+		states[side] = sides[side].to_save()
+	return {
+		"clock": clock, "weather": weather.to_save(), "sides": states, "deploy_wait": _deploy_wait.duplicate(),
+		"points": points.map(func(point: CapturePoint) -> Dictionary: return point.to_save()),
+		"units": living.map(func(unit: Unit) -> Dictionary: return unit.to_save(numbers)),
+		"supports": supports.to_save(), "shells": shells.to_save(numbers),
+		"buildings": world.damage.to_save(), "props": world.props.to_save(),
+	}
+
+
+func _from_save(saved: Dictionary) -> void:
+	clock = saved.clock
+	_deploy_wait = saved.deploy_wait.duplicate()
+	for side: String in sides:
+		sides[side].from_save(saved.sides[side])
+	for i in points.size():
+		points[i].from_save(saved.points[i])
+		_markers[i].show_state(points[i].owner, points[i].taking, points[i].progress)
+	world.damage.from_save(saved.buildings)
+	for id: int in world.damage.collapsed:
+		navigator.open_building(id)
+	world.props.from_save(saved.props)
+	for entry: Dictionary in saved.units:
+		_spawn(entry.id, entry.at, entry.heading).from_save(entry)
+	for i in units.size():
+		units[i].resume_orders(saved.units[i].tasks, units)
+	supports.from_save(saved.supports)
+	shells.from_save(saved.shells, units)
+
+
+func _spawn(id: String, at: Vector3, facing := INF) -> Unit:
 	var unit := Unit.new()
 	add_child(unit)
 	var side: String = UnitCatalog.UNITS[id].faction
-	unit.setup(self, id, at, -PI / 2 if side == "nato" else PI / 2)
+	unit.setup(self, id, at, facing if facing != INF else -PI / 2 if side == "nato" else PI / 2)
 	unit.spotted = side == player or player == ""
 	unit.visible = true
 	units.append(unit)

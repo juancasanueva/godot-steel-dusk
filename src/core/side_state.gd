@@ -48,6 +48,19 @@ func lose_unit(cost: float) -> void:
 	tickets = maxf(tickets - cost * TICKETS_PER_COST, 0.0)
 
 
+func to_save() -> Dictionary:
+	return {"supply": supply, "tickets": tickets, "cooldowns": cooldowns.duplicate(), "kills": kills, "losses": losses, "damage_dealt": damage_dealt}
+
+
+func from_save(saved: Dictionary) -> void:
+	supply = saved.supply
+	tickets = saved.tickets
+	cooldowns = saved.cooldowns.duplicate()
+	kills = saved.kills
+	losses = saved.losses
+	damage_dealt = saved.damage_dealt
+
+
 static func bleed(first: SideState, second: SideState, first_points: int, second_points: int, delta: float) -> void:
 	var lead := first_points - second_points
 	if lead > 0:

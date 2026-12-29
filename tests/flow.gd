@@ -86,10 +86,9 @@ func _ready() -> void:
 	_expect(main.dusk.look.lamps == 1.0 and main.dusk.look.cover == 0.0, "the campaign map is back in the clear evening")
 	_expect(Settings.restore().window == 3, "the chosen hour is remembered")
 
-	_pick("fulda")
-	_press("Attack")
-	await _battle("Fulda Gap")
+	await _come_back()
 	await _finish(false)
+	_expect(BattleSave.waiting().is_empty(), "a lost battle cannot be resumed")
 	_expect(_shows("The front line did not move."), "the defeat panel tells about the front")
 	_expect(_press("Try again"), "a lost battle can be fought again")
 	await _until(func() -> bool: return main.battle != null and not main.battle.over, "the battle starts again")
@@ -152,6 +151,60 @@ func _menu() -> void:
 func _battle(title: String) -> void:
 	await _until(func() -> bool: return main.battle != null and main.menu == null and main.board == null, "the battle replaces the map")
 	_expect(main.file.meta.name == title, "the battle is fought in " + title)
+
+
+## Resumes the battle that was left, also after closing the game, gives it up and attacks again.
+func _come_back() -> void:
+	_expect(main.board.chosen == "fulda" and _shows_part("Battle in progress"), "the menu offers the battle that was left")
+	_expect(not _press("Attack") and _press("Resume battle"), "it can be resumed")
+	await _battle("Fulda Gap")
+	await _until(func() -> bool: return main._modal != null, "it opens with the pause panel")
+	_expect(_shows("Paused") and get_tree().paused and main.battle.clock > 0.0, "and stands still until the player is ready")
+	_expect(main.battle.weather.darkness() > 0.9, "at the same hour")
+	_expect(main.battle.units.all(func(u: Unit) -> bool: return u.view.visible == (u.faction == "nato" or u.spotted)), "hidden enemies stay hidden")
+	_press("Resume")
+	var unit: Unit = main.battle.units.filter(func(u: Unit) -> bool: return u.faction == "nato")[0]
+	unit.health = 123.0
+	unit._hurt_at = main.battle.clock  # Otherwise the crew starts repairing at once.
+	main.battle.sides.nato.supply = 77.0
+	main.battle.sides.russia.tickets = 345.0
+	main.camera.rig.yaw = 1.0
+	main.camera.rig.distance = 222.0
+	main.notification(NOTIFICATION_APPLICATION_PAUSED)
+	_expect(_shows("Paused"), "leaving the app pauses the battle")
+
+	main.queue_free()
+	await get_tree().process_frame
+	get_tree().paused = false
+	await _open()
+	_expect(main.board.chosen == "fulda" and _shows_part("345 tickets"), "after closing the game the battle is still offered")
+	_press("Resume battle")
+	await _battle("Fulda Gap")
+	await _until(func() -> bool: return main._modal != null, "and opens again")
+	_expect(main.battle.units.any(func(u: Unit) -> bool: return absf(u.health - 123.0) < 1.0), "vehicles keep their damage")
+	_expect(absf(main.battle.sides.nato.supply - 77.0) < 5.0 and absf(main.battle.sides.russia.tickets - 345.0) < 1.0, "supply and tickets are the same")
+	_expect(is_equal_approx(main.camera.rig.yaw, 1.0) and is_equal_approx(main.camera.rig.distance, 222.0), "the camera looks at the same place")
+	_press("Campaign map")
+	await _menu()
+
+	_expect(_press("RED") and not _shows_part("Battle in progress"), "the other side is not offered this battle")
+	_expect(_press("BLUE") and _shows_part("Battle in progress"), "but this side still is")
+	_pick("frankfurt")
+	_expect(_press("Attack") and _shows_part("Fulda Gap that you left"), "attacking elsewhere asks first")
+	_expect(_press("Back") and main.battle == null and not BattleSave.waiting().is_empty(), "and can be called off")
+	await get_tree().process_frame
+	_pick("fulda")
+	_expect(_press("Give up") and _press("Keep it") and not BattleSave.waiting().is_empty(), "giving up asks first")
+	await get_tree().process_frame
+	_press("Give up")
+	for button: Button in main._modal.find_children("*", "Button", true, false):
+		if button.text == "Give up":
+			button.pressed.emit()
+	await get_tree().process_frame
+	_expect(BattleSave.waiting().is_empty() and main.campaign.taken() == 1, "a battle can be given up")
+	_expect(_press("Attack"), "and the place attacked again")
+	await _battle("Fulda Gap")
+	_expect(main.battle.sides.nato.supply > 400.0, "from the beginning")
 
 
 ## Selects and orders like a player, and pauses in the middle of a gesture.

@@ -28,3 +28,15 @@ func suffer(amount: float) -> bool:
 	health -= amount
 	alive = health > 0.0
 	return not alive
+
+
+func to_save() -> Dictionary:
+	return {"kind": kind, "side": side, "health": health, "at": view.position, "turn": view.rotation, "goal": goal, "way": way, "along": along,
+		"time": time, "angle": angle, "dropped": dropped, "heard": heard}
+
+
+func from_save(saved: Dictionary) -> void:
+	view.position = saved.at
+	view.rotation = saved.turn
+	for key: String in ["goal", "way", "along", "time", "angle", "dropped", "heard"]:
+		set(key, saved[key])

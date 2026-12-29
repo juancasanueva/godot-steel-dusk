@@ -23,6 +23,7 @@ const FLOWING: Array[String] = ["clouds", "rain", "snow", "fog", "wind", "thunde
 ## The times at which a place can be attacked.
 const WINDOWS: Array[Dictionary] = [{"name": "Dawn", "hour": 5.6}, {"name": "Day", "hour": 12.5}, {"name": "Dusk", "hour": 19.2}, {"name": "Night", "hour": 23.0}]
 const DUSK := 2
+const SAVED: Array[String] = ["hour", "kind", "cold", "changing", "clouds", "rain", "snow", "fog", "wind", "thunder", "wet", "cover", "_pace", "_left", "_next_strike"]
 const HOUR_LENGTH := 200.0  ## Seconds of battle in which an hour passes.
 const CHANGE := 28.0  ## Seconds that a full change of weather takes.
 const SPELL := Vector2(110.0, 210.0)  ## Shortest and longest time between two changes.
@@ -69,6 +70,21 @@ static func still() -> Weather:
 	var out := Weather.new(19.5, "clear", false, 0)
 	out.changing = false
 	out._pace = 0.0
+	return out
+
+
+func to_save() -> Dictionary:
+	var out := {"chance": _rng.state}
+	for key in SAVED:
+		out[key] = get(key)
+	return out
+
+
+static func from_save(saved: Dictionary) -> Weather:
+	var out := Weather.new(saved.hour, saved.kind, saved.cold, 0)
+	for key in SAVED:
+		out.set(key, saved[key])
+	out._rng.state = saved.chance
 	return out
 
 

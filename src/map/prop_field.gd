@@ -17,6 +17,7 @@ var _materials := {}
 var _tiles: Array[Dictionary] = []
 var _buckets := {}
 var _falling: Array[Dictionary] = []
+var _flattened := PackedFloat32Array()  ## Four numbers for each: where it stood and which way it was pushed, x and z.
 
 
 func setup(library: PackedScene, shader: Shader) -> void:
@@ -97,9 +98,29 @@ func crush(at: Vector3, radius: float, heading: Vector3) -> Array[Dictionary]:
 				if dx * dx + dz * dz > limit * limit:
 					continue
 				bucket.remove_at(n)
-				_topple(item[2], item[3], kind, Vector3(dx, 0, dz).normalized() * 0.4 + heading)
+				var push := Vector3(dx, 0, dz).normalized() * 0.4 + heading
+				_topple(item[2], item[3], kind, push)
+				_flattened.append_array([item[0], item[1], push.x, push.z])
 				hits.append({"kind": kind, "position": Vector3(item[0], at.y, item[1])})
 	return hits
+
+
+func to_save() -> PackedFloat32Array:
+	return _flattened.duplicate()
+
+
+## Flattens at once whatever had been flattened when the battle was stored.
+func from_save(saved: PackedFloat32Array) -> void:
+	_flattened = saved.duplicate()
+	for n in range(0, saved.size(), 4):
+		var bucket: Array = _buckets.get(Vector2i(int(floorf(saved[n] / GRID)), int(floorf(saved[n + 1] / GRID))), [])
+		for i in bucket.size():
+			var item: Array = bucket[i]
+			if item[0] == saved[n] and item[1] == saved[n + 1]:
+				bucket.remove_at(i)
+				_topple(item[2], item[3], _tiles[item[2]].kind, Vector3(saved[n + 2], 0, saved[n + 3]))
+				_falling.back().time = 1.0
+				break
 
 
 func _topple(tile: int, index: int, kind: String, push: Vector3) -> void:

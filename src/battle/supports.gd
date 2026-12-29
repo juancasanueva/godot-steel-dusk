@@ -63,7 +63,7 @@ func _zone(side: String, at: Vector3, radius: float, time: float) -> void:
 	var ring := Fx.make_ring(2, radius, UnitCatalog.FACTION_COLOURS[side] if side == battle.player else Color(1.0, 0.4, 0.25))
 	ring.position = at + Vector3.UP * 1.2
 	add_child(ring)
-	_zones.append({"node": ring, "time": time})
+	_zones.append({"node": ring, "time": time, "side": side, "at": at, "radius": radius})
 
 
 func _model(id: String, side: String, factor: float) -> VehicleView:
@@ -74,7 +74,7 @@ func _model(id: String, side: String, factor: float) -> VehicleView:
 
 
 func _launch_drone(side: String, at: Vector3) -> void:
-	var drone := _flyer("drone", "drone", side, 2.4, 60.0)
+	var drone := _flyer("drone", side, 60.0)
 	drone.view.position = battle.bases[side] + Vector3.UP * 60.0
 	drone.goal = at
 	drone.time = DRONE_TIME
@@ -85,7 +85,7 @@ func _launch_jet(side: String, at: Vector3) -> void:
 	var way: Vector3 = (at - battle.bases[side])
 	way.y = 0.0
 	way = way.normalized() if way.length() > 1.0 else Vector3.RIGHT
-	var jet := _flyer("jet", "f35" if side == "nato" else "su34", side, 1.5, 200.0)
+	var jet := _flyer("jet", side, 200.0)
 	jet.view.rotation.y = atan2(-way.x, -way.z)
 	jet.goal = at
 	jet.way = way
@@ -93,14 +93,32 @@ func _launch_jet(side: String, at: Vector3) -> void:
 	jet.view.position = at + way * jet.along + Vector3.UP * JET_HEIGHT
 
 
-func _flyer(kind: String, model: String, side: String, factor: float, health: float) -> Flyer:
+func _flyer(kind: String, side: String, health: float) -> Flyer:
 	var flyer := Flyer.new()
 	flyer.kind = kind
 	flyer.side = side
 	flyer.health = health
-	flyer.view = _model(model, side, factor)
+	flyer.view = _model("drone", side, 2.4) if kind == "drone" else _model("f35" if side == "nato" else "su34", side, 1.5)
 	flyers.append(flyer)
 	return flyer
+
+
+## Everything that has been paid for and is still under way.
+func to_save() -> Dictionary:
+	return {
+		"events": _events.map(func(event: Dictionary) -> Dictionary: return {"time": event.time, "side": event.side, "at": event.at}),
+		"zones": _zones.map(func(zone: Dictionary) -> Dictionary: return {"time": zone.time, "side": zone.side, "at": zone.at, "radius": zone.radius}),
+		"flyers": flyers.filter(func(flyer: Flyer) -> bool: return flyer.alive).map(func(flyer: Flyer) -> Dictionary: return flyer.to_save()),
+	}
+
+
+func from_save(saved: Dictionary) -> void:
+	for event: Dictionary in saved.events:
+		_events.append({"time": event.time, "side": event.side, "at": event.at, "weapon": SHELL})
+	for zone: Dictionary in saved.zones:
+		_zone(zone.side, zone.at, zone.radius, zone.time)
+	for entry: Dictionary in saved.flyers:
+		_flyer(entry.kind, entry.side, entry.health).from_save(entry)
 
 
 func eyes(side: String) -> Array:

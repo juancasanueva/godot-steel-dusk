@@ -184,10 +184,10 @@ static func _note(column: Container, text: String) -> void:
 	column.add_child(line)
 
 
-static func confirm(title: String, text: String, yes: String, act: Callable, back: Callable) -> Control:
+static func confirm(title: String, text: String, yes: String, act: Callable, back: Callable, no := "Keep playing") -> Control:
 	var parts := modal(title)
 	var column: VBoxContainer = parts[1]
 	_note(column, text)
-	button(column, "Keep playing", back, true)
+	button(column, no, back, true)
 	button(column, yes, act)
 	return parts[0]

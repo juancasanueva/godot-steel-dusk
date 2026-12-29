@@ -90,6 +90,42 @@ func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) ->
 		_settle(1.0)
 
 
+## `numbers` maps every living unit to its place in the list, so that orders can point at enemies.
+func to_save(numbers: Dictionary) -> Dictionary:
+	var tasks := []
+	var open: Array[Dictionary] = queue.duplicate()
+	if order != Order.HOLD:
+		open.push_front({"order": order, "goal": goal, "focus": focus})
+	for task in open:
+		var enemy: int = numbers.get(task.focus, -1) if is_instance_valid(task.focus) else -1
+		if task.order != Order.ATTACK or enemy >= 0:
+			tasks.append({"order": task.order, "goal": task.goal, "enemy": enemy})
+	return {"id": id, "at": position, "heading": heading, "speed": speed, "health": health, "dealt": dealt, "rank": rank, "hurt_at": _hurt_at,
+		"seen_until": seen_until.duplicate(), "reload": _reload.duplicate(), "turret": view.turret_yaw, "gun": view.gun_pitch,
+		"tasks": tasks, "flight": flight.to_save() if airborne else {}}
+
+
+## Everything but the orders, which may point at units that are not there yet.
+func from_save(saved: Dictionary) -> void:
+	health = saved.health
+	dealt = saved.dealt
+	rank = saved.rank
+	speed = saved.speed
+	_hurt_at = saved.hurt_at
+	seen_until = saved.seen_until.duplicate()
+	_reload.assign(saved.reload)
+	view.turret_yaw = saved.turret
+	view.gun_pitch = saved.gun
+	if airborne:
+		flight.from_save(saved.flight)
+		position = flight.position
+
+
+func resume_orders(tasks: Array, units: Array[Unit]) -> void:
+	for task: Dictionary in tasks:
+		_enqueue({"order": task.order, "goal": task.goal, "focus": units[task.enemy] if task.enemy >= 0 else null}, true)
+
+
 func forward() -> Vector3:
 	return Vector3(-sin(heading), 0, -cos(heading))
 

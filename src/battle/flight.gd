@@ -35,6 +35,15 @@ func _init(data: MapData, at: Vector3, facing: float) -> void:
 	heading = facing
 
 
+func to_save() -> Dictionary:
+	return {"position": position, "velocity": velocity, "goal": goal, "lean": lean}
+
+
+func from_save(saved: Dictionary) -> void:
+	for key: String in saved:
+		set(key, saved[key])
+
+
 func travelling() -> bool:
 	return Vector2(goal.x - position.x, goal.z - position.z).length() > ARRIVED
 

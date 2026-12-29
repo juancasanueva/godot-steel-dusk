@@ -59,6 +59,24 @@ func tick(delta: float) -> void:
 			_flying.remove_at(i)
 
 
+## Only what falls from above. Direct shots hit or miss within a moment.
+func to_save(numbers: Dictionary) -> Array:
+	var out := []
+	for shell in _flying:
+		if shell.arc:
+			out.append({"from": shell.from, "to": shell.to, "age": shell.age, "weapon": shell.weapon.duplicate(), "faction": shell.faction,
+				"shooter": numbers.get(shell.shooter, -1) if is_instance_valid(shell.shooter) else -1})
+	return out
+
+
+func from_save(saved: Array, units: Array[Unit]) -> void:
+	for entry: Dictionary in saved:
+		var weapon: Dictionary = entry.weapon.duplicate()
+		weapon.faction = entry.faction
+		launch(units[entry.shooter] if entry.shooter >= 0 else null, weapon, entry.from, entry.to, null)
+		_flying.back().age = entry.age
+
+
 func _fly_arc(shell: Dictionary, delta: float) -> bool:
 	var t: float = minf(shell.age / shell.time, 1.0)
 	var at: Vector3 = shell.from.lerp(shell.to, t) + Vector3.UP * shell.height * 4.0 * t * (1.0 - t)

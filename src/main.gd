@@ -22,6 +22,7 @@ var _layer: CanvasLayer
 var _curtain: Curtain
 var _modal: Control
 var _dismiss := Callable()  ## What Escape does to the open panel.
+var _waiting := {}  ## The battle that was left and can be resumed, see BattleSave.
 var _changing := false  ## True from closing the curtain until the next map is ready.
 
 
@@ -121,13 +122,17 @@ func _to_menu(fresh := "") -> void:
 	_layer.move_child(menu, 0)
 	menu.setup(settings, board)
 	menu.attack_requested.connect(_attack)
+	menu.resume_requested.connect(_resume_battle)
+	menu.abandon_requested.connect(_ask_abandon)
 	menu.side_changed.connect(_change_side)
 	menu.restart_requested.connect(_ask_restart)
 	menu.settings_requested.connect(_open_settings.bind(func() -> void: pass))
 	menu.about_requested.connect(_open_about)
 	audio.music("theme")
 	board.present(campaign, fresh)
-	menu.refresh(settings.map)
+	_waiting = BattleSave.waiting()
+	menu.waiting = _waiting
+	menu.refresh(_wish(settings.map))
 	board.settle()
 	_uncover()
 
@@ -136,7 +141,12 @@ func _change_side(side: String) -> void:
 	settings.store()
 	campaign = Campaign.new(board.file.meta, side)
 	board.present(campaign)
-	menu.refresh("")
+	menu.refresh(_wish(""))
+
+
+## The place to propose: where a battle waits for this side, or else `other`.
+func _wish(other: String) -> String:
+	return _waiting.map if _waiting and _waiting.side == campaign.side else other
 
 
 func _ask_restart() -> void:
@@ -144,6 +154,8 @@ func _ask_restart() -> void:
 		func() -> void:
 			_close_modal()
 			campaign.reset()
+			if _waiting and _waiting.side == campaign.side:
+				_forget_battle()
 			board.present(campaign)
 			menu.refresh(""),
 		_close_modal), _close_modal)
@@ -156,11 +168,42 @@ func _attack(id: String) -> void:
 	if map == null:
 		_open(Dialogs.message("Map not found", "The map of this place is missing or damaged. Installing the game again brings it back.", _close_modal), _close_modal)
 		return
-	settings.map = id
-	await _enter_battle(map)
+	var start := func() -> void:
+		_close_modal()
+		settings.map = id
+		_enter_battle(map)
+	if _waiting:
+		_open(Dialogs.confirm("Start a new battle?", "This gives up the battle for %s that you left." % MapFile.open(_waiting.map).meta.name, "Start new battle", start, _close_modal, "Back"), _close_modal)
+	else:
+		start.call()
 
 
-func _enter_battle(map: MapFile) -> void:
+func _resume_battle() -> void:
+	if _changing:
+		return
+	for key: String in ["map", "side", "difficulty", "window"]:
+		settings.set(key, _waiting[key])
+	await _enter_battle(MapFile.open(_waiting.map), _waiting)
+
+
+func _ask_abandon() -> void:
+	_open(Dialogs.confirm("Give up this battle?", "The front line stays where it is. You can attack again from the beginning.", "Give up",
+		func() -> void:
+			_close_modal()
+			_forget_battle()
+			menu.refresh(settings.map),
+		_close_modal, "Keep it"), _close_modal)
+
+
+func _forget_battle() -> void:
+	BattleSave.erase()
+	_waiting = {}
+	if menu:
+		menu.waiting = _waiting
+
+
+## With `saved`, from _keep_battle(), an earlier battle goes on. It opens paused.
+func _enter_battle(map: MapFile, saved := {}) -> void:
 	if not await _cover(map.meta.name):
 		return
 	menu.queue_free()
@@ -168,17 +211,25 @@ func _enter_battle(map: MapFile) -> void:
 	board.queue_free()
 	board = null
 	await _load_map(map)
-	_start_battle()
+	_start_battle(saved)
+	if saved:
+		# A few frames let the units and the fog of war settle behind the curtain.
+		for i in 3:
+			await get_tree().process_frame
 	_uncover()
+	if saved:
+		_pause()
 
 
 # --- Battles ----------------------------------------------------------------
 
-func _start_battle() -> void:
+func _start_battle(saved := {}) -> void:
 	settings.store()
+	if not saved:
+		_forget_battle()
 	battle = Battle.new()
 	_stage.add_child(battle)
-	battle.begin(world, settings.side, settings.difficulty, audio, Weather.expected(settings.map, campaign.taken(), settings.window, randi()))
+	battle.begin(world, settings.side, settings.difficulty, audio, Weather.expected(settings.map, campaign.taken(), settings.window, randi()), saved.get("battle", {}))
 	battle.fx.shake = camera.add_shake
 	weather_view = WeatherView.new()
 	_stage.add_child(weather_view)
@@ -199,8 +250,22 @@ func _start_battle() -> void:
 	var home: Vector3 = battle.bases[settings.side]
 	camera.frame(world.data, home, -PI / 2 + 0.35 if settings.side == "nato" else PI / 2 - 0.35, 330.0)
 	camera.rig.distance = 165.0
+	if saved:
+		camera.frame(world.data, saved.camera.focus, saved.camera.yaw, saved.camera.distance)
+		camera.rig.tilt = saved.camera.tilt
 	audio.music("battle", -17.0)
 	audio.ui("start", -4.0)
+
+
+## Stores the battle, so that it can go on even if the system closes the game.
+func _keep_battle() -> void:
+	if battle == null or battle.over or _changing:
+		return
+	var rig := camera.rig
+	BattleSave.keep({
+		"map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "battle": battle.to_save(),
+		"camera": {"focus": rig.focus, "yaw": rig.yaw, "distance": rig.distance, "tilt": rig.tilt},
+	})
 
 
 func _tune_weather() -> void:
@@ -239,6 +304,7 @@ func _on_ended(winner: String) -> void:
 	var won := winner == battle.player
 	if won:
 		campaign.conquer(settings.map)
+	_forget_battle()
 	audio.ui("victory" if won else "defeat", -2.0)
 	await get_tree().create_timer(2.6).timeout
 	if battle != finished or _modal or _changing:
@@ -268,6 +334,7 @@ func _pause() -> void:
 	if battle == null or battle.over or _modal or _changing:
 		return
 	get_tree().paused = true
+	_keep_battle()
 	_open(Dialogs.pause({"resume": _resume, "settings": _open_settings.bind(_pause), "restart": _restart, "leave": _to_menu}, file.meta.attribution), _resume)
 
 
@@ -302,6 +369,8 @@ func _open_licences() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or (what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("mobile")):
 		_pause()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_keep_battle()
 
 
 func _unhandled_input(event: InputEvent) -> void:

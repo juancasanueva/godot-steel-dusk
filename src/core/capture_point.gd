@@ -47,3 +47,13 @@ func advance(present: Dictionary, delta: float) -> String:
 	progress = 1.0
 	owner = side
 	return side
+
+
+func to_save() -> Dictionary:
+	return {"owner": owner, "taking": taking, "progress": progress}
+
+
+func from_save(saved: Dictionary) -> void:
+	owner = saved.owner
+	taking = saved.taking
+	progress = saved.progress

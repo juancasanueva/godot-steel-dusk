@@ -15,6 +15,7 @@ Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 
 - BLUE attacks from the west, RED from the east. Each side has its own campaign, and progress is saved after every victory.
 - Only places that touch your own ground can be attacked. A victory takes the place and moves the front line. After a defeat the line stays where it was.
+- You can leave a battle at any time, or close the game. The place then offers **Resume battle**, which opens it paused. Only one battle waits; attacking elsewhere gives it up, after a question.
 - The campaign is won when all of Germany is yours. **Start over** gives everything back.
 - Drag the map to move it, and pinch or scroll to zoom.
 
@@ -121,7 +122,8 @@ Cities are drawn larger than life so that tanks fit the small streets: 1.4 times
 
 ```bash
 godot --headless --path . -s tests/run_tests.gd                                     # game rules, camera, touch
-XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # campaign: attack, win, lose, start over
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # campaign: attack, win, lose, resume, start over
+godot --headless --path . res://tests/resume.tscn -- berlin                         # stores a battle and compares it after loading: map
 cd tools && uv run pytest -q                                                        # map pipeline
 python3 tools/models/check_vehicles.py                                              # vehicle models
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7       # unattended battle: map, seconds, seed

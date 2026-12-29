@@ -54,6 +54,23 @@ func hit(id: int, amount: float) -> bool:
 	return true
 
 
+## Health left of every building that was hit.
+func to_save() -> Dictionary:
+	return _health.duplicate()
+
+
+func from_save(saved: Dictionary) -> void:
+	_health = saved.duplicate()
+	for id: int in _health:
+		var pixel := _image.get_pixel(id & 255, id >> 8)
+		pixel.g = clampf(1.0 - _health[id] / _full(id), 0.0, 1.0)
+		if _health[id] <= 0.0:
+			collapsed[id] = true
+			pixel.r = 1.0
+		_image.set_pixel(id & 255, id >> 8, pixel)
+	_dirty = true
+
+
 func tick(delta: float) -> void:
 	for id: int in _falling.keys():
 		_falling[id] += delta / 1.7

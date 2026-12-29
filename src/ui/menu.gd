@@ -3,6 +3,8 @@ extends Control
 ## Title screen over the campaign map: choose a side, choose a place at the front, attack.
 
 signal attack_requested(id: String)
+signal resume_requested
+signal abandon_requested
 signal side_changed(side: String)
 signal restart_requested
 signal settings_requested
@@ -12,6 +14,7 @@ const WIDTH := 412.0
 
 var settings: Settings
 var map: CampaignMap
+var waiting := {}  ## The battle that was left, see BattleSave.
 
 var _frame: MarginContainer
 var _markers: PlaceMarkers
@@ -25,6 +28,7 @@ var _about: Label
 var _state: Label
 var _enemy: VBoxContainer
 var _start: Button
+var _abandon: Button
 var _hours: Array[Button] = []
 var _weather: Label
 var _pictures := {}
@@ -156,8 +160,13 @@ func _build_card(column: Container) -> void:
 	_build_hours()
 	_enemy.add_child(UiStyle.label("Enemy commander", 16, UiStyle.MUTED))
 	Dialogs.choice(_enemy, Settings.DIFFICULTY_NAMES, settings.difficulty, func(i: int) -> void: settings.difficulty = i)
-	_start = Dialogs.button(inside, "Attack", func() -> void: attack_requested.emit(map.chosen), true)
+	_start = Dialogs.button(inside, "Attack", func() -> void:
+		if _resumes(map.chosen):
+			resume_requested.emit()
+		else:
+			attack_requested.emit(map.chosen), true)
 	_start.custom_minimum_size.y = 64
+	_abandon = Dialogs.button(inside, "Give up", func() -> void: abandon_requested.emit())
 
 
 ## Four times to attack, each with the weather to expect.
@@ -246,9 +255,12 @@ func choose(id: String) -> void:
 	_picture.texture = _picture_of(id)
 	var open := campaign.can_attack(id)
 	var mine := campaign.holder(id) == campaign.side
-	_enemy.visible = open
+	var resumes := _resumes(id)
+	_enemy.visible = open and not resumes
 	_start.visible = open
-	_state.visible = not open
+	_start.text = "Resume battle" if resumes else "Attack"
+	_abandon.visible = resumes
+	_state.visible = resumes or not open
 	if campaign.won():
 		_state.text = "All of Germany is in your hands."
 		_state.add_theme_color_override("font_color", UiStyle.GOOD)
@@ -258,9 +270,19 @@ func choose(id: String) -> void:
 	elif not open:
 		_state.text = "Behind the front line. Take %s first." % " or ".join(campaign.way_to(id).map(_title))
 		_state.add_theme_color_override("font_color", UiStyle.AMBER)
+	elif resumes:
+		settings.map = id
+		var sides: Dictionary = waiting.battle.sides
+		_state.text = "Battle in progress. After %s you have %d tickets, the enemy has %d tickets." % [
+			UiStyle.clock(waiting.battle.clock), ceili(sides[campaign.side].tickets), ceili(sides[UnitCatalog.opponent(campaign.side)].tickets)]
+		_state.add_theme_color_override("font_color", UiStyle.AMBER)
 	else:
 		settings.map = id
 		_show_weather()
+
+
+func _resumes(id: String) -> bool:
+	return not waiting.is_empty() and waiting.map == id and waiting.side == map.campaign.side and map.campaign.can_attack(id)
 
 
 func _title(id: String) -> String:

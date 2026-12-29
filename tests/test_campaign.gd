@@ -108,3 +108,15 @@ func test_the_suggested_target_is_open() -> void:
 	equal(campaign.suggest("a"), "a", "open wishes are kept")
 	campaign.conquer("a")
 	equal(campaign.suggest("a"), "b", "after a victory the nearest target comes next")
+
+
+func test_an_unreadable_save_is_kept_beside_the_new_one() -> void:
+	var damaged := "[campaign]\n\nnato=[\"a\", \"b"
+	var kept := PATH + ".damaged"
+	DirAccess.remove_absolute(kept)
+	FileAccess.open(PATH, FileAccess.WRITE).store_string(damaged)
+	Campaign.new(LAND, "nato", PATH).conquer("a")
+	equal(FileAccess.get_file_as_string(kept), damaged, "the old file")
+	equal(Campaign.new(LAND, "nato", PATH).taken(), 1, "the new campaign")
+	check(not FileAccess.file_exists(PATH + ".new"), "no half-written file stays behind")
+	DirAccess.remove_absolute(kept)

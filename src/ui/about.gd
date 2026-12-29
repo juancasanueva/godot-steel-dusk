@@ -12,7 +12,7 @@ const CREDITS: Array[Dictionary] = [
 	{"title": "Borders, rivers and roads", "text": "Natural Earth", "link": "https://www.naturalearthdata.com"},
 	{"title": "Elevation", "text": "Terrain Tiles, Mapzen, AWS open data", "link": "https://registry.opendata.aws/terrain-tiles/"},
 	{"title": "Engine", "text": "Godot Engine, MIT licence", "link": "https://godotengine.org"},
-	{"title": "Font", "text": "Barlow Semi Condensed, SIL OFL 1.1", "link": "https://github.com/jpt/barlow"},
+	{"title": "Font", "text": "Barlow Semi Condensed, Noto Sans, SIL OFL 1.1", "link": "https://github.com/jpt/barlow"},
 ]
 
 

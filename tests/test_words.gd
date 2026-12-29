@@ -10,30 +10,48 @@ func _rows() -> Dictionary:
 	file.get_csv_line()
 	while not file.eof_reached():
 		var line := file.get_csv_line()
-		if line.size() == 3:
-			out[line[0].c_unescape()] = [line[1], line[2]]
+		if line.size() > 1:
+			out[line[0].c_unescape()] = Array(line.slice(1))
 	return out
 
 
 func test_translations_are_complete_and_take_the_same_values() -> void:
-	var slots := RegEx.create_from_string("%[a-z%]")
+	var slots := RegEx.create_from_string("%[a-z]")
+	var values := func(text: String) -> Array: return slots.search_all(text.replace("%%", "")).map(func(m: RegExMatch) -> String: return m.get_string())
 	var rows := _rows()
 	check(rows.size() > 200, "the table was read")
 	for key: String in rows:
+		equal(rows[key].size(), Words.LANGUAGES.size() - 1, "languages of '%s'" % key)
 		for text: String in rows[key]:
 			check(text.strip_edges() != "", "a translation of '%s' is missing" % key)
-			equal(slots.search_all(text).map(func(m: RegExMatch) -> String: return m.get_string()), slots.search_all(key).map(func(m: RegExMatch) -> String: return m.get_string()), "values in '%s'" % text)
+			equal(values.call(text), values.call(key), "values in '%s'" % text)
+			equal(text.count("%"), key.count("%"), "percent signs in '%s'" % text)
+
+
+## Run tools/fonts/subset_noto.py when a character is missing.
+func test_the_fonts_have_every_character() -> void:
+	var rows := _rows()
+	var languages := Words.LANGUAGES.keys()
+	for i in range(1, languages.size()):
+		var fonts: Array = [UiStyle.EASTERN[languages[i]]] if UiStyle.EASTERN.has(languages[i]) else []
+		var missing := {}
+		for letter in "".join(rows.values().map(func(r: Array) -> String: return r[i - 1])) + Words.LANGUAGES[languages[i]]:
+			for font: FontFile in [UiStyle.MEDIUM, UiStyle.SEMIBOLD, UiStyle.BOLD]:
+				font.fallbacks = []
+				if letter != "\n" and not (fonts + [font]).any(func(f: Font) -> bool: return f.has_char(letter.unicode_at(0))):
+					missing[letter] = true
+		equal(missing.keys(), [], "characters of %s that are not in the fonts" % languages[i])
 
 
 ## Regions share a language, and a language without a translation gets English.
 func test_every_device_gets_one_of_the_languages() -> void:
-	var expected := {"fr_FR": "en", "ar_EG": "en", "zh_Hans_CN": "en", "": "en", "en_GB": "en", "de": "de", "de_AT": "de", "es_MX": "es"}
+	var expected := {"sv_SE": "en", "ar_EG": "en", "zh_Hans_CN": "zh", "ja_JP": "ja", "ko_KR": "ko", "": "en", "en_GB": "en", "de": "de", "de_AT": "de", "es_MX": "es", "fr_CA": "fr", "it_CH": "it", "pt_PT": "pt", "tr_TR": "tr"}
 	for device: String in expected:
 		equal(Words.nearest(device), expected[device], "language of a device in '%s'" % device)
 
 
 func test_the_device_decides_until_a_language_is_chosen() -> void:
-	equal(Words.LANGUAGES.keys(), ["en", "de", "es"], "languages to choose from")
+	equal(Words.LANGUAGES.keys(), ["en", "de", "es", "fr", "it", "pt", "nl", "pl", "cs", "tr", "zh", "ja", "ko"], "languages to choose from")
 	equal(Words.spoken(""), Words.nearest(OS.get_locale()), "nothing chosen")
 	equal(Words.spoken("de"), "de", "German chosen")
 
@@ -91,10 +109,14 @@ func test_maps_are_translated() -> void:
 
 func test_other_languages_fall_back_to_english() -> void:
 	var before := TranslationServer.get_locale()
-	Words.apply("fr")
-	equal(Words.t("Attack"), "Attack", "French is not there")
+	Words.apply("sv")
+	equal(Words.t("Attack"), "Attack", "Swedish is not there")
 	TranslationServer.set_locale("es_ES")
 	equal(Words.t("Attack"), "Atacar", "regions do not matter")
+	TranslationServer.set_locale("fr_CA")
+	equal(Words.t("Attack"), "Attaquer", "French")
+	TranslationServer.set_locale("it_IT")
+	equal(Words.t("Attack"), "Attacca", "Italian")
 	TranslationServer.set_locale(before)
 
 

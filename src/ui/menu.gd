@@ -9,6 +9,7 @@ signal side_changed(side: String)
 signal mode_changed
 signal restart_requested
 signal settings_requested
+signal languages_requested
 signal about_requested
 signal medals_requested
 
@@ -243,6 +244,10 @@ func _build_corners(area: Control) -> void:
 	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var medals := UiStyle.icon_button("medal", 58, "Medals")
 	medals.pressed.connect(func() -> void: medals_requested.emit())
+	var languages := UiStyle.icon_button("settings", 58, "Language")
+	languages.icon = UiStyle.flag(Words.spoken(settings.language))
+	languages.pressed.connect(func() -> void: languages_requested.emit())
+	corner.add_child(languages)
 	corner.add_child(medals)
 	corner.add_child(about)
 	corner.add_child(gear)

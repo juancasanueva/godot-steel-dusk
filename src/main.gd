@@ -33,6 +33,7 @@ func _ready() -> void:
 	_make_buses()
 	settings = Settings.restore()
 	Words.apply(settings.language)
+	UiStyle.speak(Words.spoken(settings.language))
 	medals = Medals.new()
 	dusk = Dusk.new()
 	add_child(dusk)
@@ -131,10 +132,8 @@ func _to_menu(fresh: Array[String] = []) -> void:
 	menu.side_changed.connect(_change_side)
 	menu.mode_changed.connect(func() -> void: _change_side(settings.side))
 	menu.restart_requested.connect(_ask_restart)
-	var spoken := settings.language
-	menu.settings_requested.connect(_open_settings.bind(func() -> void:
-		if settings.language != spoken:
-			_to_menu()))
+	menu.settings_requested.connect(_open_settings.bind(func() -> void: pass))
+	menu.languages_requested.connect(func() -> void: _open(LanguagesView.page(Words.spoken(settings.language), _speak, _close_modal), _close_modal))
 	menu.about_requested.connect(_open_about)
 	menu.medals_requested.connect(func() -> void: _open(MedalsView.page(medals, _close_modal), _close_modal))
 	audio.music("theme")
@@ -382,7 +381,22 @@ func _open_settings(closed: Callable) -> void:
 			overlay.show_places = settings.places
 		if control:
 			control.edge_scroll = settings.edge_scroll,
-		done, battle == null), done)
+		done), done)
+
+
+## Everything on the map is written anew in the new language.
+func _speak(language: String) -> void:
+	if _changing:
+		return
+	var known := language == Words.spoken(settings.language)
+	settings.language = language
+	settings.store()
+	if known:
+		_close_modal()
+		return
+	Words.apply(language)
+	UiStyle.speak(language)
+	_to_menu()
 
 
 func _open_about() -> void:

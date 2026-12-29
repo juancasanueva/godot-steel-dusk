@@ -15,7 +15,7 @@ The user asked: "Before we release v1.0.0 let also implement the other features 
 - **S3 Skirmish.** "Skirmish mode. You can't replay a place you've taken until you start over. Letting players choose any map, hour, weather and difficulty reuses everything you've already built."
   Assumption: a skirmish changes neither the campaign nor the veterans.
 - **S4 Languages.** "German and Spanish. The game is English only, and it's set in Germany, so German is the obvious first translation."
-  The game takes the language of the device when it has it, and English otherwise (L5). The settings offer the three languages and highlight the one in use.
+  The game takes the language of the device when it has it, and English otherwise (L5). A flag in the menu opens a window with 13 languages, each with its flag and its name underneath, and highlights the one in use (L6 to L9).
 - **S5 Medals.** Changed 2026-12-29: "I dont want GameCenter Achievements. Lets do our achievements and medals instead". The first proposal named "winning on Ace or taking a city without losing a tank" as examples.
   Assumptions: medals live in the game only, on every platform. Some have three levels (bronze, silver, gold) for what adds up over many battles, others are earned once. Finished battles count, skirmishes included. Starting a campaign over keeps them.
 
@@ -37,3 +37,7 @@ Everything new has to survive closing the game, including a battle that waits to
 - L3 (2026-12-29, user, verbatim): "I dont want GameCenter Achievements. Lets do our achievements and medals instead". Nothing of Game Center had been built yet. S5 and T4 changed.
 - L4 The closing run found that the weapon of a loaded shell got an extra `faction` entry (from `9436b37`, no effect on play). The side now goes on the shell. The test also waited too briefly for new damage: a quiet first minute happened in 3 of 24 loaded battles and in 2 of 24 that were never stored, so it now waits two minutes.
 - L5 (2026-12-29, user, verbatim): "Remove the automatic button. It the device is in one of the lauguages implemented it will use it by default, and if not it will use English".
+- L6 (2026-12-29, user, verbatim): "Can we translate it to more languages? French, Italian,".
+- L7 (2026-12-29, user, verbatim): "The Settings Window is a bit crowded. Maybe we need a new window just for the Lauguages? with flangs and the names underneath" and "something nice".
+- L8 (2026-12-29, user, verbatim): "ALos, lets add some more languages". Chosen: Portuguese (Brazil), Dutch, Polish, Czech and Turkish, which the font of the game covers.
+- L9 (2026-12-29, user, verbatim): "What about Chinese? Japanese? Korean?". Added, Chinese is Simplified. Noto Sans is cut down to the characters in use (257 kB in all) and has the line height of Barlow, or the windows would grow in every language. No translation has been read by a native speaker.

@@ -1,9 +1,12 @@
 extends "res://tests/flow.gd"
-## Opens every panel in German and Spanish and checks that it fits on a phone.
+## Opens every panel in every language and checks that it fits on a phone.
 ##   HOME=$(mktemp -d) godot --headless --path . res://tests/languages.tscn
 
 const HIGHEST := 665.0
 const WIDEST := 1180.0
+## French has some of the longest texts, so the battle is in French.
+const ATTACK := {"Deutsch": "Angreifen", "Español": "Atacar", "Italiano": "Attacca", "Português": "Atacar", "Nederlands": "Aanvallen",
+	"Polski": "Atakuj", "Čeština": "Zaútočit", "Türkçe": "Saldır", "中文": "进攻", "日本語": "攻撃", "한국어": "공격", "Français": "Attaquer"}
 
 
 func _play() -> void:
@@ -12,25 +15,26 @@ func _play() -> void:
 	main.campaign.threat = "fulda"
 	main.campaign.keep_veterans([{"id": "bradley", "rank": 3, "dealt": 1900.0}, {"id": "leopard2a7", "rank": 3, "dealt": 1800.0}, {"id": "ah64", "rank": 3, "dealt": 1700.0}])
 	main.settings.language = ""
-	_press_any("settings")
+	_expect(_press("Language"), "the menu opens the languages")
 	var offered := main._modal.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text in Words.LANGUAGES.values())
-	_expect(offered.size() == 3 and not _shows_part("Automatic"), "the settings offer three languages")
-	var lit := offered.filter(func(b: Button) -> bool: return b.button_pressed).map(func(b: Button) -> String: return b.text)
-	_expect(lit == [Words.LANGUAGES[Words.spoken("")]], "the language of the device is chosen: %s" % [lit])
-	main.settings.language = "en"
+	_expect(offered.size() == Words.LANGUAGES.size(), "it offers every language")
+	await _measure("languages")
 	main._close_modal()
-	await get_tree().process_frame
-	for language: String in ["Deutsch", "Español"]:
-		_press_any("settings")
-		_expect(_press(language), "the settings offer " + language)
-		await _measure(language + ": settings")
+	main.settings.language = "en"
+	_press("Language")
+	_press("English")
+	_expect(main._modal == null and main.settings.language == "en" and not main._changing, "the present language only closes the window")
+	for language: String in ATTACK:
 		var old := main.menu
-		main._dismiss.call()
+		_press("Language")
+		_expect(_press(language), "the languages offer " + language)
 		await _until(func() -> bool: return is_instance_valid(main.menu) and main.menu != old and not main._changing, "the map opens anew")
-		var attack: String = {"Deutsch": "Angreifen", "Español": "Atacar"}[language]
+		_press("Settings")
+		await _measure(language + ": settings")
+		main._close_modal()
 		_pick("leer")
 		await get_tree().process_frame
-		_expect(main.menu._start.atr(main.menu._start.text) == attack, "the menu speaks " + language)
+		_expect(main.menu._start.atr(main.menu._start.text) == ATTACK[language], "the menu speaks " + language)
 		await _check_height()
 		main.settings.skirmish = true
 		main.menu.mode_changed.emit()
@@ -44,11 +48,18 @@ func _play() -> void:
 			await get_tree().process_frame
 	_pick("fulda")
 	_press("Defend")
-	await _battle("Brecha de Fulda")
-	_expect(_shows_part("unidades"), "the HUD speaks Spanish")
-	main.hud.toast(Hud.LESSONS[3][2])
-	await get_tree().process_frame
-	_expect(main.hud._hint_panel.size.x < WIDEST, "the longest hint fits")
+	await _battle("Trouée de Fulda")
+	_expect(_shows_part("unités"), "the HUD speaks French")
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		var widest := 0.0
+		for lesson: Array in Hud.LESSONS:
+			for hint: String in lesson.slice(1):
+				main.hud.toast(hint)
+				await get_tree().process_frame
+				widest = maxf(widest, main.hud._hint_panel.get_combined_minimum_size().x)
+		_expect(widest > 100.0 and widest < WIDEST, "the hints fit in %s: %d" % [language, widest])
+	Words.apply("fr")
 	main._pause()
 	await _measure("pause")
 	main._resume()
@@ -65,9 +76,3 @@ func _measure(what: String) -> void:
 	var card: Control = main._modal.find_children("*", "PanelContainer", true, false)[0]
 	var needs := card.get_combined_minimum_size()
 	_expect(needs.x <= WIDEST and needs.y <= HIGHEST, "%s fits: %d x %d" % [what, needs.x, needs.y])
-
-
-func _press_any(icon: String) -> void:
-	for button: Button in main.menu.find_children("*", "Button", true, false):
-		if button.icon == UiStyle.icon(icon):
-			button.pressed.emit()

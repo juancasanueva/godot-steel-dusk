@@ -35,16 +35,10 @@ static func button(column: Container, text: String, action: Callable, main := fa
 	return out
 
 
-## The language can only be chosen where everything is written anew afterwards.
-static func settings(preferences: Settings, changed: Callable, closed: Callable, languages: bool) -> Control:
+static func settings(preferences: Settings, changed: Callable, closed: Callable) -> Control:
 	var parts := modal("Settings")
 	var column: VBoxContainer = parts[1]
 	column.custom_minimum_size.x = 480
-	if languages:
-		var known := Words.LANGUAGES.keys()
-		choice(_row(column, "Language"), Words.LANGUAGES.values(), known.find(Words.spoken(preferences.language)), func(i: int) -> void:
-			preferences.language = known[i]
-			Words.apply(preferences.language))
 	_slider(column, "Music", preferences.music, func(v: float) -> void:
 		preferences.music = v
 		changed.call())

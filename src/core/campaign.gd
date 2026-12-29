@@ -126,8 +126,13 @@ func _store() -> void:
 		file.clear()
 	file.set_value("campaign", side, _held)
 	# Written beside the old file first, so that a crash or a full disk cannot destroy it.
-	var result := file.save(_path + ".new")
+	var draft := _path + ".new"
+	var result := file.save(draft)
+	# save() also reports success on a full disk, where it leaves an empty file.
+	if result == OK and FileAccess.get_file_as_string(draft) != file.encode_to_text():
+		DirAccess.remove_absolute(draft)
+		result = ERR_FILE_CANT_WRITE
 	if result == OK:
-		result = DirAccess.rename_absolute(_path + ".new", _path)
+		result = DirAccess.rename_absolute(draft, _path)
 	if result != OK:
 		push_error("Cannot save the campaign: %s" % error_string(result))

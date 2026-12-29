@@ -6,6 +6,7 @@ signal attack_requested(id: String)
 signal side_changed(side: String)
 signal restart_requested
 signal settings_requested
+signal about_requested
 
 const WIDTH := 412.0
 
@@ -194,9 +195,16 @@ func _expected(window: int) -> Weather:
 func _build_corners(area: Control) -> void:
 	var gear := UiStyle.icon_button("settings", 58, "Settings")
 	gear.pressed.connect(func() -> void: settings_requested.emit())
-	area.add_child(gear)
-	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
-	gear.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var about := UiStyle.icon_button("about", 58, "About")
+	about.pressed.connect(func() -> void: about_requested.emit())
+	var corner := HBoxContainer.new()
+	corner.add_theme_constant_override("separation", 10)
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.add_child(about)
+	corner.add_child(gear)
+	area.add_child(corner)
+	corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
+	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	var credit := UiStyle.label(map.file.meta.attribution, 12, UiStyle.MUTED, UiStyle.MEDIUM)
 	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

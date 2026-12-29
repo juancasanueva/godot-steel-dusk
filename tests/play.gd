@@ -220,7 +220,7 @@ func _run(step: PackedStringArray) -> void:
 
 
 func _press(node: Node, text: String) -> bool:
-	if node is Button and node.text == text and node.is_visible_in_tree():
+	if node is Button and text in [node.text, node.tooltip_text] and node.is_visible_in_tree():
 		node.pressed.emit()
 		return true
 	for child in node.get_children():

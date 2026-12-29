@@ -114,6 +114,16 @@ func _ready() -> void:
 	await _open()
 	_expect(main.campaign.taken() == 1, "progress survives closing the game")
 
+	_expect(_press("About"), "the menu opens the about view")
+	_expect(_shows("Version " + str(ProjectSettings.get_setting("application/config/version"))), "it shows the version")
+	_expect(_shows_part("OpenStreetMap contributors"), "and the credits")
+	_expect(main._modal.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "More Games" and b.pressed.is_connected(AboutView.open_store)),
+		"with a button for the other games")
+	_expect(_press("Licences") and _shows_part("Permission is hereby granted"), "the licences can be read")
+	_escape()
+	await get_tree().process_frame
+	_expect(_shows_part("OpenStreetMap contributors") and _press("Done") and main._modal == null, "Escape leads back from them, and Done closes the view")
+
 	_expect(_press("Start over"), "the campaign can be started over")
 	_expect(_press("Keep playing") and main.campaign.taken() == 1, "after a question")
 	await get_tree().process_frame
@@ -197,7 +207,7 @@ func _expect(right: bool, what: String) -> void:
 
 func _press(text: String) -> bool:
 	for button: Button in main.find_children("*", "Button", true, false):
-		if button.text == text and button.is_visible_in_tree() and not button.disabled:
+		if text in [button.text, button.tooltip_text] and button.is_visible_in_tree() and not button.disabled:
 			if button.toggle_mode:
 				button.button_pressed = true
 			button.pressed.emit()

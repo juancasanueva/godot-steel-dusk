@@ -124,6 +124,7 @@ func _to_menu(fresh := "") -> void:
 	menu.side_changed.connect(_change_side)
 	menu.restart_requested.connect(_ask_restart)
 	menu.settings_requested.connect(_open_settings.bind(func() -> void: pass))
+	menu.about_requested.connect(_open_about)
 	audio.music("theme")
 	board.present(campaign, fresh)
 	menu.refresh(settings.map)
@@ -288,6 +289,14 @@ func _open_settings(closed: Callable) -> void:
 		if control:
 			control.edge_scroll = settings.edge_scroll,
 		done), done)
+
+
+func _open_about() -> void:
+	_open(AboutView.page(_open_licences, _close_modal), _close_modal)
+
+
+func _open_licences() -> void:
+	_open(AboutView.licences(_open_about), _open_about)
 
 
 func _notification(what: int) -> void:

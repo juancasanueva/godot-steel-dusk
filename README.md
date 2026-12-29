@@ -88,7 +88,7 @@ This part needs a Mac with Xcode and an Apple developer team.
 1. In Godot open Project > Export > iOS. Replace the **App Store Team ID** with your own if you are on another team, and change the bundle identifier if you want your own.
 2. Run `godot --headless --path . --export-release iOS`.
 3. Open `build/ios/SteelDusk.xcodeproj` in Xcode, choose your device and press Run. The iOS Simulator does not work, because it cannot run the renderer the game uses.
-4. To release, raise `version` in the iOS preset, export again, choose **Any iOS Device** and use Product > Archive.
+4. To release, set the version players see in Project Settings > Application > Config > Version, raise the build number `version` in the iOS preset, export again, choose **Any iOS Device** and use Product > Archive.
 
 Change settings in the Godot preset, not in Xcode: every export overwrites the Xcode project.
 
@@ -144,8 +144,11 @@ godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30   
 
 ## Credits
 
+The game shows these under About, on the campaign map. New sources belong in `src/ui/about.gd` too.
+
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License. The files in `maps/` are derived from it.
 - District borders on the campaign map: © [BKG](https://www.bkg.bund.de) (2026) [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), VG2500, simplified and merged. Countries, rivers and main roads: [Natural Earth](https://www.naturalearthdata.com), public domain.
 - Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen, hosted on AWS.
 - Font: Barlow Semi Condensed, SIL Open Font License (`assets/fonts/OFL.txt`).
+- Engine: [Godot Engine](https://godotengine.org), MIT licence.
 - Vehicles, props, icons, sounds and music were made for this game.

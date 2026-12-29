@@ -28,10 +28,11 @@ Everything new has to survive closing the game, including a battle that waits to
 - [x] T3 (S3) Skirmish. Route: inline. Risk: none. Evidence: `tests/skirmish.tscn`; the menu needs at most 657 of the 665 units that an iPhone leaves.
 - [x] T4 (S5) Achievements and medals of our own. Route: inline. Risk: none. Evidence: 9 new rule tests, `tests/medals.tscn`.
 - [x] T5 (S4) German and Spanish. Route: inline. Risk: none. Evidence: 5 new tests (every text in the code, the catalogues and the campaign map is in the table), `tests/languages.tscn` opens every panel in both languages and measures it.
-- [ ] T6 README, pictures, iOS export and build. Route: inline.
+- [x] T6 README, pictures, iOS export and build. Route: inline. Evidence: unsigned release build succeeds; the export contains German and Spanish. Not yet tried on a real iPhone or iPad.
 
 ## Log
 
 - L1 (2026-12-29, user, verbatim): "Before we release v1.0.0 let also implement the other features you mentioned".
 - L2 (2026-12-29, user, verbatim): "in the iphone and ipad it works well", about `9436b37` on real devices.
 - L3 (2026-12-29, user, verbatim): "I dont want GameCenter Achievements. Lets do our achievements and medals instead". Nothing of Game Center had been built yet. S5 and T4 changed.
+- L4 The closing run found that the weapon of a loaded shell got an extra `faction` entry (from `9436b37`, no effect on play). The side now goes on the shell. The test also waited too briefly for new damage: a quiet first minute happened in 3 of 24 loaded battles and in 2 of 24 that were never stored, so it now waits two minutes.

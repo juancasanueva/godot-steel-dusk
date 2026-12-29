@@ -1,7 +1,7 @@
 # Steel Dusk
 
 A real-time tank battle between BLUE and RED, fought by day and night, in rain and snow, over real German cities, small towns and fields.
-Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
+Runs on iPhone, iPad, Linux, macOS and Windows, in English, German and Spanish. Built with Godot 4.8.
 
 ![The campaign map with the front line](docs/campaign.jpg)
 
@@ -15,9 +15,20 @@ Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 
 - BLUE attacks from the west, RED from the east. Each side has its own campaign, and progress is saved after every victory.
 - Only places that touch your own ground can be attacked. A victory takes the place and moves the front line. After a defeat the line stays where it was.
+- The enemy strikes back. After a battle it may march on one of your places at the front, more often under a better commander and after a failed attack. **Defend** the place in your next battle, where you start with the two points near your base, or it falls.
+- Your three best surviving vehicles with a rank are veterans. They join the opening force of your next battle and keep their rank for as long as they survive.
 - You can leave a battle at any time, or close the game. The place then offers **Resume battle**, which opens it paused. Only one battle waits; attacking elsewhere gives it up, after a question.
 - The campaign is won when all of Germany is yours. **Start over** gives everything back.
 - Drag the map to move it, and pinch or scroll to zoom.
+- The game speaks the language of the device, or English when it has no translation for it. **Settings** in the menu can choose another one.
+
+### Skirmish
+
+**Skirmish** at the top of the menu opens every place. Choose side, hour, weather and enemy commander. The campaign and the veterans stay as they are.
+
+### Medals
+
+Fifteen medals reward what you do in the campaign and in skirmishes, six of them in bronze, silver and gold. The button at the top right shows what is still to earn. They are kept on the device, also when a campaign starts over.
 
 ![Berlin, fighting for the Rotes Rathaus](docs/berlin.jpg)
 
@@ -123,13 +134,20 @@ Cities are drawn larger than life so that tanks fit the small streets: 1.4 times
 ```bash
 godot --headless --path . -s tests/run_tests.gd                                     # game rules, camera, touch
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # campaign: attack, win, lose, resume, start over
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/war.tscn             # counter-attacks and veterans
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/skirmish.tscn        # skirmishes
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/medals.tscn          # medals
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/languages.tscn       # every panel in German and Spanish on a phone
 godot --headless --path . res://tests/resume.tscn -- berlin                         # stores a battle and compares it after loading: map
 cd tools && uv run pytest -q                                                        # map pipeline
 python3 tools/models/check_vehicles.py                                              # vehicle models
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7       # unattended battle: map, seconds, seed
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7 0 fog # the same at midnight in fog
+godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 900 7 19.5 clear nato # the same, defended by BLUE
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```
+
+On macOS, set `HOME` instead of `XDG_DATA_HOME`, or the tests change your own saves.
 
 `tests/play.gd` plays the real game with injected touches, clicks and keys. Its header lists the steps it understands.
 
@@ -137,12 +155,13 @@ godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30   
 
 | Folder | Content |
 |--------|---------|
-| `src/core` | Rules without scenes: units, damage, capture, economy, weather, campaign, settings |
+| `src/core` | Rules without scenes: units, damage, capture, economy, weather, campaign, medals, settings, languages |
 | `src/map` | Loads a map file and builds terrain, buildings, trees, navigation. `dusk.gd` lights it by hour and weather |
 | `src/campaign` | Campaign map, front line |
 | `src/battle` | Units, weapons, helicopters, support strikes, enemy commander |
 | `src/camera`, `src/control` | Camera, touch gestures, orders |
 | `src/ui`, `src/fx`, `src/audio` | Menu, HUD, effects, sound |
+| `translations` | `words.csv`: every text with its German and Spanish version. English is written in the code |
 
 ## Credits
 

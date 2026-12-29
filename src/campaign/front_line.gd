@@ -11,12 +11,15 @@ const SPACING := 34.0
 const MOST := 9
 
 var _line: Node3D
+var _old: Node3D  ## The line that is melting away.
+var _fade: Tween
 var _arrow: MeshInstance3D
 var _views: Array[VehicleView] = []
 
 
 ## `still` names a place that counts as enemy ground, to show the front as it was before the last victory.
 func draw_front(map: CampaignMap, still := "") -> void:
+	_end_fade()
 	if _line:
 		_line.queue_free()
 	_line = _build(map, still)
@@ -25,16 +28,27 @@ func draw_front(map: CampaignMap, still := "") -> void:
 
 ## Lets the present line melt into the one that follows from the campaign now.
 func fade_to(map: CampaignMap, wait: float) -> void:
+	_end_fade()
 	var old := _line
+	_old = old
 	var next := _build(map, "")
 	add_child(next)
 	_line = next
 	_show(next, 0.0)
-	var tween := create_tween()
-	tween.tween_interval(wait)
-	tween.tween_method(func(v: float) -> void: _show(old, v), 1.0, 0.0, 0.6)
-	tween.tween_callback(old.queue_free)
-	tween.tween_method(func(v: float) -> void: _show(next, v), 0.0, 1.0, 0.9)
+	_fade = create_tween()
+	_fade.tween_interval(wait)
+	_fade.tween_method(func(v: float) -> void: _show(old, v), 1.0, 0.0, 0.6)
+	_fade.tween_callback(old.queue_free)
+	_fade.tween_method(func(v: float) -> void: _show(next, v), 0.0, 1.0, 0.9)
+
+
+func _end_fade() -> void:
+	if _fade:
+		_fade.kill()
+		_fade = null
+	if is_instance_valid(_old):
+		_old.queue_free()
+	_old = null
 
 
 func _show(line: Node3D, share: float) -> void:

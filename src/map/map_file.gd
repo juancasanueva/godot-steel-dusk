@@ -29,7 +29,11 @@ static func open(id: String) -> MapFile:
 		return null
 	var map := MapFile.new()
 	var length := file.get_32()
-	map.meta = JSON.parse_string(file.get_buffer(length).get_string_from_utf8())
+	var header: Variant = JSON.parse_string(file.get_buffer(length).get_string_from_utf8())
+	if not header is Dictionary:
+		push_error("Map %s is damaged" % id)
+		return null
+	map.meta = header
 	map._file = file
 	map._base = 8 + length
 	return map

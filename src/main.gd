@@ -20,6 +20,8 @@ var _stage: Node3D  ## Stops while the game is paused.
 var _layer: CanvasLayer
 var _curtain: Curtain
 var _modal: Control
+var _dismiss := Callable()  ## What Escape does to the open panel.
+var _changing := false  ## True from closing the curtain until the next map is ready.
 
 
 func _ready() -> void:
@@ -57,10 +59,25 @@ func _make_buses() -> void:
 
 # --- Maps -------------------------------------------------------------------
 
-func _load_map(id: String) -> void:
+## Closes the curtain for a change of map. Returns false when another change is already under way.
+func _cover(title: String) -> bool:
+	if _changing:
+		return false
+	_changing = true
+	get_tree().paused = false
+	await _curtain.close(title)
+	return true
+
+
+func _uncover() -> void:
+	_curtain.open()
+	_changing = false
+
+
+func _load_map(map: MapFile) -> void:
 	_clear_battle()
 	await _clear_world()
-	file = MapFile.open(id)
+	file = map
 	var data := MapData.from_file(file)
 	world = MapWorld.new()
 	_stage.add_child(world)
@@ -88,8 +105,8 @@ func _clear_world() -> void:
 
 ## Opens the campaign map. `fresh` names a place that has just been taken, so the player sees the front move.
 func _to_menu(fresh := "") -> void:
-	get_tree().paused = false
-	await _curtain.close("Steel Dusk")
+	if not await _cover("Steel Dusk"):
+		return
 	_close_modal()
 	_clear_battle()
 	await _clear_world()
@@ -110,7 +127,7 @@ func _to_menu(fresh := "") -> void:
 	board.present(campaign, fresh)
 	menu.refresh(settings.map)
 	board.settle()
-	_curtain.open()
+	_uncover()
 
 
 func _change_side(side: String) -> void:
@@ -127,31 +144,30 @@ func _ask_restart() -> void:
 			campaign.reset()
 			board.present(campaign)
 			menu.refresh(""),
-		_close_modal))
+		_close_modal), _close_modal)
 
 
 func _attack(id: String) -> void:
-	if not campaign.can_attack(id):
+	if _changing or not campaign.can_attack(id):
+		return
+	var map := MapFile.open(id)
+	if map == null:
+		_open(Dialogs.message("Map not found", "The map of this place is missing or damaged. Installing the game again brings it back.", _close_modal), _close_modal)
 		return
 	settings.map = id
-	await _enter_battle(id)
+	await _enter_battle(map)
 
 
-func _enter_battle(id: String) -> void:
-	menu.mouse_filter = Control.MOUSE_FILTER_STOP
-	await _curtain.close(_name_of(id))
+func _enter_battle(map: MapFile) -> void:
+	if not await _cover(map.meta.name):
+		return
 	menu.queue_free()
 	menu = null
 	board.queue_free()
 	board = null
-	await _load_map(id)
+	await _load_map(map)
 	_start_battle()
-	_curtain.open()
-
-
-func _name_of(id: String) -> String:
-	var map := MapFile.open(id)
-	return map.meta.name if map else id
+	_uncover()
 
 
 # --- Battles ----------------------------------------------------------------
@@ -194,12 +210,12 @@ func _clear_battle() -> void:
 
 
 func _restart() -> void:
-	get_tree().paused = false
-	await _curtain.close(file.meta.name)
+	if not await _cover(file.meta.name):
+		return
 	_close_modal()
-	await _load_map(settings.map)
+	await _load_map(file)
 	_start_battle()
-	_curtain.open()
+	_uncover()
 
 
 func _on_ended(winner: String) -> void:
@@ -209,7 +225,7 @@ func _on_ended(winner: String) -> void:
 		campaign.conquer(settings.map)
 	audio.ui("victory" if won else "defeat", -2.0)
 	await get_tree().create_timer(2.6).timeout
-	if battle != finished or _modal:
+	if battle != finished or _modal or _changing:
 		return
 	hud.visible = false
 	_open(Dialogs.finished(battle, winner, campaign, {"restart": _restart, "leave": _to_menu.bind(settings.map if won else "")}))
@@ -217,9 +233,11 @@ func _on_ended(winner: String) -> void:
 
 # --- Panels -----------------------------------------------------------------
 
-func _open(panel: Control) -> void:
+## Shows a panel. `dismiss` is what Escape does, nothing when it is left out.
+func _open(panel: Control, dismiss := Callable()) -> void:
 	_close_modal()
 	_modal = panel
+	_dismiss = dismiss
 	_layer.add_child(panel)
 	_layer.move_child(_curtain, -1)
 
@@ -231,15 +249,10 @@ func _close_modal() -> void:
 
 
 func _pause() -> void:
-	if battle == null or battle.over or _modal:
+	if battle == null or battle.over or _modal or _changing:
 		return
 	get_tree().paused = true
-	_open(Dialogs.pause({"resume": _resume, "settings": _open_settings.bind(_pause_again), "restart": _restart, "leave": _to_menu}, file.meta.attribution))
-
-
-func _pause_again() -> void:
-	_modal = null
-	_pause()
+	_open(Dialogs.pause({"resume": _resume, "settings": _open_settings.bind(_pause), "restart": _restart, "leave": _to_menu}, file.meta.attribution), _resume)
 
 
 func _resume() -> void:
@@ -248,15 +261,17 @@ func _resume() -> void:
 
 
 func _open_settings(closed: Callable) -> void:
+	var done := func() -> void:
+		settings.store()
+		_close_modal()
+		closed.call()
 	_open(Dialogs.settings(settings, func() -> void:
 		settings.apply(get_viewport(), dusk)
 		if overlay:
 			overlay.show_places = settings.places
 		if control:
 			control.edge_scroll = settings.edge_scroll,
-		func() -> void:
-			_modal = null
-			closed.call()))
+		done), done)
 
 
 func _notification(what: int) -> void:
@@ -265,20 +280,26 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if get_tree().paused and _modal and event.is_action_pressed("ui_cancel"):
+	if _modal and _dismiss.is_valid() and not _changing and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_resume()
+		_dismiss.call()
 
 
 func _process(delta: float) -> void:
+	audio.engines(_engine_noise(), delta)
 	if world == null or world.damage == null:
 		return
 	world.damage.cut_away(camera.global_position, camera.focus_point())
 	if battle == null:
 		world.damage.tick(delta)
-		return
+
+
+## How loud the vehicles near the middle of the screen are, 0 to 1.
+func _engine_noise() -> float:
+	if battle == null or get_tree().paused:
+		return 0.0
 	var noise := 0.0
 	for unit in battle.units:
 		if unit.spotted and absf(unit.speed) > 1.0:
 			noise += clampf(1.0 - unit.position.distance_to(camera.focus_point()) / 160.0, 0.0, 1.0) * (1.8 if unit.airborne else 1.0)
-	audio.engines(clampf(noise * 0.34, 0.0, 1.0) * clampf(1.25 - camera.distance() / 420.0, 0.0, 1.0) if not get_tree().paused else 0.0, delta)
+	return clampf(noise * 0.34, 0.0, 1.0) * clampf(1.25 - camera.distance() / 420.0, 0.0, 1.0)

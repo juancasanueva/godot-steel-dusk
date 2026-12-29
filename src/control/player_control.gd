@@ -61,6 +61,18 @@ func _now() -> float:
 
 # --- Input ------------------------------------------------------------------
 
+## Buttons and fingers that go up during a pause are never reported, so nothing may stay pressed.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		_gestures.cancel()
+		boxing = false
+		_left_from = Vector2.INF
+		_right_from = Vector2.INF
+		_middle = false
+		_turning = false
+		_flick = Vector2.ZERO
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if battle == null or battle.over:
 		return

@@ -4,6 +4,7 @@ extends ColorRect
 
 var _bar: ProgressBar
 var _title: Label
+var _fade: Tween
 
 
 func _init() -> void:
@@ -33,7 +34,8 @@ func close(title: String) -> void:
 	_bar.value = 0.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = true
-	await create_tween().tween_property(self, "modulate:a", 1.0, 0.22).finished
+	_fade_to(1.0, 0.22)
+	await _fade.finished
 
 
 func progress(share: float) -> void:
@@ -42,5 +44,13 @@ func progress(share: float) -> void:
 
 func open() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	await create_tween().tween_property(self, "modulate:a", 0.0, 0.45).finished
-	visible = false
+	_fade_to(0.0, 0.45)
+	_fade.tween_callback(hide)
+
+
+## Replaces a fade that is still running, so that an old one cannot hide a curtain that has closed again.
+func _fade_to(share: float, time: float) -> void:
+	if _fade:
+		_fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(self, "modulate:a", share, time)

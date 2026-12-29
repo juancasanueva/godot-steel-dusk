@@ -58,10 +58,7 @@ static func settings(preferences: Settings, changed: Callable, closed: Callable)
 	_switch(column, "Show the first-battle hints again", not preferences.taught, func(on: bool) -> void:
 		preferences.taught = not on
 		changed.call())
-	button(column, "Done", func() -> void:
-		preferences.store()
-		parts[0].queue_free()
-		closed.call(), true)
+	button(column, "Done", closed, true)
 	return parts[0]
 
 
@@ -170,13 +167,24 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, actions
 	return parts[0]
 
 
-static func confirm(title: String, text: String, yes: String, act: Callable, back: Callable) -> Control:
+static func message(title: String, text: String, back: Callable) -> Control:
 	var parts := modal(title)
-	var column: VBoxContainer = parts[1]
+	_note(parts[1], text)
+	button(parts[1], "Back", back, true)
+	return parts[0]
+
+
+static func _note(column: Container, text: String) -> void:
 	var line := UiStyle.label(text, 21, UiStyle.MUTED)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(line)
+
+
+static func confirm(title: String, text: String, yes: String, act: Callable, back: Callable) -> Control:
+	var parts := modal(title)
+	var column: VBoxContainer = parts[1]
+	_note(column, text)
 	button(column, "Keep playing", back, true)
 	button(column, yes, act)
 	return parts[0]

@@ -20,12 +20,31 @@ func _ready() -> void:
 	_expect(not _press("Attack"), "a locked place cannot be attacked")
 
 	_pick("cologne")
-	_expect(_press("Attack"), "Cologne can be attacked")
+	main.campaign._ids.append("nowhere")
+	main.campaign._land.neighbours["west"].append("nowhere")
+	main.campaign._land.neighbours["nowhere"] = ["west"]
+	await main._attack("nowhere")
+	_expect(main.battle == null and main.menu != null and _press("Back"), "a map that cannot be opened leads back to the menu")
+	main.campaign._ids.erase("nowhere")
+	main.campaign._land.neighbours["west"].erase("nowhere")
+
+	_pick("cologne")
+	main._curtain.open()
+	_expect(_press("Attack") and main._changing, "Cologne can be attacked")
+	_press("Attack")
+	await get_tree().create_timer(0.6).timeout
+	_expect(main._curtain.visible or main.battle != null, "the curtain stays closed although it was still opening")
 	await _battle("Cologne")
+	await _orders()
 	await _finish(true)
 	_expect(_shows("The front line moves. 1 of %d places taken." % places), "the victory panel tells about the front")
+	main.audio._engine.volume_db = -13.0
 	_expect(_press("Continue"), "the victory panel leads on")
+	_press("Continue")
 	await _menu()
+	_expect(main._stage.find_children("*", "CampaignMap", true, false).size() == 1, "pressing twice opens one campaign map")
+	await get_tree().create_timer(1.2).timeout
+	_expect(main.audio._engine.volume_db < -50.0, "no engine noise on the campaign map")
 	_expect(main.campaign.holder("cologne") == "nato", "Cologne belongs to NATO")
 	_expect(_shows("1 of %d places taken" % places), "the menu counts Cologne")
 	_pick("cologne")
@@ -35,6 +54,12 @@ func _ready() -> void:
 	_expect(_press("Attack"), "the place behind Cologne is open now")
 	await _battle("Fulda Gap")
 	main._pause()
+	_expect(_press("Settings"), "settings open from the pause panel")
+	main.settings.music = 0.35
+	_escape()
+	await get_tree().process_frame
+	_expect(_shows("Paused") and get_tree().paused, "Escape leads from the settings back to the pause panel")
+	_expect(is_equal_approx(Settings.restore().music, 0.35), "and keeps the changes")
 	_expect(_press("Campaign map"), "the pause panel leads back to the map")
 	await _menu()
 	_expect(main.campaign.taken() == 1, "leaving a battle takes nothing")
@@ -54,6 +79,11 @@ func _ready() -> void:
 	_expect(_press("Russia"), "the side can be changed")
 	_expect(main.campaign.taken() == 0 and main.board.chosen == "berlin", "Russia has a campaign of its own and starts in Berlin")
 	_expect(_press("NATO"), "and changed back")
+	main.board.present(main.campaign, "cologne")
+	main.board.present(main.campaign)
+	await get_tree().create_timer(3.0).timeout
+	var lines := main.board._front.get_children().filter(func(node: Node) -> bool: return not node is MeshInstance3D)
+	_expect(lines.size() == 1, "one front line is left when it is redrawn while it moves")
 	_expect(main.campaign.taken() == 1, "NATO kept its progress")
 
 	main.queue_free()
@@ -89,6 +119,34 @@ func _menu() -> void:
 func _battle(title: String) -> void:
 	await _until(func() -> bool: return main.battle != null and main.menu == null and main.board == null, "the battle replaces the map")
 	_expect(main.file.meta.name == title, "the battle is fought in " + title)
+
+
+## Selects and orders like a player, and pauses in the middle of a gesture.
+func _orders() -> void:
+	var control := main.control
+	control.select_all()
+	var units := control.selection.duplicate()
+	_expect(units.size() == 5, "all five vehicles can be selected")
+	var to: Vector3 = main.battle.data.on_ground(main.battle.points[0].position)
+	control.move(to)
+	_expect(units.any(func(u: Unit) -> bool: return u.order == Unit.Order.MOVE), "they follow a move order")
+	control._middle = true
+	control._right_from = Vector2(10, 10)
+	control._left_from = Vector2(10, 10)
+	control._gestures.press(0, Vector2(100, 100), 0.0)
+	control._gestures.press(1, Vector2(200, 100), 0.0)
+	main._pause()
+	main._resume()
+	_expect(not control._middle and control._right_from == Vector2.INF and control._left_from == Vector2.INF
+		and control._gestures.state == TouchGestures.State.IDLE and control._gestures._fingers.is_empty(), "a pause lets go of buttons and fingers")
+	await get_tree().process_frame
+
+
+func _escape() -> void:
+	var event := InputEventAction.new()
+	event.action = "ui_cancel"
+	event.pressed = true
+	main._unhandled_input(event)
 
 
 func _finish(victory: bool) -> void:

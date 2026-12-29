@@ -89,7 +89,7 @@ func _run(step: PackedStringArray) -> void:
 			get_viewport().get_texture().get_image().save_png(step[1])
 			print("%s  %d draw calls  %.0f fps" % [step[1].get_file(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Engine.get_frames_per_second()])
 		"start":
-			await main._enter_battle(main.settings.map)
+			await main._enter_battle(MapFile.open(main.settings.map))
 			await get_tree().create_timer(0.8).timeout
 		"map":
 			main.settings.map = step[1]

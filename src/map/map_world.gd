@@ -35,6 +35,7 @@ func load_map(map_file: MapFile, map_data: MapData) -> void:
 	await _build_chunks()
 	await _build_props()
 	_build_turbines()
+	_build_street_names()
 	finished.emit()
 
 
@@ -127,6 +128,27 @@ func _build_turbines() -> void:
 		tower.add_child(rotor)
 		add_child(tower)
 		_turbines.append(rotor)
+
+
+## Names painted flat on the road, like on a printed map.
+func _build_street_names() -> void:
+	for street: Dictionary in file.meta.streets:
+		var text := Label3D.new()
+		text.text = street.name
+		text.font = preload("res://assets/fonts/BarlowSemiCondensed-SemiBold.ttf")
+		text.font_size = 48
+		text.outline_size = 0
+		text.pixel_size = street.size / 48.0
+		text.modulate = Color(0.93, 0.88, 1.0, 0.62)
+		text.double_sided = false
+		var at := data.on_ground(Vector3(street.x, 0, street.z))
+		var up := data.normal(street.x, street.z)
+		var along := Vector3(cos(street.heading), 0, -sin(street.heading)).slide(up).normalized()
+		text.transform = Transform3D(Basis(along, up.cross(along), up), at + up * 0.45)
+		text.visibility_range_end = 620.0
+		text.visibility_range_end_margin = 60.0
+		text.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(text)
 
 
 func _process(delta: float) -> void:

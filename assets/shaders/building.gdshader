@@ -3,7 +3,7 @@ render_mode diffuse_lambert_wrap, specular_disabled;
 
 #include "dusk.gdshaderinc"
 
-// One texel per building id: collapse, damage, ground height.
+// One texel per building id: collapse, damage, ground height, visible share.
 global uniform sampler2D building_state : filter_nearest, repeat_disable;
 
 varying vec3 world;
@@ -26,6 +26,11 @@ void vertex() {
 		above = VERTEX.y - state.b;
 		damage = state.g;
 		fallen = state.r;
+		if (state.a < 1.0) {
+			// Cut open so that the player can see what stands behind.
+			VERTEX.y = state.b + min(above, 5.0 + 380.0 * state.a * state.a * state.a);
+			above = VERTEX.y - state.b;
+		}
 		if (fallen > 0.0) {
 			float n = hash21(floor(VERTEX.xz * 1.7) + 3.1);
 			float m = hash21(floor(VERTEX.zx * 0.9) + 9.7);

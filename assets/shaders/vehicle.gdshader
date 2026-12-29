@@ -39,9 +39,9 @@ void fragment() {
 	vec2 baked = baked_light(world.xz);
 	vec3 lamp = LAMP_COLOUR * vec3(1.0, 1.15, 1.2) * baked.r * lamp_power * exp(-max(world.y - centre.y, 0.0) / 9.0);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = colour * 1.12;
+	ALBEDO = colour * 1.3;
 	EMISSION = colour * lamp * 2.2 + COLOR.rgb * lampglow * 2.6 + vec3(0.50, 0.40, 0.72) * rim * 0.16 * (1.0 - burnt)
-		+ vec3(1.0, 0.85, 0.7) * flash * 0.55 + team.rgb * rim * selected * 0.55;
+		+ vec3(1.0, 0.85, 0.7) * flash * 0.55 + team.rgb * rim * selected * 0.12;
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.25 * (1.0 - burnt);
 }

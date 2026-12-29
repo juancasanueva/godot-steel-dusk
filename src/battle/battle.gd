@@ -568,7 +568,7 @@ func _tick_wrecks(delta: float) -> void:
 			_tick_crash(w, unit, delta)
 		if w.puff <= 0.0 and w.age < WRECK_TIME - 6.0 and w.seen:
 			w.puff = 0.16 + w.age * 0.006
-			fx.smoke(unit.position + Vector3.UP * 3.4, 1.7, Color(0.15, 0.125, 0.17), 6.5)
+			fx.smoke(unit.position + Vector3.UP * 3.4, 1.7, Color(0.27, 0.23, 0.30), 6.5)
 			if w.age < 18.0:
 				fx.flame(unit.position + Vector3.UP * 2.6, 1.15)
 		if w.age > WRECK_TIME - 5.0:

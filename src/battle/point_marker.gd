@@ -12,7 +12,7 @@ var _raised := 0.0
 func setup(data: MapData, at: Vector3, radius: float) -> void:
 	position = data.on_ground(at)
 	_ring = Fx.make_ring(1, radius, Color(0.9, 0.86, 0.95))
-	_ring.position.y = 0.9
+	_ring.position.y = 0.5
 	add_child(_ring)
 	var up := data.normal(at.x, at.z)
 	var right := Vector3.RIGHT.slide(up).normalized()

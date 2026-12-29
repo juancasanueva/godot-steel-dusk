@@ -3,6 +3,7 @@ extends RefCounted
 ## Health and collapse state of every building. The state lives in a texture that the building shader reads.
 
 const SIZE := 256
+const TALL := 38.0  ## Lower roofs only hide things when the camera is close.
 
 var collapsed := {}
 
@@ -12,6 +13,7 @@ var _texture: ImageTexture
 var _health := {}
 var _falling := {}
 var _dirty := true
+var _cut := {}  ## Building id to visible share, for buildings that stand between the camera and the action.
 
 
 func _init(data: MapData) -> void:
@@ -61,6 +63,41 @@ func tick(delta: float) -> void:
 		_dirty = true
 		if _falling[id] >= 1.0:
 			_falling.erase(id)
+	_tick_cuts(delta)
 	if _dirty:
 		_dirty = false
 		_texture.update(_image)
+
+
+## Tall buildings on the way from the camera to what it looks at, and any building around the camera itself.
+func cut_away(camera: Vector3, focus: Vector3) -> void:
+	var wanted := {}
+	var limit := clampf(remap(camera.distance_to(focus), 90.0, 220.0, 5.0, TALL), 5.0, TALL)
+	for i in 28:
+		var p := camera.lerp(focus, i / 28.0)
+		var id := _data.building_at(p)
+		if id == 0 or collapsed.has(id):
+			continue
+		var top := _data.building_value(id, MapData.Building.TOP)
+		if (top > limit or i < 8) and p.y < _data.building_value(id, MapData.Building.GROUND) + top + 3.0:
+			wanted[id] = true
+	for id: int in _cut:
+		_cut[id].wanted = wanted.has(id)
+	for id: int in wanted:
+		if not _cut.has(id):
+			_cut[id] = {"share": 1.0, "wanted": true}
+
+
+func _tick_cuts(delta: float) -> void:
+	for id: int in _cut.keys():
+		var entry: Dictionary = _cut[id]
+		var goal := 0.0 if entry.wanted else 1.0
+		if entry.share == goal:
+			if not entry.wanted:
+				_cut.erase(id)
+			continue
+		entry.share = move_toward(entry.share, goal, delta * 3.2)
+		var pixel := _image.get_pixel(id & 255, id >> 8)
+		pixel.a = entry.share
+		_image.set_pixel(id & 255, id >> 8, pixel)
+		_dirty = true

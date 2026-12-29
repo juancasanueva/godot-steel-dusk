@@ -11,7 +11,7 @@ varying vec4 tint;
 void vertex() {
 	age = INSTANCE_CUSTOM.y;
 	seed = float(INSTANCE_ID) * 1.618;
-	tint = COLOR;
+	tint = vec4(pow(COLOR.rgb, vec3(2.2)), COLOR.a);
 	float scale = length(MODEL_MATRIX[0].xyz);
 	float spin = seed + age * 0.7;
 	mat4 face = mat4(INV_VIEW_MATRIX[0] * scale, INV_VIEW_MATRIX[1] * scale, INV_VIEW_MATRIX[2] * scale, MODEL_MATRIX[3]);

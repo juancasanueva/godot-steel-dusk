@@ -1,0 +1,85 @@
+class_name Minimap
+extends Control
+## North-up overview. Tap or drag on it to move the camera.
+
+var battle: Battle
+var camera: RtsCamera
+var control: PlayerControl
+
+var _picture: Texture2D
+var _play := 768.0
+var _pings: Array[Dictionary] = []
+var _dragging := false
+
+
+func setup(file: MapFile, running: Battle, view: RtsCamera, player: PlayerControl) -> void:
+	battle = running
+	camera = view
+	control = player
+	_play = file.meta.play
+	_picture = ImageTexture.create_from_image(file.image("minimap"))
+	clip_contents = true
+	battle.unit_lost.connect(func(unit: Unit, _killer: Unit) -> void:
+		if unit.spotted:
+			ping(unit.position, UiStyle.BAD if unit.faction == control.side else UiStyle.GOOD))
+	battle.point_changed.connect(func(point: CapturePoint, change: String) -> void:
+		ping(point.position, UnitCatalog.FACTION_COLOURS.get(change, Color.WHITE)))
+
+
+func ping(at: Vector3, colour: Color) -> void:
+	_pings.append({"at": at, "colour": colour, "age": 0.0})
+
+
+func _place(p: Vector3) -> Vector2:
+	return Vector2((p.x + _play) / (_play * 2.0), (p.z + _play) / (_play * 2.0)) * size
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed
+	if _dragging and event is InputEventMouse:
+		var p: Vector2 = (event.position / size).clamp(Vector2.ZERO, Vector2.ONE) * _play * 2.0 - Vector2.ONE * _play
+		camera.jump_to(Vector3(p.x, 0, p.y))
+		control.acted.emit("camera")
+	accept_event()
+
+
+func _process(delta: float) -> void:
+	for i in range(_pings.size() - 1, -1, -1):
+		_pings[i].age += delta
+		if _pings[i].age > 2.4:
+			_pings.remove_at(i)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _picture == null:
+		return
+	draw_texture_rect(_picture, Rect2(Vector2.ZERO, size), false, Color(0.92, 0.88, 1.0))
+	for point in battle.points:
+		var colour: Color = UnitCatalog.FACTION_COLOURS.get(point.owner, Color(0.85, 0.80, 0.95))
+		var at := _place(point.position)
+		draw_circle(at, 9.0, Color(UiStyle.INK, 0.8), true, -1.0, true)
+		draw_circle(at, 7.5, colour.darkened(0.1), true, -1.0, true)
+		draw_string(UiStyle.BOLD, at + Vector2(-4, 5), point.id, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	for unit in battle.units:
+		if not unit.alive or not unit.spotted:
+			continue
+		var at := _place(unit.position)
+		var colour: Color = UnitCatalog.FACTION_COLOURS[unit.faction]
+		draw_circle(at, 4.6 if unit.selected else 3.8, Color(UiStyle.INK, 0.9), true, -1.0, true)
+		draw_circle(at, 3.4 if unit.selected else 2.7, Color.WHITE if unit.selected else colour, true, -1.0, true)
+	for flyer in battle.supports.flyers:
+		draw_circle(_place(flyer.view.position), 2.6, UnitCatalog.FACTION_COLOURS[flyer.side].lightened(0.4), true, -1.0, true)
+	for p in _pings:
+		draw_arc(_place(p.at), 4.0 + p.age * 12.0, 0, TAU, 24, Color(p.colour, 1.0 - p.age / 2.4), 2.0, true)
+	_draw_view()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.25), false, 2.0)
+
+
+func _draw_view() -> void:
+	var screen := camera.rig.screen
+	var corners := PackedVector2Array()
+	for corner: Vector2 in [Vector2.ZERO, Vector2(screen.x, 0), screen, Vector2(0, screen.y), Vector2.ZERO]:
+		corners.append(_place(camera.rig.ground(corner)))
+	draw_polyline(corners, Color(1, 1, 1, 0.75), 1.5, true)

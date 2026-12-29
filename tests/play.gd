@@ -1,0 +1,188 @@
+extends Node
+## Plays the real game with injected input and takes pictures.
+##   godot --path . res://tests/play.tscn -- "wait 2; shot menu.png; start; tap own; tap 700 300; shot battle.png"
+## Steps: wait s | shot file | start | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
+##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
+##        go point | follow unit | zoom d | yaw degrees | fight point | strike side id point
+
+var main: Main
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	seed(5)
+	main = load("res://src/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().create_timer(0.5).timeout
+	while main.menu == null:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.7).timeout
+	for step in " ".join(OS.get_cmdline_user_args()).split(";", false):
+		await _run(step.strip_edges().split(" ", false))
+	get_tree().quit()
+
+
+func _size() -> Vector2:
+	return get_viewport().get_visible_rect().size
+
+
+func _real(at: Vector2) -> Vector2:
+	return at * Vector2(get_window().size) / _size()
+
+
+func _touch(index: int, at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = _real(at)
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _slide(index: int, from: Vector2, to: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = _real(to)
+	event.relative = _real(to - from)
+	event.velocity = event.relative * 60.0
+	Input.parse_input_event(event)
+
+
+func _button(at: Vector2, button: MouseButton, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = _real(at)
+	event.global_position = event.position
+	event.button_index = button
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _find(who: String, number := 0) -> Vector2:
+	var found: Array[Unit] = []
+	for unit in main.battle.units:
+		if (unit.faction == main.control.side) == (who == "own") and unit.spotted:
+			found.append(unit)
+	if found.is_empty():
+		print("nobody to tap: ", who)
+		return Vector2.INF
+	var unit := found[mini(number, found.size() - 1)]
+	if who != "own" or number > 0:
+		main.camera.jump_to(unit.position)
+		await get_tree().create_timer(0.8).timeout
+	return main.camera.unproject_position(unit.aim_point())
+
+
+func _run(step: PackedStringArray) -> void:
+	match step[0]:
+		"wait":
+			await get_tree().create_timer(float(step[1])).timeout
+		"shot":
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(step[1])
+			print("%s  %d draw calls  %.0f fps" % [step[1].get_file(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Engine.get_frames_per_second()])
+		"start":
+			main._start_battle()
+			await get_tree().create_timer(0.8).timeout
+		"map":
+			main.settings.map = step[1]
+			await main._on_map_chosen(step[1])
+		"set":
+			main.settings.set(step[1], str_to_var(step[2]))
+			main.settings.apply(get_viewport(), main.dusk)
+		"run":
+			for i in int(float(step[1]) * 20.0):
+				main.battle._process(0.05)
+				if i % 20 == 0:
+					await get_tree().process_frame
+		"go":
+			main.camera.jump_to(main.battle.points[int(step[1])].position if step[1].is_valid_int() else main.battle.bases[step[1]])
+			await get_tree().create_timer(0.8).timeout
+		"follow":
+			for unit in main.battle.units:
+				if unit.id == step[1] and unit.spotted:
+					main.camera.jump_to(unit.position)
+			await get_tree().create_timer(0.7).timeout
+		"fight":
+			# Put two groups face to face near a point.
+			var at := main.battle.points[int(step[1])].position
+			for side: String in ["nato", "russia"]:
+				var slots := main.battle.navigator.formation(at + Vector3(-55 if side == "nato" else 55, 0, 0), 7, 13.0)
+				for i in 7:
+					main.battle._spawn(UnitCatalog.roster(side)[i], slots[i])
+			main.camera.jump_to(at)
+			await get_tree().create_timer(0.7).timeout
+		"yaw":
+			main.camera.rig.yaw = deg_to_rad(float(step[1]))
+			await get_tree().create_timer(0.5).timeout
+		"strike":
+			main.battle.sides[step[1]].supply = 1500.0
+			main.battle.supports.call_in(step[1], step[2], main.battle.points[int(step[3])].position)
+		"zoom":
+			main.camera.rig.distance = float(step[1])
+			await get_tree().create_timer(0.5).timeout
+		"tap", "hold":
+			var at := Vector2(float(step[1]), float(step[2])) if step.size() > 2 and step[1].is_valid_float() else await _find(step[1], int(step[2]) if step.size() > 2 else 0)
+			if at == Vector2.INF:
+				return
+			_touch(0, at, true)
+			await get_tree().create_timer(0.07 if step[0] == "tap" else 0.5).timeout
+			_touch(0, at, false)
+			await get_tree().create_timer(0.4).timeout
+		"drag", "box":
+			var from := Vector2(float(step[1]), float(step[2]))
+			var to := Vector2(float(step[3]), float(step[4]))
+			_touch(0, from, true)
+			if step[0] == "box":
+				await get_tree().create_timer(0.5).timeout
+			for i in 15:
+				_slide(0, from.lerp(to, i / 15.0), from.lerp(to, (i + 1) / 15.0))
+				await get_tree().process_frame
+			await get_tree().create_timer(0.1).timeout
+			_touch(0, to, false)
+			await get_tree().create_timer(0.3).timeout
+		"twist", "pinch":
+			var middle := _size() * 0.5
+			var arm := Vector2(130, 0)
+			_touch(0, middle - arm, true)
+			_touch(1, middle + arm, true)
+			for i in 20:
+				var share := (i + 1) / 20.0
+				var next := Vector2(130, 0).rotated(deg_to_rad(float(step[1])) * share) if step[0] == "twist" else Vector2(130 * lerpf(1.0, float(step[1]), share), 0)
+				_slide(0, middle - arm, middle - next)
+				_slide(1, middle + arm, middle + next)
+				arm = next
+				await get_tree().process_frame
+			_touch(0, middle - arm, false)
+			_touch(1, middle + arm, false)
+			await get_tree().create_timer(0.5).timeout
+		"click", "rclick":
+			var button := MOUSE_BUTTON_LEFT if step[0] == "click" else MOUSE_BUTTON_RIGHT
+			var at := Vector2(float(step[1]), float(step[2]))
+			_button(at, button, true)
+			await get_tree().process_frame
+			_button(at, button, false)
+			await get_tree().create_timer(0.3).timeout
+		"key":
+			for down: bool in [true, false]:
+				var event := InputEventKey.new()
+				event.physical_keycode = OS.find_keycode_from_string(step[1])
+				event.keycode = event.physical_keycode
+				event.pressed = down
+				Input.parse_input_event(event)
+				await get_tree().create_timer(0.15).timeout
+		"press":
+			_press(main._layer, " ".join(step.slice(1)))
+			await get_tree().create_timer(0.8).timeout
+		"say":
+			var c := main.control
+			print("selected ", c.selection.map(func(u: Unit) -> String: return "%s:%s" % [u.id, Unit.Order.keys()[u.order]]) if c else [],
+				" yaw %.2f distance %.0f focus %s" % [main.camera.rig.yaw, main.camera.rig.distance, main.camera.rig.focus.round()], " mode '", c.mode if c else "", "'")
+
+
+func _press(node: Node, text: String) -> bool:
+	if node is Button and node.text == text and node.is_visible_in_tree():
+		node.pressed.emit()
+		return true
+	for child in node.get_children():
+		if _press(child, text):
+			return true
+	return false

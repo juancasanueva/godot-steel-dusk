@@ -1,0 +1,159 @@
+class_name Dialogs
+extends RefCounted
+## Modal panels: pause, settings and the end of a battle.
+
+
+## A dimmed full-screen layer with a centred card. Returns [layer, column to fill].
+static func modal(title: String, colour := UiStyle.TEXT) -> Array:
+	var layer := ColorRect.new()
+	layer.color = Color(UiStyle.INK, 0.62)
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.theme = UiStyle.theme()
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(centre)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiStyle.box(Color(0.135, 0.10, 0.215, 0.96), 24, Color(UiStyle.LINE, 0.3), 1, 28))
+	centre.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	column.custom_minimum_size.x = 380
+	card.add_child(column)
+	var heading := UiStyle.label(title, 38, colour, UiStyle.BOLD)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	return [layer, column]
+
+
+static func button(column: Container, text: String, action: Callable, main := false) -> Button:
+	var out := UiStyle.primary(text) if main else Button.new()
+	out.text = text
+	out.custom_minimum_size.y = 58
+	out.pressed.connect(action)
+	column.add_child(out)
+	return out
+
+
+static func settings(preferences: Settings, changed: Callable, closed: Callable) -> Control:
+	var parts := modal("Settings")
+	var column: VBoxContainer = parts[1]
+	column.custom_minimum_size.x = 480
+	_slider(column, "Music", preferences.music, func(v: float) -> void:
+		preferences.music = v
+		changed.call())
+	_slider(column, "Effects", preferences.effects, func(v: float) -> void:
+		preferences.effects = v
+		changed.call())
+	choice(_row(column, "Graphics"), Settings.QUALITY_NAMES, preferences.quality, func(i: int) -> void:
+		preferences.quality = i
+		changed.call())
+	_switch(column, "Place names", preferences.places, func(on: bool) -> void:
+		preferences.places = on
+		changed.call())
+	if not DisplayServer.is_touchscreen_available():
+		_switch(column, "Move the camera at the screen edge", preferences.edge_scroll, func(on: bool) -> void:
+			preferences.edge_scroll = on
+			changed.call())
+	_switch(column, "Show the first-battle hints again", not preferences.taught, func(on: bool) -> void:
+		preferences.taught = not on
+		changed.call())
+	button(column, "Done", func() -> void:
+		preferences.store()
+		parts[0].queue_free()
+		closed.call(), true)
+	return parts[0]
+
+
+static func _row(column: Container, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 46
+	var name_ := UiStyle.label(text, 21)
+	name_.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name_)
+	column.add_child(row)
+	return row
+
+
+static func _slider(column: Container, text: String, value: float, changed: Callable) -> void:
+	var slider := HSlider.new()
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = value
+	slider.custom_minimum_size = Vector2(250, 44)
+	slider.value_changed.connect(changed)
+	_row(column, text).add_child(slider)
+
+
+static func _switch(column: Container, text: String, on: bool, changed: Callable) -> void:
+	choice(_row(column, text), ["Off", "On"], int(on), func(i: int) -> void: changed.call(i == 1))
+
+
+## A row of buttons of which exactly one is on.
+static func choice(row: Container, names: Array, current: int, changed: Callable, colours: Array = []) -> HBoxContainer:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var group := ButtonGroup.new()
+	for i in names.size():
+		var option := Button.new()
+		option.text = names[i]
+		option.toggle_mode = true
+		option.button_group = group
+		option.button_pressed = i == current
+		option.focus_mode = Control.FOCUS_NONE
+		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		option.custom_minimum_size.y = 46
+		var tone: Color = colours[i] if i < colours.size() else UiStyle.AMBER
+		var on := UiStyle.box(Color(tone, 0.92), 12, Color(1, 1, 1, 0.4), 1, 10)
+		on.content_margin_left = 16
+		on.content_margin_right = 16
+		for state: String in ["pressed", "hover_pressed"]:
+			option.add_theme_stylebox_override(state, on)
+		for key: String in ["font_pressed_color", "font_hover_pressed_color"]:
+			option.add_theme_color_override(key, UiStyle.INK)
+		option.pressed.connect(changed.bind(i))
+		box.add_child(option)
+	row.add_child(box)
+	return box
+
+
+static func pause(actions: Dictionary, attribution: String) -> Control:
+	var parts := modal("Paused")
+	var column: VBoxContainer = parts[1]
+	button(column, "Resume", actions.resume, true)
+	button(column, "Settings", actions.settings)
+	button(column, "Restart battle", actions.restart)
+	button(column, "Main menu", actions.leave)
+	var credit := UiStyle.label(attribution, 13, UiStyle.MUTED, UiStyle.MEDIUM)
+	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(credit)
+	return parts[0]
+
+
+static func finished(battle: Battle, winner: String, actions: Dictionary) -> Control:
+	var won := winner == battle.player
+	var parts := modal("VICTORY" if won else "DEFEAT", UiStyle.AMBER if won else UiStyle.BAD)
+	var column: VBoxContainer = parts[1]
+	column.custom_minimum_size.x = 520
+	var mine: SideState = battle.sides[battle.player]
+	var theirs: SideState = battle.sides[UnitCatalog.opponent(battle.player)]
+	var line := UiStyle.label("%s %s after %s" % [battle.data.meta.name, "is yours" if won else "has fallen", UiStyle.clock(battle.clock)], 21, UiStyle.MUTED)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(line)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 4)
+	column.add_child(grid)
+	for row: Array in [["", "You", "Enemy"], ["Vehicles destroyed", mine.kills, theirs.kills], ["Damage dealt", int(mine.damage_dealt), int(theirs.damage_dealt)],
+			["Tickets left", int(mine.tickets), int(theirs.tickets)]]:
+		for i in 3:
+			var cell := UiStyle.label(str(row[i]), 21, UiStyle.TEXT if i == 0 else UnitCatalog.FACTION_COLOURS[battle.player if i == 1 else UnitCatalog.opponent(battle.player)].lightened(0.35),
+				UiStyle.SEMIBOLD if i == 0 else UiStyle.BOLD)
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+			grid.add_child(cell)
+	button(column, "Fight again", actions.restart, true)
+	button(column, "Main menu", actions.leave)
+	return parts[0]

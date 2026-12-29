@@ -73,7 +73,7 @@ func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) ->
 	if airborne:
 		flight = Flight.new(battle.data, at, facing)
 	_ring = Fx.make_ring(0, def.length * 0.72 * UnitCatalog.SCALE, UnitCatalog.FACTION_COLOURS[faction])
-	_ring.position.y = 0.55
+	_ring.position.y = 0.28
 	_ring.visible = false
 	add_child(_ring)
 	if airborne:
@@ -386,10 +386,10 @@ func _leave_traces(delta: float) -> void:
 		_track_from = position
 	_lay_dust -= delta * absf(speed)
 	if _lay_dust <= 0.0:
-		_lay_dust = 2.6
+		_lay_dust = 3.4
 		var rear: Vector3 = position - forward() * signf(speed) * def.length * 0.5 * UnitCatalog.SCALE
 		var road := battle.data.cost_at(position) <= 9
-		battle.fx.dust(rear + Vector3.UP * 0.6, 0.9 if road else 1.5, Vector3.UP * 0.9, Color(0.64, 0.56, 0.60) if road else Color(0.62, 0.52, 0.42))
+		battle.fx.dust(rear + Vector3.UP * 0.6, 0.8 if road else 1.4, Vector3.UP * 0.9, Color(0.50, 0.42, 0.50) if road else Color(0.60, 0.47, 0.33))
 
 
 func _aim(delta: float) -> void:

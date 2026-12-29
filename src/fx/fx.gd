@@ -5,6 +5,7 @@ extends Node3D
 const MARK_LIMIT := 1400
 const PUFF := preload("res://assets/shaders/puff.gdshader")
 const SPARK := preload("res://assets/shaders/spark.gdshader")
+const BURST := preload("res://assets/shaders/burst.gdshader")
 const MARK := preload("res://assets/shaders/ground_mark.gdshader")
 
 var data: MapData
@@ -23,16 +24,16 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	_smoke = _emitter(900, 4.2, _puff_material(false), Vector3(1.2, 1.1, 0), 0.7, [0.45, 1.0, 1.25])
-	_dust = _emitter(700, 1.5, _puff_material(false), Vector3(0.6, 0.5, 0), 1.6, [0.5, 1.0, 1.15])
-	_fire = _emitter(500, 0.95, _puff_material(true), Vector3(0, 3.0, 0), 2.6, [0.55, 1.0, 1.1])
+	_smoke = _emitter(900, 4.2, _puff_material(false), Vector3(1.2, 1.1, 0), 0.7, Vector3(0.45, 1.0, 1.25))
+	_dust = _emitter(700, 1.5, _puff_material(false), Vector3(0.6, 0.5, 0), 1.6, Vector3(0.5, 1.0, 1.15))
+	_fire = _emitter(500, 0.95, _puff_material(true), Vector3(0, 3.0, 0), 2.6, Vector3(0.55, 1.0, 1.1))
 	var spark := ShaderMaterial.new()
 	spark.shader = SPARK
-	_sparks = _emitter(600, 0.75, spark, Vector3(0, -22, 0), 0.4, [1.0, 0.8, 0.2], true)
+	_sparks = _emitter(600, 0.75, spark, Vector3(0, -22, 0), 0.4, Vector3(1.0, 0.8, 0.2), true)
 	var chunk := StandardMaterial3D.new()
 	chunk.vertex_color_use_as_albedo = true
 	chunk.roughness = 1.0
-	_debris = _emitter(400, 1.7, chunk, Vector3(0, -20, 0), 0.1, [1.0, 1.0, 0.0])
+	_debris = _emitter(400, 1.7, chunk, Vector3(0, -20, 0), 0.1, Vector3(1.0, 1.0, 0.0))
 	var cube := BoxMesh.new()
 	cube.size = Vector3(1, 0.6, 0.8)
 	_debris.draw_pass_1 = cube
@@ -60,20 +61,13 @@ func _puff_material(fire: bool) -> ShaderMaterial:
 	return material
 
 
-func _emitter(amount: int, life: float, material: Material, gravity: Vector3, damping: float, sizes: Array, streak := false) -> GPUParticles3D:
-	var process := ParticleProcessMaterial.new()
-	process.gravity = gravity
-	process.damping_min = damping
-	process.damping_max = damping * 1.6
-	process.lifetime_randomness = 0.45
-	process.particle_flag_align_y = streak
-	var curve := Curve.new()
-	curve.max_value = 1.5
-	for i in sizes.size():
-		curve.add_point(Vector2(float(i) / (sizes.size() - 1), sizes[i]))
-	var texture := CurveTexture.new()
-	texture.curve = curve
-	process.scale_curve = texture
+func _emitter(amount: int, life: float, material: Material, gravity: Vector3, damping: float, sizes: Vector3, streak := false) -> GPUParticles3D:
+	var process := ShaderMaterial.new()
+	process.shader = BURST
+	process.set_shader_parameter("gravity", gravity)
+	process.set_shader_parameter("damping", damping)
+	process.set_shader_parameter("sizes", sizes)
+	process.set_shader_parameter("streak", streak)
 	var node := GPUParticles3D.new()
 	node.amount = amount
 	node.lifetime = life

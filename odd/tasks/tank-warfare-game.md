@@ -37,9 +37,9 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - [x] T7 (S4, S5) Menu, HUD, minimap, audio, settings. Route: inline. Commits: `4311c69`, `f80d6cd`.
 - [x] T9 (S7) Helicopters and mobile SAMs in the battle: flight over the city, air targeting, interception of jets and drones, commander use. Route: inline. Commits: `468493f`.
 - [x] T8 (S1) Export presets, exported builds, performance pass, README with data attribution. Route: inline. Commits: `2c1753f`, `41a12d0`; iOS signing and device runs are pending on the user's Mac.
-- [x] T10 (S8) Campaign map data: territories, borders, relief, rivers, towns and lights from open data (`tools/mapgen/campaign.py`). Route: inline.
-- [x] T11 (S8) Campaign rules, saved progress, 3D campaign map as the menu, battle results that move the front. Route: inline.
-- [ ] T12 (S9) First set of small towns, balanced and on the campaign map. Route: inline.
+- [x] T10 (S8) Campaign map data: territories, borders, relief, rivers, towns and lights from open data (`tools/mapgen/campaign.py`). Route: inline. Commit: `335570a`.
+- [x] T11 (S8) Campaign rules, saved progress, 3D campaign map as the menu, battle results that move the front. Route: inline. Commit: `335570a`.
+- [x] T12 (S9) First set of small towns, balanced and on the campaign map. Route: inline. Commit: `314d5ce`.
 
 ## Log
 
@@ -68,3 +68,5 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L22 (2026-12-29, user, verbatim, playtest): "In the main menu, where we select the map, I dont want a simple list. Lets make it a map, with the front line, and we need to conquer maps, like a campain, so you cant just play any city, you need to conquer bit by bit". Added S8, T10 and T11.
 - L23 (2026-12-29, user, verbatim, while T10 was running): "keep in mind tht I would like to add more maps, specially small town". Added S9 and T12. Territories were first drawn along federal states; they now follow from `maps.json` alone, because every German district joins the nearest place.
 - L24 Evidence for T10 and T11: 65 pipeline tests and 55 Godot tests pass. `tests/flow.tscn` plays the start of a campaign: locked place, attack, victory, defeat, retreat, change of side, restart of the game, start over (0 failed). Seen on screen at 1600x900, iPhone (1560x720) and iPad (1366x1024) sizes. The campaign map loads in 0.1 s. A border-direction bug that put vehicles on the wrong side of the front was found on screen and is covered by a test.
+- L25 Evidence for T12 (314d5ce): 78 pipeline tests, 55 Godot tests and the campaign walk pass. Unattended battles (6 to 10 seeds of 420 s): every town ends within 171 tickets on average and both sides win somewhere in each. All eight were looked at during a fight. Linux, Windows and macOS exports exit 0, and the exported Linux build shows the campaign with 15 places.
+- L26 Decision: town bases are placed by travel time (`places.bases`). Cities and fields keep bases in the middle of the edge, because the rule made Frankfurt and Dresden less even. Passau was tried and dropped, because only 20% of it is open ground; Straubing takes its place.

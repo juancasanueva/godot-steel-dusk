@@ -14,7 +14,7 @@ var _voices: Array[AudioStreamPlayer] = []
 var _ui: Array[AudioStreamPlayer] = []
 var _last := {}
 var _music: AudioStreamPlayer
-var _engine: AudioStreamPlayer
+var _loops := {}  ## Sound name to the player that repeats it.
 
 
 func _ready() -> void:
@@ -31,8 +31,6 @@ func _ready() -> void:
 	for i in 5:
 		_ui.append(_player("Effects"))
 	_music = _player("Music")
-	_engine = _player("Effects")
-	_engine.volume_db = -60.0
 
 
 func _player(bus: String) -> AudioStreamPlayer:
@@ -95,13 +93,23 @@ func music(sound: String, volume := -13.0) -> void:
 
 ## Rumble of the vehicles near the camera. `load_` runs from 0 to 1.
 func engines(load_: float, delta: float) -> void:
-	if _engine.stream == null:
-		var stream := _pick("engine")
-		if stream == null:
-			return
+	var player := loop("engine", load_, delta, -13.0)
+	if player:
+		player.pitch_scale = lerpf(player.pitch_scale, 0.85 + load_ * 0.35, delta * 2.0)
+
+
+## Keeps a sound running at a level from 0 to 1 and glides to it. `full` is the volume at level 1.
+func loop(sound: String, level: float, delta: float, full: float) -> AudioStreamPlayer:
+	if not _loops.has(sound):
+		var stream := _pick(sound)
+		if stream == null or level <= 0.01:
+			return null
 		if stream is AudioStreamOggVorbis:
 			stream.loop = true
-		_engine.stream = stream
-		_engine.play()
-	_engine.volume_db = move_toward(_engine.volume_db, lerpf(-44.0, -13.0, clampf(load_, 0.0, 1.0)) if load_ > 0.01 else -60.0, delta * 45.0)
-	_engine.pitch_scale = lerpf(_engine.pitch_scale, 0.85 + load_ * 0.35, delta * 2.0)
+		_loops[sound] = _player("Effects")
+		_loops[sound].stream = stream
+		_loops[sound].volume_db = -60.0
+		_loops[sound].play()
+	var node: AudioStreamPlayer = _loops[sound]
+	node.volume_db = move_toward(node.volume_db, lerpf(full - 31.0, full, clampf(level, 0.0, 1.0)) if level > 0.01 else -60.0, delta * 45.0)
+	return node

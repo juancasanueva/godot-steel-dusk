@@ -212,6 +212,56 @@ def engine(seed):
     return level(glue(out * 0.22 * chug + rattle / np.max(np.abs(rattle)) * 0.5, 1.2), 0.8)
 
 
+# --- Weather ------------------------------------------------------------------
+
+def hum(length, shape, rng):
+    """Seamless noise with the given spectrum: every partial fits the length exactly."""
+    n = int(length * RATE)
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    x = np.fft.irfft((rng.normal(size=len(f)) + 1j * rng.normal(size=len(f))) * shape(np.maximum(f, 1.0)), n)
+    return x / np.sqrt(np.mean(x ** 2))
+
+
+def rain(seed):
+    """Seamless loop: a steady hiss with single drops on top."""
+    length = 7.0
+    rng = np.random.default_rng(seed)
+    out = hum(length, lambda f: (f > 250) * f ** -0.42 * np.exp(-f / 7000), rng) * 0.22
+    n = len(out)
+    for _ in range(1500):
+        k = seconds(rng.uniform(0.008, 0.03))
+        drop = np.sin(2 * np.pi * rng.uniform(900, 4200) * k) * np.exp(-k * rng.uniform(160, 420)) * rng.uniform(0.05, 0.42) ** 1.5
+        out[(rng.integers(n) + np.arange(len(k))) % n] += drop
+    return level(glue(out, 1.1), 0.7)
+
+
+def wind(seed):
+    """Seamless loop: bands of noise that swell one after the other."""
+    length = 12.0
+    t = seconds(length)
+    rng = np.random.default_rng(seed)
+    out = hum(length, lambda f: (f > 40) * np.exp(-f / 170), rng) * 0.55
+    for centre, turns, gain in ((240, 2, 0.8), (390, 3, 0.7), (620, 5, 0.42), (950, 4, 0.20)):
+        howl = hum(length, lambda f, c=centre: np.exp(-((f - c) / (c * 0.10)) ** 2), rng)
+        out += howl * gain * (0.5 + 0.5 * np.sin(2 * np.pi * turns * t / length + rng.uniform(0, 6.28))) ** 2
+    out = level(glue(out * 0.4, 1.0), 0.75)
+    calm = np.convolve(np.abs(np.concatenate([out, out[:4410]])), np.ones(4410), "valid")[:len(out)]
+    return np.roll(out, -int(np.argmin(calm)) - 2205)  # The loop starts where the wind is calmest.
+
+
+def thunder(seed):
+    length = 6.5
+    t = seconds(length)
+    rng = np.random.default_rng(seed)
+    crack = band(noise(length, seed), 700, 6000) * decay(t, 13, 0.001) * (0.35 + 0.65 * (rng.random(len(t) // 900 + 1).repeat(900)[: len(t)] > 0.4))
+    out = crack * 0.8 + sweep(t, 90, 30, 7) * decay(t, 2.6) * 0.9
+    for _ in range(9):  # The rumble comes back from all sides.
+        start = rng.uniform(0.05, 3.6)
+        roll = band(noise(length, int(rng.integers(1e6))), 28, rng.uniform(130, 420))
+        out += roll * np.maximum(t - start, 0) ** 0.5 * np.exp(-np.maximum(t - start, 0) * rng.uniform(1.3, 2.6)) * (t > start) * rng.uniform(1.4, 3.0)
+    return level(fade_out(room(glue(out, 1.3), 1.8, 0.35, seed), 1.5))
+
+
 # --- Interface ----------------------------------------------------------------
 
 def tone(freqs, length, speed, shape=0.25):
@@ -350,6 +400,7 @@ def battle(seed):
 TAKES = {"cannon": (cannon, 4), "howitzer": (howitzer, 2), "autocannon": (autocannon, 4), "missile": (missile, 2), "explosion": (explosion, 4),
          "impact": (impact, 3), "hit": (hit, 3), "ricochet": (ricochet, 3), "collapse": (collapse, 2), "destroyed": (destroyed, 2),
          "crush": (crush, 3), "branch": (branch, 3), "jet": (jet, 1), "drone": (drone, 1), "engine": (engine, 1),
+         "rain": (rain, 1), "wind": (wind, 1), "thunder": (thunder, 3),
          **{name: (make, 1) for name, make in INTERFACE.items()}, "theme": (theme, 1), "battle": (battle, 1)}
 
 

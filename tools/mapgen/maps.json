@@ -89,5 +89,20 @@
     "kind": "fields",
     "lat": 50.719,
     "lon": 9.9112
+  },
+  {
+    "id": "boerde",
+    "name": "Magdeburg Börde",
+    "subtitle": "Wind farm and beet fields near Groppendorf",
+    "kind": "fields",
+    "lat": 52.1811,
+    "lon": 11.286,
+    "objectives": [
+      {"name": "North Turbines", "kind": "civic", "x": -490, "y": 470},
+      {"name": "South Turbines", "kind": "civic", "x": -290, "y": -360},
+      {"name": "Long Field", "kind": "park", "x": 10, "y": 30},
+      {"name": "Lone Turbine", "kind": "civic", "x": 440, "y": -560},
+      {"name": "Groppendorf", "kind": "home", "x": 520, "y": 440}
+    ]
   }
 ]

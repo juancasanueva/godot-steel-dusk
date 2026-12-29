@@ -28,6 +28,7 @@ SHEDS = {"garage", "garages", "shed", "carport", "roof", "service", "hut", "kios
 BARNS = {"industrial", "warehouse", "barn", "farm_auxiliary", "hangar", "stable", "cowshed", "sty", "silo"}
 CHURCHES = {"church", "cathedral", "chapel", "synagogue", "mosque", "monastery"}
 
+# Maps without an entry of their own use the village colours of "fulda".
 PALETTES = {
     "berlin": [(226, 206, 176), (214, 184, 140), (206, 198, 196), (232, 224, 212), (196, 148, 118), (180, 186, 198), (222, 190, 164)],
     "dresden": [(228, 204, 160), (216, 186, 140), (232, 220, 196), (204, 178, 146), (238, 226, 200), (210, 160, 126)],
@@ -140,7 +141,7 @@ def collect(osm: OsmData, terrain: Terrain, map_id: str, half: float, play: floa
     solids: list[Solid] = []
     footprints: dict[int, Polygon] = {}
     next_id = 1
-    palette, tiles = PALETTES[map_id], TILES[map_id]
+    palette, tiles = PALETTES.get(map_id, PALETTES["fulda"]), TILES.get(map_id, TILES["fulda"])
     for i, outline in enumerate(outlines):
         near = [known[j] for j in index.query(outline.geom.buffer(45)) if known[j] > 0]
         median = float(np.median(near)) if near else 0
@@ -224,7 +225,7 @@ def _roof_shape(tags, use, area, levels, map_id, rng) -> str:
         return "gabled" if rng.random() < 0.96 else "flat"
     if use == "office" or levels > 7 or area > 1600 or area < 45:
         return "flat"
-    return "gabled" if rng.random() < PITCHED_SHARE[map_id] else "flat"
+    return "gabled" if rng.random() < PITCHED_SHARE.get(map_id, 0.9) else "flat"
 
 
 def _roof_height(tags, shape, poly, use) -> float:

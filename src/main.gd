@@ -125,7 +125,7 @@ func _to_menu() -> void:
 ## Quick taps on several maps only load the last one.
 func _on_map_chosen(id: String) -> void:
 	_wanted = id
-	if _loading:
+	if _loading or menu == null:
 		return
 	_loading = true
 	menu.set_ready(false)

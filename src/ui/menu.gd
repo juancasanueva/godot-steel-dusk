@@ -6,6 +6,7 @@ signal attack_requested(id: String)
 signal resume_requested
 signal abandon_requested
 signal side_changed(side: String)
+signal mode_changed
 signal restart_requested
 signal settings_requested
 signal about_requested
@@ -17,7 +18,9 @@ var map: CampaignMap
 var waiting := {}  ## The battle that was left, see BattleSave.
 
 var _frame: MarginContainer
+var _column: VBoxContainer
 var _markers: PlaceMarkers
+var _standing: VBoxContainer  ## Progress and veterans of the campaign.
 var _progress: Label
 var _pips: HBoxContainer
 var _over: Button
@@ -31,6 +34,7 @@ var _enemy: VBoxContainer
 var _start: Button
 var _abandon: Button
 var _hours: Array[Button] = []
+var _skies: HBoxContainer
 var _weather: Label
 var _pictures := {}
 
@@ -77,13 +81,17 @@ func _layout() -> void:
 
 func _build_left(area: Control) -> void:
 	var column := VBoxContainer.new()
+	_column = column
 	column.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	column.custom_minimum_size.x = WIDTH
 	column.add_theme_constant_override("separation", 6)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area.add_child(column)
-	column.add_child(UiStyle.label("STEEL DUSK", 70, UiStyle.TEXT, UiStyle.BOLD))
-	column.add_child(UiStyle.label("Drive the front line across Germany", 21, UiStyle.AMBER))
+	column.add_child(UiStyle.label("STEEL DUSK", 60, UiStyle.TEXT, UiStyle.BOLD))
+	Dialogs.choice(column, ["Campaign", "Skirmish"], int(settings.skirmish), func(i: int) -> void:
+		if settings.skirmish != (i == 1):
+			settings.skirmish = i == 1
+			mode_changed.emit())
 	_build_campaign(column)
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -94,7 +102,7 @@ func _build_left(area: Control) -> void:
 
 func _panel(column: Container) -> VBoxContainer:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiStyle.box(UiStyle.GLASS, 20, UiStyle.LINE, 1, 16))
+	card.add_theme_stylebox_override("panel", UiStyle.box(UiStyle.GLASS, 20, UiStyle.LINE, 1, 12))
 	column.add_child(card)
 	var inside := VBoxContainer.new()
 	inside.add_theme_constant_override("separation", 8)
@@ -110,9 +118,12 @@ func _build_campaign(column: Container) -> void:
 			settings.side = next
 			side_changed.emit(next),
 		[UnitCatalog.FACTION_COLOURS.nato, UnitCatalog.FACTION_COLOURS.russia])
+	_standing = VBoxContainer.new()
+	_standing.add_theme_constant_override("separation", 8)
+	inside.add_child(_standing)
 	var row := HBoxContainer.new()
 	row.custom_minimum_size.y = 40
-	inside.add_child(row)
+	_standing.add_child(row)
 	var texts := VBoxContainer.new()
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -130,7 +141,7 @@ func _build_campaign(column: Container) -> void:
 	_over.pressed.connect(func() -> void: restart_requested.emit())
 	row.add_child(_over)
 	_veterans = VBoxContainer.new()
-	inside.add_child(_veterans)
+	_standing.add_child(_veterans)
 
 
 func _build_card(column: Container) -> void:
@@ -140,7 +151,7 @@ func _build_card(column: Container) -> void:
 	head.add_theme_constant_override("separation", 14)
 	inside.add_child(head)
 	_picture = TextureRect.new()
-	_picture.custom_minimum_size = Vector2(92, 92)
+	_picture.custom_minimum_size = Vector2(80, 80)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	head.add_child(_picture)
@@ -168,7 +179,7 @@ func _build_card(column: Container) -> void:
 			resume_requested.emit()
 		else:
 			attack_requested.emit(map.chosen), true)
-	_start.custom_minimum_size.y = 64
+	_start.custom_minimum_size.y = 60
 	_abandon = Dialogs.button(inside, "Give up", func() -> void: abandon_requested.emit())
 
 
@@ -179,7 +190,7 @@ func _build_hours() -> void:
 		settings.window = i
 		_show_weather())
 	for hour: Button in row.get_children():
-		hour.custom_minimum_size.y = 64
+		hour.custom_minimum_size.y = 60
 		hour.expand_icon = true
 		hour.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hour.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -188,6 +199,21 @@ func _build_hours() -> void:
 		for key: String in ["icon_pressed_color", "icon_hover_pressed_color"]:
 			hour.add_theme_color_override(key, UiStyle.INK)
 		_hours.append(hour)
+	_skies = Dialogs.choice(_enemy, Weather.KINDS.keys().map(func(_kind: String) -> String: return ""), Weather.KINDS.keys().find(settings.sky), func(i: int) -> void:
+		settings.sky = Weather.KINDS.keys()[i]
+		_show_weather())
+	for i in _skies.get_child_count():
+		var sky: Button = _skies.get_child(i)
+		sky.icon = UiStyle.icon("weather_" + Weather.KINDS.keys()[i])
+		sky.tooltip_text = Weather.KINDS.values()[i].name
+		sky.expand_icon = true
+		sky.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var style: StyleBoxFlat = sky.get_theme_stylebox(state).duplicate() if sky.has_theme_stylebox_override(state) else UiStyle.theme().get_stylebox(state, "Button").duplicate()
+			style.set_content_margin_all(9)
+			sky.add_theme_stylebox_override(state, style)
+		for key: String in ["icon_pressed_color", "icon_hover_pressed_color"]:
+			sky.add_theme_color_override(key, UiStyle.INK)
 	_weather = UiStyle.label("", 16, UiStyle.TEXT)
 	_weather.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_enemy.add_child(_weather)
@@ -201,6 +227,8 @@ func _show_weather() -> void:
 
 
 func _expected(window: int) -> Weather:
+	if settings.skirmish:
+		return Weather.chosen(settings.sky, window, 0)
 	return Weather.expected(map.chosen, map.campaign.taken(), window, 0)
 
 
@@ -232,6 +260,8 @@ func _build_corners(area: Control) -> void:
 func refresh(wish: String) -> void:
 	var campaign := map.campaign
 	var all := campaign.ids().size()
+	_standing.visible = not settings.skirmish
+	_skies.visible = settings.skirmish
 	_progress.text = "%d of %d places taken" % [campaign.taken(), all]
 	for pip in _pips.get_children():
 		pip.queue_free()
@@ -248,7 +278,7 @@ func refresh(wish: String) -> void:
 		_veterans.add_child(VeteransRow.of(campaign.veterans))
 	_over.visible = campaign.taken() > 0
 	_over.text = "New campaign" if campaign.won() else "Start over"
-	choose(wish if wish in campaign.ids() and campaign.won() else campaign.suggest(wish))
+	choose(wish if wish in campaign.ids() and (campaign.won() or settings.skirmish) else campaign.suggest(wish))
 
 
 func choose(id: String) -> void:
@@ -262,15 +292,15 @@ func choose(id: String) -> void:
 	_about.text = place.subtitle
 	_about.add_theme_color_override("font_color", UiStyle.MUTED)
 	_picture.texture = _picture_of(id)
-	var open := campaign.can_fight(id)
+	var open := settings.skirmish or campaign.can_fight(id)
 	var mine := campaign.holder(id) == campaign.side
 	var resumes := _resumes(id)
 	_enemy.visible = open and not resumes
 	_start.visible = open
-	_start.text = "Resume battle" if resumes else "Defend" if id == campaign.threat else "Attack"
+	_start.text = "Resume battle" if resumes else "Fight" if settings.skirmish else "Defend" if id == campaign.threat else "Attack"
 	_abandon.visible = resumes
 	_state.visible = resumes or not open
-	if campaign.won():
+	if campaign.won() and not settings.skirmish:
 		_state.text = "All of Germany is in your hands."
 		_state.add_theme_color_override("font_color", UiStyle.GOOD)
 	elif mine and not open:
@@ -288,13 +318,15 @@ func choose(id: String) -> void:
 	else:
 		settings.map = id
 		_show_weather()
-		if id == campaign.threat:
+		if id == campaign.threat and not settings.skirmish:
 			_about.text = "%s is attacking. If you fight elsewhere first, this place falls." % UnitCatalog.FACTION_NAMES[UnitCatalog.opponent(campaign.side)]
 			_about.add_theme_color_override("font_color", UiStyle.BAD)
 
 
 func _resumes(id: String) -> bool:
-	return not waiting.is_empty() and waiting.map == id and waiting.side == map.campaign.side and map.campaign.can_fight(id)
+	if waiting.is_empty() or waiting.map != id or waiting.side != map.campaign.side or (waiting.kind == "skirmish") != settings.skirmish:
+		return false
+	return settings.skirmish or map.campaign.can_fight(id)
 
 
 func _picture_of(id: String) -> Texture2D:

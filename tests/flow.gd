@@ -282,3 +282,25 @@ func _shows_part(text: String) -> bool:
 
 func _labels() -> Array:
 	return main.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.is_visible_in_tree()).map(func(l: Label) -> String: return l.text)
+
+
+## The left side of the menu has to fit beside the home bar of an iPhone in every hour of every place.
+func _check_height() -> void:
+	var worst := 0.0
+	var where := ""
+	var before := [main.board.chosen, main.settings.window]
+	for place: Dictionary in main.board.file.meta.places:
+		main.menu.choose(place.id)
+		for window in Weather.WINDOWS.size():
+			main.settings.window = window
+			main.menu._show_weather()
+			for i in 2:
+				await get_tree().process_frame
+			var tall := main.menu._column.get_combined_minimum_size().y
+			if tall > worst:
+				worst = tall
+				where = "%s, %s" % [place.name, main.menu._weather.text]
+	main.settings.window = before[1]
+	main.menu.choose(before[0])
+	print("menu needs %d of 665: %s" % [worst, where])
+	_expect(worst <= 665.0, "the menu fits on a phone")

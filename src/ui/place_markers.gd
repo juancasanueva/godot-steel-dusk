@@ -30,9 +30,9 @@ func _process(delta: float) -> void:
 func _choose_names() -> void:
 	_order.clear()
 	for place: Dictionary in map.file.meta.places:
-		var open := map.campaign.can_attack(place.id)
+		var open := map.skirmish or map.campaign.can_attack(place.id)
 		var mine := map.campaign.holder(place.id) == map.campaign.side
-		var threatened: bool = place.id == map.campaign.threat
+		var threatened: bool = place.id == map.campaign.threat and not map.skirmish
 		_order.append({"id": place.id, "name": place.name, "open": open, "threatened": threatened, "mine": mine, "chosen": place.id == map.chosen,
 			"rank": 0 if place.id == map.chosen else 1 if open or threatened else 2 if mine else 3})
 	_order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank)
@@ -67,7 +67,7 @@ func _draw_place(entry: Dictionary) -> void:
 	var radius := 17.0 if entry.open or entry.threatened else 14.0 if entry.mine else 12.0
 	if entry.chosen:
 		radius += 3.0
-	if entry.open or entry.threatened:
+	if (entry.open and not map.skirmish) or entry.threatened:
 		var beat := fposmod(_clock * (1.3 if entry.threatened else 0.8), 1.0)
 		var alarm: Color = UnitCatalog.FACTION_COLOURS[UnitCatalog.opponent(holder)] if entry.threatened else UiStyle.AMBER
 		draw_arc(at, radius + 4.0 + beat * 16.0, 0, TAU, 40, Color(alarm, (1.0 - beat) * 0.85), 3.0, true)

@@ -94,6 +94,13 @@ static func expected(place: String, taken: int, window: int, random_seed: int) -
 	return Weather.new(WINDOWS[window].hour, plan.kind, plan.cold, random_seed)
 
 
+## Weather that the player has chosen. The hours pass, but it stays.
+static func chosen(kind_: String, window: int, random_seed: int) -> Weather:
+	var out := Weather.new(WINDOWS[window].hour, kind_, KINDS[kind_].snow > 0.0, random_seed)
+	out.changing = false
+	return out
+
+
 ## What to expect at each of the WINDOWS: kind and cold. Stays the same until another place is taken.
 static func forecast(place: String, taken: int) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()

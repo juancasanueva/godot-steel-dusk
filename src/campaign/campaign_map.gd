@@ -16,6 +16,7 @@ var file: MapFile
 var campaign: Campaign
 var camera := Camera3D.new()
 var chosen := ""
+var skirmish := false  ## Every place is open, whatever the front line says.
 var left_margin := 0.0  ## Part of the screen that the menu covers.
 var spots := {}  ## Place id to its position on the ground.
 
@@ -64,7 +65,7 @@ func present(state: Campaign, fresh: Array[String] = []) -> void:
 	campaign = state
 	for id: String in file.meta.pieces:
 		_paint(id)
-	_front.threaten(self, campaign.threat)
+	_front.threaten(self, "" if skirmish else campaign.threat)
 	_front.draw_front(self, fresh)
 	if fresh.is_empty():
 		return
@@ -87,7 +88,7 @@ func choose(id: String) -> void:
 	chosen = id
 	for piece: String in file.meta.pieces:
 		_paint(piece)
-	_front.point_at(self, id if campaign.can_attack(id) else "")
+	_front.point_at(self, id if campaign.can_attack(id) and not skirmish else "")
 	if id != "" and not _moved:
 		var home := _home()
 		_goal.focus = home.focus + Vector3(spots[id].x, 0, spots[id].z) * 0.06
@@ -232,7 +233,7 @@ func _paint(id: String) -> void:
 	material.set_shader_parameter("tint", _tint(holder))
 	material.set_shader_parameter("old_tint", _tint(holder))
 	material.set_shader_parameter("strength", 1.0 if spots.has(id) else 0.8 if holder != "" else 0.25)
-	material.set_shader_parameter("open_", 1.0 if campaign.can_attack(id) else 0.0)
+	material.set_shader_parameter("open_", 1.0 if campaign.can_attack(id) and not skirmish else 0.0)
 	material.set_shader_parameter("chosen", 1.0 if id == chosen and id != "" else 0.0)
 
 

@@ -11,6 +11,7 @@ func _play() -> void:
 	await _reopen()
 	_expect(main.board.chosen == "fulda" and _shows_part("RED is attacking"), "the menu leads to the place under attack")
 	_expect(_shows_part("M1A2 Abrams"), "and lists the veterans")
+	await _check_height()
 
 	_pick("leer")
 	_expect(_press("Attack") and _shows_part("RED is marching on Fulda Gap"), "attacking elsewhere warns first")

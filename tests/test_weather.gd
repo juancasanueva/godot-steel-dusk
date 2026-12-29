@@ -229,3 +229,12 @@ func test_icons_exist_for_every_weather() -> void:
 		for hour: float in [0.0, 13.0]:
 			var weather := Weather.new(hour, kind, false, 1)
 			check(ResourceLoader.exists("res://assets/icons/ui/%s.svg" % weather.icon()), "icon for %s at %s" % [kind, hour])
+
+
+func test_chosen_weather_stays_while_the_hours_pass() -> void:
+	for kind: String in Weather.KINDS:
+		var weather := Weather.chosen(kind, 3, 5)
+		for i in 9000:
+			weather.tick(0.1)
+		equal(weather.kind, kind, "after a quarter of an hour")
+		check(weather.hour < 23.0, "the clock has moved on")

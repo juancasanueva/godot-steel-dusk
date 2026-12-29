@@ -131,19 +131,22 @@ static func pause(actions: Dictionary, attribution: String) -> Control:
 	return parts[0]
 
 
-## The end of a battle. `report` is what Campaign.settle() returned.
-static func finished(battle: Battle, winner: String, campaign: Campaign, defending: bool, report: Dictionary, actions: Dictionary) -> Control:
+## The end of a battle of one kind: "attack", "defend" or "skirmish". `report` is what Campaign.settle() returned.
+static func finished(battle: Battle, winner: String, campaign: Campaign, kind: String, report: Dictionary, actions: Dictionary) -> Control:
 	var won := winner == battle.player
-	var all := won and campaign.won()
+	var defending := kind == "defend"
+	var skirmish := kind == "skirmish"
+	var all := won and campaign.won() and not skirmish
 	var parts := modal("GERMANY IS YOURS" if all else "VICTORY" if won else "DEFEAT", UiStyle.AMBER if won else UiStyle.BAD)
 	var column: VBoxContainer = parts[1]
 	column.custom_minimum_size.x = 520
 	var mine: SideState = battle.sides[battle.player]
 	var theirs: SideState = battle.sides[UnitCatalog.opponent(battle.player)]
-	var result := "was lost" if not won else "stays yours" if defending else "is yours"
+	var result := "was lost" if not won else "was won" if skirmish else "stays yours" if defending else "is yours"
 	_line(column, "%s %s after %s" % [battle.data.meta.name, result, UiStyle.clock(battle.clock)], UiStyle.MUTED)
-	for news in _news(campaign, all, defending, report):
-		_line(column, news[0], news[1])
+	if not skirmish:
+		for news in _news(campaign, all, defending, report):
+			_line(column, news[0], news[1])
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 26)
@@ -157,10 +160,13 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, defendi
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 			grid.add_child(cell)
-	if not campaign.veterans.is_empty():
+	if not campaign.veterans.is_empty() and not skirmish:
 		_line(column, "These veterans join your next battle:", UiStyle.MUTED)
 		column.add_child(VeteransRow.of(campaign.veterans))
-	if won:
+	if skirmish:
+		button(column, "Fight again", actions.restart, true)
+		button(column, "Campaign map", actions.leave)
+	elif won:
 		button(column, "Continue", actions.leave, true)
 	elif defending or campaign.threat != "":
 		button(column, "Campaign map", actions.leave, true)

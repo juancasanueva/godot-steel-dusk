@@ -25,7 +25,7 @@ Everything new has to survive closing the game, including a battle that waits to
 
 - [x] T1 (S1) Counter-attacks. Route: inline. Risk: none. Evidence: 13 new rule tests (RED first), `tests/war.tscn`; the defender wins 46 of 80 unattended battles.
 - [x] T2 (S2) Veterans. Route: inline. Risk: none. Same commit as T1.
-- [ ] T3 (S3) Skirmish. Route: inline.
+- [x] T3 (S3) Skirmish. Route: inline. Risk: none. Evidence: `tests/skirmish.tscn`; the menu needs at most 657 of the 665 units that an iPhone leaves.
 - [ ] T4 (S5) Achievements and the bridge to Game Center. Route: inline.
 - [ ] T5 (S4) German and Spanish, last, so that it covers the texts of the others. Route: inline.
 - [ ] T6 README, pictures, iOS export and build. Route: inline.

@@ -23,7 +23,7 @@ var _curtain: Curtain
 var _modal: Control
 var _dismiss := Callable()  ## What Escape does to the open panel.
 var _waiting := {}  ## The battle that was left and can be resumed, see BattleSave.
-var _kind := "attack"  ## Or "defend": what the present battle is about.
+var _kind := "attack"  ## Or "defend" or "skirmish": what the present battle is about.
 var _changing := false  ## True from closing the curtain until the next map is ready.
 
 
@@ -126,10 +126,12 @@ func _to_menu(fresh: Array[String] = []) -> void:
 	menu.resume_requested.connect(_resume_battle)
 	menu.abandon_requested.connect(_ask_abandon)
 	menu.side_changed.connect(_change_side)
+	menu.mode_changed.connect(func() -> void: _change_side(settings.side))
 	menu.restart_requested.connect(_ask_restart)
 	menu.settings_requested.connect(_open_settings.bind(func() -> void: pass))
 	menu.about_requested.connect(_open_about)
 	audio.music("theme")
+	board.skirmish = settings.skirmish
 	board.present(campaign, fresh)
 	_waiting = BattleSave.waiting()
 	menu.waiting = _waiting
@@ -141,15 +143,16 @@ func _to_menu(fresh: Array[String] = []) -> void:
 func _change_side(side: String) -> void:
 	settings.store()
 	campaign = Campaign.new(board.file.meta, side)
+	board.skirmish = settings.skirmish
 	board.present(campaign)
-	menu.refresh(_wish(""))
+	menu.refresh(_wish(board.chosen if settings.skirmish else ""))
 
 
 ## The place to propose: where a battle waits for this side, where the enemy attacks, or else `other`.
 func _wish(other: String) -> String:
-	if _waiting and _waiting.side == campaign.side:
+	if _waiting and _waiting.side == campaign.side and (_waiting.kind == "skirmish") == settings.skirmish:
 		return _waiting.map
-	return campaign.threat if campaign.threat else other
+	return campaign.threat if campaign.threat and not settings.skirmish else other
 
 
 func _ask_restart() -> void:
@@ -157,7 +160,7 @@ func _ask_restart() -> void:
 		func() -> void:
 			_close_modal()
 			campaign.reset()
-			if _waiting and _waiting.side == campaign.side:
+			if _waiting and _waiting.side == campaign.side and _waiting.kind != "skirmish":
 				_forget_battle()
 			board.present(campaign)
 			menu.refresh(""),
@@ -165,7 +168,7 @@ func _ask_restart() -> void:
 
 
 func _attack(id: String) -> void:
-	if _changing or not campaign.can_fight(id):
+	if _changing or not (settings.skirmish or campaign.can_fight(id)):
 		return
 	var map := MapFile.open(id)
 	if map == null:
@@ -174,11 +177,11 @@ func _attack(id: String) -> void:
 	var start := func() -> void:
 		_close_modal()
 		settings.map = id
-		_enter_battle(map, "defend" if id == campaign.threat else "attack")
+		_enter_battle(map, "skirmish" if settings.skirmish else "defend" if id == campaign.threat else "attack")
 	var price := PackedStringArray()
 	if _waiting:
 		price.append("This gives up the battle for %s that you left." % campaign.title(_waiting.map))
-	if not campaign.threat in ["", id]:
+	if not campaign.threat in ["", id] and not settings.skirmish:
 		price.append("%s is marching on %s. It falls if you fight here first." % [UnitCatalog.FACTION_NAMES[UnitCatalog.opponent(campaign.side)], campaign.title(campaign.threat)])
 	if price.is_empty():
 		start.call()
@@ -189,13 +192,13 @@ func _attack(id: String) -> void:
 func _resume_battle() -> void:
 	if _changing:
 		return
-	for key: String in ["map", "side", "difficulty", "window"]:
+	for key: String in ["map", "side", "difficulty", "window", "sky"]:
 		settings.set(key, _waiting[key])
 	await _enter_battle(MapFile.open(_waiting.map), _waiting.kind, _waiting)
 
 
 func _ask_abandon() -> void:
-	_open(Dialogs.confirm("Give up this battle?", "The front line stays where it is. You can fight it again from the beginning.", "Give up",
+	_open(Dialogs.confirm("Give up this battle?", "You can fight it again from the beginning." if settings.skirmish else "The front line stays where it is. You can fight it again from the beginning.", "Give up",
 		func() -> void:
 			_close_modal()
 			_forget_battle()
@@ -238,8 +241,10 @@ func _start_battle(saved := {}) -> void:
 		_forget_battle()
 	battle = Battle.new()
 	_stage.add_child(battle)
-	battle.begin(world, settings.side, settings.difficulty, audio, Weather.expected(settings.map, campaign.taken(), settings.window, randi()), saved.get("battle", {}),
-		{"defender": settings.side if _kind == "defend" else "", "veterans": campaign.veterans})
+	var skirmish := _kind == "skirmish"
+	var weather := Weather.chosen(settings.sky, settings.window, randi()) if skirmish else Weather.expected(settings.map, campaign.taken(), settings.window, randi())
+	battle.begin(world, settings.side, settings.difficulty, audio, weather, saved.get("battle", {}),
+		{"defender": settings.side if _kind == "defend" else "", "veterans": [] if skirmish else campaign.veterans})
 	battle.fx.shake = camera.add_shake
 	weather_view = WeatherView.new()
 	_stage.add_child(weather_view)
@@ -273,7 +278,7 @@ func _keep_battle() -> void:
 		return
 	var rig := camera.rig
 	BattleSave.keep({
-		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "battle": battle.to_save(),
+		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "sky": settings.sky, "battle": battle.to_save(),
 		"camera": {"focus": rig.focus, "yaw": rig.yaw, "distance": rig.distance, "tilt": rig.tilt},
 	})
 
@@ -312,8 +317,10 @@ func _restart() -> void:
 func _on_ended(winner: String) -> void:
 	var finished := battle
 	var won := winner == battle.player
-	var report := campaign.settle(settings.map, won, Campaign.STRIKES[settings.difficulty])
-	campaign.keep_veterans(battle.survivors(battle.player))
+	var report := {"taken": "", "lost": "", "threat": ""}
+	if _kind != "skirmish":
+		report = campaign.settle(settings.map, won, Campaign.STRIKES[settings.difficulty])
+		campaign.keep_veterans(battle.survivors(battle.player))
 	_forget_battle()
 	audio.ui("victory" if won else "defeat", -2.0)
 	await get_tree().create_timer(2.6).timeout
@@ -322,7 +329,7 @@ func _on_ended(winner: String) -> void:
 	hud.visible = false
 	var fresh: Array[String] = []
 	fresh.assign([report.taken, report.lost].filter(func(id: String) -> bool: return id != ""))
-	_open(Dialogs.finished(battle, winner, campaign, _kind == "defend", report, {"restart": _restart, "leave": _to_menu.bind(fresh)}))
+	_open(Dialogs.finished(battle, winner, campaign, _kind, report, {"restart": _restart, "leave": _to_menu.bind(fresh)}))
 
 
 # --- Panels -----------------------------------------------------------------

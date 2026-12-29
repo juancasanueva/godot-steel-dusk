@@ -44,6 +44,7 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - [x] T14 (S5, S9) Even out Leer, Frankfurt and Görlitz. Route: inline. Branch: `fix/map-balance`.
 - [x] T15 (S5, S9) No flickering buildings: draw every wall and roof only once. Route: inline. Branch: `fix/doubled-faces`.
 - [x] T16 (S5) Even out Cologne. Route: inline. Branch: `fix/cologne-balance`.
+- [x] T17 (S5, S9) Check Friedrichstadt and even it out. Route: inline. Branch: `fix/friedrichstadt-balance`.
 
 ## Log
 
@@ -90,3 +91,7 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L40 Decision for T16: Rheingarten stays the middle point and moves 230 m south along the same park, to a spot given by coordinates in `maps.json`. Tried and dropped: Hänneschen-Theater (NATO by 78 tickets, 60 battles) and Pegel Köln (Russia by 119, 60 battles).
 - L41 Evidence for T16, unattended battles of 420 s. Before: NATO by 141 (20 battles) and by 84 (30 battles). After, 48 battles that were not used for the choice: NATO by 30, and by 26 with the sides swapped, both within chance (about 34). The rebuilt map differs from the old one only in the position of that point. 82 Godot tests, 116 pipeline tests and the campaign walk pass.
 - L42 (2026-12-29, user, verbatim): "yes" to merging `fix/cologne-balance` (T16: `ba83965`) into `main` and pushing it.
+- L43 (2026-12-29, user, verbatim): "yes" to checking Friedrichstadt and evening it out if it needs it. It did: NATO by 76 tickets, and Russia by 93 with the sides swapped (48 battles each), so the place gives the western side about 85.
+- L44 Decision for T17: Große Brücke takes the place of the Rathaus as the middle point. The base rule for towns then puts the eastern base 60 m further north. Tried and dropped, NATO's lead in tickets: Kleine Brücke +24 (72 battles; also the same name as De lüttje Brüch in Low German), Kreisbahnbrücke for Hebammenbrücke -51 (72), Alte Münze for Das schiefe Haus +97 (24), the middle of the market square +152 (48).
+- L45 Evidence for T17, unattended battles of 420 s: NATO by 15 over 96 battles that were not used for the choice (chance is about 30). The rebuilt map differs only in the points, the eastern base and three small labels. 82 Godot tests, 116 pipeline tests and the campaign walk pass.
+- L46 Open: runs with swapped sides on Cologne and Friedrichstadt show a small edge of NATO's vehicles, about 35 to 50 of 600 tickets, wherever they start. In the game NATO always starts in the west, so the maps are evened out for that; the choice in L44 counts on it (with swapped sides NATO leads by 186 there).

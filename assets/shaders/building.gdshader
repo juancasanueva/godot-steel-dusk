@@ -94,6 +94,7 @@ void fragment() {
 			lit_share = 0.62;
 			group = 2.0;
 		}
+		lit_share *= window_light;
 		vec2 key = vec2(floor(cell.x / group), cell.y) + vec2(seed * 1.37, seed * 0.71) + floor(world.xz * 0.02) * 7.0;
 		float roll = hash21(key + floor(normal_world.xz * 3.0));
 		float lit = step(roll, lit_share) * (1.0 - smoothstep(0.1, 0.5, damage));
@@ -115,8 +116,9 @@ void fragment() {
 			warm = mix(vec3(1.0, 0.58, 0.22), vec3(1.0, 0.78, 0.44), hash21(key + 2.0));
 		}
 		colour = mix(colour, colour * 1.22 + 0.035, frame * (style == 3 ? 0.2 : 0.8));
+		glass = mix(glass, sky_light.rgb * 0.42 + 0.02, daylight * 0.7);
 		colour = mix(colour, glass * (0.8 + 0.9 * hash21(key + 11.0)), window);
-		light += warm * window * lit * cross_bar * mix(0.62, 1.05, hash21(key + 17.0)) * (shopfront ? 1.15 : 1.0);
+		light += warm * window * lit * cross_bar * mix(0.62, 1.05, hash21(key + 17.0)) * (shopfront ? 1.15 : 1.0) * (1.0 - 0.45 * daylight);
 	} else if (material == 2) {
 		float row = fract(UV.y / 0.62);
 		float fade = 1.0 - smoothstep(0.15, 0.55, fw.y / 0.62);
@@ -127,7 +129,7 @@ void fragment() {
 		if (chance < 0.2 && style == 0) {
 			float pane = bar(q.x, 0.38, 0.62, fw.x * 0.3) * bar(q.y, 0.34, 0.66, fw.y * 0.3);
 			colour = mix(colour, vec3(0.05, 0.05, 0.09), pane);
-			light += vec3(1.0, 0.76, 0.42) * pane * step(chance, 0.09) * (1.0 - fallen);
+			light += vec3(1.0, 0.76, 0.42) * pane * step(chance, 0.09 * window_light) * (1.0 - fallen);
 		}
 	} else if (material == 4) {
 		vec2 q = fract(UV);
@@ -151,12 +153,19 @@ void fragment() {
 		light *= 1.0 - fallen;
 	}
 
+	float open_sky = smoothstep(0.25, 0.65, normal_world.y);
+	colour *= 1.0 - 0.32 * wet_ground * open_sky;
+	float white = snow_on(world.xz, material == 4 || material == 6 ? 0.6 : 1.7) * open_sky * (1.0 - 0.6 * fallen);
+	colour = mix(colour, SNOW, white);
+	light *= 1.0 - white;
+
 	vec2 baked = baked_light(world.xz + normal_world.xz * 1.6);
 	float reach = exp(-max(above, 0.0) / 5.5);
 	vec3 lamp = LAMP_COLOUR * baked.r * lamp_power * reach;
 	float seen = visibility(world.xz + normal_world.xz * 3.0);
-	colour *= mix(0.74, 1.0, smoothstep(0.0, 7.0, above));
-	ALBEDO = veil(colour, mix(0.25, 1.0, seen));
-	EMISSION = veil(colour * lamp * 2.8 + light, mix(0.5, 1.0, seen));
+	colour *= mix(0.74, 1.0, smoothstep(0.0, 7.0, above)) * cloud_shade(world.xz);
+	float bank = mist_at(world.xz, above);
+	ALBEDO = veil(colour, mix(0.25, 1.0, seen)) * (1.0 - bank);
+	EMISSION = veil(colour * lamp * 2.8 + light, mix(0.5, 1.0, seen)) * (1.0 - bank * 0.6) + haze_light.rgb * bank * mix(0.5, 1.0, seen);
 	ROUGHNESS = 1.0;
 }

@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, shadows_disabled, depth_prepass_alpha;
 // Toy smoke: opaque round puffs with lobed edges that shrink away instead of fading, like the clustered trees.
 
+global uniform vec4 air_light : source_color;
+
 uniform bool fire = false;
 
 varying float age;
@@ -41,7 +43,7 @@ void fragment() {
 		colour = t < 0.35 ? mix(hot, warm, t / 0.35) : mix(warm, dark, smoothstep(0.35, 0.72, t));
 		colour *= mix(0.86, 1.06, lit);
 	} else {
-		colour *= mix(0.55, 1.18, lit);
+		colour *= mix(0.55, 1.18, lit) * air_light.rgb;
 	}
 	ALBEDO = colour;
 	ALPHA = clamp((edge - r) * 9.0, 0.0, 1.0) * tint.a;

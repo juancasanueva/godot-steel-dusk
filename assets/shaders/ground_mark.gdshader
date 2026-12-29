@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, depth_draw_never, cull_disabled;
-// Rings and marks drawn on the ground. style 0: selection ring, 1: capture zone, 2: target zone, 3: shockwave, 4: order marker.
+// Rings and marks drawn on the ground. style 0: selection ring, 1: capture zone, 2: target zone, 3: shockwave, 4: order marker, 5: headlights.
 
 instance uniform vec4 colour : source_color = vec4(1.0);
 instance uniform vec4 rival : source_color = vec4(1.0);
@@ -32,6 +32,12 @@ void fragment() {
 		a = max(ring, cross_) + wave * 0.6 + step(r, 0.95) * 0.12;
 	} else if (s == 3) {
 		a = smoothstep(0.62, 0.92, r) * smoothstep(1.0, 0.94, r) * (1.0 - progress) * 0.7;
+	} else if (s == 5) {
+		float ahead = 1.0 - UV.y;
+		float spread = 0.16 + 0.80 * ahead;
+		float left = smoothstep(spread * 0.62, 0.0, abs(p.x + 0.12 + ahead * 0.10));
+		float right = smoothstep(spread * 0.62, 0.0, abs(p.x - 0.12 - ahead * 0.10));
+		a = (left + right) * smoothstep(0.0, 0.06, ahead) * pow(1.0 - ahead, 1.4) * 0.62;
 	} else {
 		float k = 1.0 - progress;
 		float ring = smoothstep(k * 0.8 - 0.12, k * 0.8 - 0.04, r) * smoothstep(k * 0.8 + 0.04, k * 0.8, r);

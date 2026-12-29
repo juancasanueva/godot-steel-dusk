@@ -11,15 +11,19 @@ const BUILDING := preload("res://assets/shaders/building.gdshader")
 const WATER := preload("res://assets/shaders/water.gdshader")
 const PROP := preload("res://assets/shaders/prop.gdshader")
 const PROPS := preload("res://assets/props/props.glb")
+const NAME_COLOUR := Color(0.93, 0.88, 1.0, 0.62)
 const FRAME_BUDGET_USEC := 14000
 
 var file: MapFile
 var data: MapData
 var props: PropField
 var damage: BuildingDamage
+var wind := 0.9  ## Speed of the wind turbines.
 
 var _materials := {}
 var _turbines: Array[Node3D] = []
+var _names: Array[Label3D] = []
+var _name_colour := NAME_COLOUR
 
 
 func load_map(map_file: MapFile, map_data: MapData) -> void:
@@ -141,7 +145,7 @@ func _build_street_names() -> void:
 		text.font_size = 48
 		text.outline_size = 0
 		text.pixel_size = street.size / 48.0
-		text.modulate = Color(0.93, 0.88, 1.0, 0.62)
+		text.modulate = NAME_COLOUR
 		text.double_sided = false
 		var at := data.on_ground(Vector3(street.x, 0, street.z))
 		var up := data.normal(street.x, street.z)
@@ -151,8 +155,20 @@ func _build_street_names() -> void:
 		text.visibility_range_end_margin = 60.0
 		text.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		add_child(text)
+		_names.append(text)
+
+
+## Painted names dim at night and turn dark where snow covers the road. `air` is the light, `cover` the snow.
+func tint_names(air: Color, cover: float) -> void:
+	var lit := NAME_COLOUR * Color(minf(air.r, 1.0), minf(air.g, 1.0), minf(air.b, 1.0))
+	var colour := lit.lerp(Color(lit.r * 0.28, lit.g * 0.26, lit.b * 0.40, 0.80), smoothstep(0.25, 0.55, cover))
+	if absf(colour.get_luminance() - _name_colour.get_luminance()) < 0.012:
+		return
+	_name_colour = colour
+	for text in _names:
+		text.modulate = colour
 
 
 func _process(delta: float) -> void:
 	for rotor in _turbines:
-		rotor.rotate_z(delta * 0.9)
+		rotor.rotate_z(delta * wind)

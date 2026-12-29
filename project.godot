@@ -72,3 +72,51 @@ lamp_power={
 "type": "float",
 "value": 1.0
 }
+daylight={
+"type": "float",
+"value": 0.0
+}
+window_light={
+"type": "float",
+"value": 1.0
+}
+wet_ground={
+"type": "float",
+"value": 0.0
+}
+snow_cover={
+"type": "float",
+"value": 0.0
+}
+rainfall={
+"type": "float",
+"value": 0.0
+}
+gale={
+"type": "float",
+"value": 0.0
+}
+mist={
+"type": "float",
+"value": 0.0
+}
+cloud_patches={
+"type": "float",
+"value": 0.0
+}
+cloud_drift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+sky_light={
+"type": "color",
+"value": Color(0.46, 0.33, 0.56, 1)
+}
+haze_light={
+"type": "color",
+"value": Color(0.44, 0.36, 0.55, 1)
+}
+air_light={
+"type": "color",
+"value": Color(1, 1, 1, 1)
+}

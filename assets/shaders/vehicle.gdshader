@@ -36,12 +36,15 @@ void fragment() {
 	}
 	float char_ = texture(noise_map, world.xz * 0.09 + world.y * 0.13).r;
 	colour = mix(colour, mix(vec3(0.018, 0.014, 0.018), vec3(0.075, 0.045, 0.035), char_), burnt * 0.94);
+	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	float white = smoothstep(0.55, 0.9, up.y) * snow_cover * smoothstep(0.35, 0.65, texture(noise_map, world.xz * 0.05 + world.y * 0.21).r + snow_cover * 0.25);
+	colour = mix(colour, SNOW * 0.8, white * 0.42 * (1.0 - burnt) * (1.0 - lampglow));
 	vec2 baked = baked_light(world.xz);
 	vec3 lamp = LAMP_COLOUR * vec3(1.0, 1.15, 1.2) * baked.r * lamp_power * exp(-max(world.y - centre.y, 0.0) / 9.0);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	ALBEDO = colour * 1.3;
-	EMISSION = colour * lamp * 2.2 + COLOR.rgb * lampglow * 2.6 + vec3(0.50, 0.40, 0.72) * rim * 0.16 * (1.0 - burnt)
+	EMISSION = colour * lamp * 2.2 + COLOR.rgb * lampglow * 2.6 + vec3(0.50, 0.40, 0.72) * mix(vec3(1.0), sky_tone(), 0.5) * rim * 0.16 * (1.0 - burnt)
 		+ vec3(1.0, 0.85, 0.7) * flash * 0.55 + team.rgb * rim * selected * 0.12;
-	ROUGHNESS = 0.62;
-	SPECULAR = 0.25 * (1.0 - burnt);
+	ROUGHNESS = mix(0.62, 0.34, wet_ground);
+	SPECULAR = mix(0.25, 0.6, wet_ground) * (1.0 - burnt);
 }

@@ -212,19 +212,36 @@ func _think(delta: float) -> void:
 		bogey = battle.supports.nearest_flyer(UnitCatalog.opponent(faction), position, def.weapons[0].range)
 	if order == Order.ATTACK and focus:
 		target = focus
-		if not can_hit(focus) and (goal.distance_to(focus.position) > 25.0 or not is_moving()):
-			goal = focus.position
+		var post := post_against(focus)
+		if not can_hit(focus) and (goal.distance_to(post) > 25.0 or not is_moving()):
+			goal = post
 			_go(goal)
 	else:
 		target = battle.pick_target(self)
 
 
-## Best weapon against this enemy, or an empty dictionary. Missiles are not wasted on cheap vehicles.
+## The first weapon that reaches this enemy, otherwise the one with the longest range, or an empty dictionary.
+## Missiles are not wasted on cheap vehicles.
 func weapon_for(enemy: Unit) -> Dictionary:
+	var distance := position.distance_to(enemy.position)
+	var best := {}
 	for weapon: Dictionary in def.weapons:
 		if UnitCatalog.can_target(weapon, enemy.airborne) and (weapon.kind != "missile" or enemy.def.cost >= 150):
-			return weapon
-	return {}
+			if distance <= weapon.range:
+				return weapon
+			if best.is_empty() or weapon.range > best.range:
+				best = weapon
+	return best
+
+
+## Where to go to hit this enemy: towards it, or away from it when it is too close for a howitzer.
+func post_against(enemy: Unit) -> Vector3:
+	var minimum: float = weapon_for(enemy).get("minimum", 0.0)
+	if position.distance_to(enemy.position) >= minimum:
+		return enemy.position
+	var away := position - enemy.position
+	away.y = 0.0
+	return enemy.position + (away.normalized() if away.length() > 0.1 else -forward()) * minimum * 1.25
 
 
 ## In range, seen by this side and, for direct fire, with nothing in between.

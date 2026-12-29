@@ -227,7 +227,7 @@ func sees(side: String, unit: Unit) -> bool:
 
 
 func _clear(from: Vector3, to: Vector3) -> bool:
-	return data.building_between(from, to, world.damage.collapsed) == 0
+	return data.building_between(from, to, world.damage.collapsed) == 0 and not data.hill_between(from, to)
 
 
 func clear_shot(shooter: Unit, enemy: Unit) -> bool:

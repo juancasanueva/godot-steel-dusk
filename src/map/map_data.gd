@@ -127,3 +127,13 @@ func building_between(from: Vector3, to: Vector3, ignore: Dictionary) -> int:
 		if id > 0 and not ignore.has(id) and p.y < building_value(id, Building.GROUND) + building_value(id, Building.TOP):
 			return id
 	return 0
+
+
+## Whether the ground rises above the straight line between two points.
+func hill_between(from: Vector3, to: Vector3) -> bool:
+	var steps := int(ceilf(Vector2(to.x - from.x, to.z - from.z).length() / _step))
+	for i in range(1, steps):
+		var p := from.lerp(to, float(i) / steps)
+		if height(p.x, p.z) > p.y:
+			return true
+	return false

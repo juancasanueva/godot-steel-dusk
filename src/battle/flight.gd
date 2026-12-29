@@ -8,12 +8,16 @@ const TALL := 62.0  ## Buildings above this are flown around.
 const CLIMB := 24.0
 const PUSH := 15.0  ## Acceleration.
 const ARRIVED := 3.0
+const EDGE := 6.0  ## Distance kept from the edge of the map.
 const FEELERS: Array[float] = [6.0, 16.0, 28.0, 42.0, 58.0, 74.0]
 const BENDS: Array[float] = [0.0, 0.3, 0.6, 0.9, 1.25, 1.6, 2.0]
 
 var position: Vector3
 var velocity := Vector3.ZERO
-var goal: Vector3
+var goal: Vector3:  ## Always inside the area that can be reached.
+	set(to):
+		var limit := _data.play - EDGE
+		goal = Vector3(clampf(to.x, -limit, limit), to.y, clampf(to.z, -limit, limit))
 var heading: float
 var lean := Vector2.ZERO  ## Roll and pitch in radians.
 var face := Vector3.INF  ## Look here instead of along the way.
@@ -53,7 +57,7 @@ func tick(delta: float, top_speed: float, collapsed: Dictionary) -> void:
 	var gained := (flat - Vector3(velocity.x, 0, velocity.z)) / maxf(delta, 0.001)
 	velocity = Vector3(flat.x, move_toward(velocity.y, lift, 40.0 * delta), flat.z)
 	var next := position + velocity * delta
-	var limit := _data.play - 6.0
+	var limit := _data.play - EDGE
 	next.x = clampf(next.x, -limit, limit)
 	next.z = clampf(next.z, -limit, limit)
 	if next.y < roof(next, collapsed) + 4.0 and next.y >= _data.height(next.x, next.z) + 4.0:

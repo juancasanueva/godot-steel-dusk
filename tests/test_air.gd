@@ -142,3 +142,49 @@ func test_queued_attack_on_a_destroyed_target_is_skipped() -> void:
 		helicopter.free()
 		if is_instance_valid(enemy):
 			enemy.free()
+
+
+func test_helicopter_sent_beyond_the_edge_arrives_at_the_edge() -> void:
+	var flight := Flight.new(world(), Vector3(0, 0, 60), 0.0)
+	flight.goal = Vector3(500, 0, 60)
+	for i in 600:
+		flight.tick(0.05, 26.0, {})
+	check(not flight.travelling(), "arrived, now at %s" % flight.position)
+
+
+func test_vehicles_engage_with_the_weapon_that_reaches() -> void:
+	for pair: Array in [["bradley", "t90m"], ["bmp3", "leopard2a7"]]:
+		var shooter := Unit.new()
+		shooter.def = UnitCatalog.UNITS[pair[0]]
+		var enemy := Unit.new()
+		enemy.def = UnitCatalog.UNITS[pair[1]]
+		for spec: Array in [[100.0, "autocannon"], [220.0, "missile"], [900.0, "missile"]]:
+			enemy.position = Vector3(spec[0], 0, 0)
+			equal(shooter.weapon_for(enemy).kind, spec[1], "%s at %d m" % [pair[0], spec[0]])
+		shooter.free()
+		enemy.free()
+
+
+func test_howitzer_backs_away_from_a_target_that_is_too_close() -> void:
+	var howitzer := Unit.new()
+	howitzer.def = UnitCatalog.UNITS.pzh2000
+	var enemy := Unit.new()
+	enemy.def = UnitCatalog.UNITS.t90m
+	enemy.position = Vector3(40, 0, 0)
+	var post := howitzer.post_against(enemy)
+	check(post.x < 0.0 and post.distance_to(enemy.position) > howitzer.def.weapons[0].minimum, "backs away to %s" % post)
+	enemy.position = Vector3(700, 0, 0)
+	equal(howitzer.post_against(enemy), enemy.position, "too far: drives closer")
+	howitzer.free()
+	enemy.free()
+
+
+func test_a_hill_blocks_the_line_of_fire() -> void:
+	var data := world()
+	var from := Vector3(-90, 3, 90)
+	var to := Vector3(90, 3, 90)
+	check(not data.hill_between(from, to), "open over flat ground")
+	for row in 25:
+		data._heights[row * 25 + 12] = 14.0
+	check(data.hill_between(from, to), "blocked by a ridge")
+	check(not data.hill_between(from + Vector3.UP * 20, to + Vector3.UP * 20), "open above it")

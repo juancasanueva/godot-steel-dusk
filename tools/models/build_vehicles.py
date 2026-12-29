@@ -2,8 +2,9 @@
 
     blender -b -P tools/models/build_vehicles.py -- [ids...] [--icons] [--art] [--preview DIR]
 
-Without ids all vehicles are exported to assets/vehicles. Without any of the
-flags the icons and the hero art are rendered too.
+Without ids all vehicles are exported to assets/vehicles. Without ids and flags
+the icons and the hero art are rendered too. With ids alone only those models
+are exported, and with --art alone only the art is rendered.
 """
 import argparse
 import math
@@ -53,6 +54,13 @@ def still(path, azimuth, elevation, width, height, samples=48, crop_rotors=False
         bpy.data.objects.remove(obj)
 
 
+def plan(options):
+    """The vehicles to export, whether to render their icons and whether to render the art."""
+    everything = not (options.icons or options.art or options.preview or options.ids)
+    only_art = options.art and not (options.icons or options.preview)
+    return options.ids or ([] if only_art else list(BUILDERS)), options.icons or everything, options.art or everything
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("ids", nargs="*")
@@ -61,9 +69,9 @@ def main():
     parser.add_argument("--preview", type=Path, help="write review renders to this directory instead of icons")
     parser.add_argument("--views", default="front,rear,side,top")
     options = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
-    everything = not (options.icons or options.art or options.preview or options.ids)
+    vehicles, icons, art_too = plan(options)
 
-    for vehicle_id in options.ids or ([] if options.art else BUILDERS):
+    for vehicle_id in vehicles:
         studio.reset()
         vehicle = model(vehicle_id)
         finish.finish(vehicle)
@@ -71,13 +79,13 @@ def main():
         studio.preview_material(finish.vehicle_material(), vehicle.team, glow=3.0)
         if vehicle_id in SHOWN_ELEVATION:
             bpy.data.objects["Gun"].rotation_euler.x = math.radians(SHOWN_ELEVATION[vehicle_id])
-        if options.icons or everything:
+        if icons:
             still(ASSETS / "icons/units" / f"{vehicle_id}.png", *(ICON_VIEWS.get(vehicle_id, (38, 20))), 384, 256, 128,
                   crop_rotors=vehicle_id in helicopters.BUILDERS)
         if options.preview:
             for view in options.views.split(","):
                 still(options.preview / f"{vehicle_id}_{view}.png", *PREVIEWS[view], 640, 430, 12)
-    if options.art or everything:
+    if art_too:
         import art
         art.app_icon(ASSETS / "icons/app_icon.png")
         art.key_art(ASSETS / "icons/key_art.png")

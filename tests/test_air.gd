@@ -121,3 +121,24 @@ func test_helicopter_stays_inside_the_battlefield() -> void:
 	for i in 600:
 		flight.tick(0.05, 30.0, {})
 		check(absf(flight.position.x) <= 96.0, "left the map: %s" % flight.position)
+
+
+func test_queued_attack_on_a_destroyed_target_is_skipped() -> void:
+	for wreck_is_gone: bool in [false, true]:
+		var helicopter := Unit.new()
+		helicopter.airborne = true
+		helicopter.flight = Flight.new(world(), Vector3(0, 0, 60), 0.0)
+		var enemy := Unit.new()
+		enemy.alive = false
+		helicopter.order = Unit.Order.MOVE
+		helicopter.queue = [{"order": Unit.Order.ATTACK, "goal": Vector3.ZERO, "focus": enemy},
+			{"order": Unit.Order.MOVE, "goal": Vector3(30, 0, 60), "focus": null}]
+		if wreck_is_gone:
+			enemy.free()
+		helicopter._finish()
+		equal(helicopter.order, Unit.Order.MOVE, "order after a target that is %s" % ("gone" if wreck_is_gone else "a wreck"))
+		equal(helicopter.flight.goal, Vector3(30, 0, 60), "goal")
+		equal(helicopter.queue.size(), 0, "orders left")
+		helicopter.free()
+		if is_instance_valid(enemy):
+			enemy.free()

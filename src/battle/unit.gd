@@ -158,8 +158,12 @@ func _finish() -> void:
 	_request += 1
 	if airborne:
 		flight.goal = flight.position
-	if not queue.is_empty():
-		_begin(queue.pop_front())
+	while not queue.is_empty():
+		var next: Dictionary = queue.pop_front()
+		# The enemy may have been destroyed, and its wreck removed, while the order was waiting.
+		if next.order != Order.ATTACK or (is_instance_valid(next.focus) and next.focus.alive):
+			_begin(next)
+			return
 
 
 func _go(to: Vector3) -> void:

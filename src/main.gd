@@ -75,6 +75,7 @@ func _headers() -> Array[Dictionary]:
 
 # --- Maps -------------------------------------------------------------------
 
+## Swaps the ground under whatever is on screen: the menu stays open while the player tries maps.
 func _load_map(id: String) -> void:
 	_clear_battle()
 	if world:
@@ -179,13 +180,12 @@ func _start_battle() -> void:
 
 
 func _clear_battle() -> void:
-	for node: Node in [hud, control, battle, menu]:
+	for node: Node in [hud, control, battle]:
 		if is_instance_valid(node):
 			node.queue_free()
 	hud = null
 	control = null
 	battle = null
-	menu = null
 	if overlay:
 		overlay.battle = null
 		overlay.control = null

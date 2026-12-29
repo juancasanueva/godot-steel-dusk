@@ -83,6 +83,7 @@ The menu lists every file in `maps/`.
 
 ```bash
 godot --headless --path . -s tests/run_tests.gd                                     # game rules, camera, touch
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # menu, maps, battle and back
 cd tools && uv run pytest -q                                                        # map pipeline
 python3 tools/models/check_vehicles.py                                              # vehicle models
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420         # unattended battle

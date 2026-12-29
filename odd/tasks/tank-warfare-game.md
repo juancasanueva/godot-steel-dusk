@@ -22,19 +22,19 @@ Test runners: `godot --headless --path . -s tests/run_tests.gd` (game rules), `c
 - **S7 Air war.** "can we also add helicopters? Apaches and Hokums" and "since we have hellicopters and aircraft, we need mobile SAMS".
   So: AH-64 Apache and Ka-52 Hokum are playable units, and each side has a mobile SAM that engages helicopters and aircraft.
 
-Assumptions (not stated by the user): single player against an AI commander; the cities are Berlin, Dresden, Cologne, Frankfurt and Hamburg and the field map is the Fulda Gap (more can be added as configuration); vehicles are drawn larger than life so they stay readable; English UI.
+Assumptions (not stated by the user): single player against an AI commander; the cities are Berlin, Hamburg, Cologne, Frankfurt and Dresden and the field maps are the Fulda Gap and the Magdeburg Börde (more can be added as configuration); vehicles are drawn larger than life so they stay readable; English UI.
 
 ## Tasks
 
-- [ ] T1 (S3) Generic city pipeline: OSM and open elevation data to compact map files, for several German cities and a farmland map. Route: inline.
-- [x] T2 (S6, S2, S7) Blender vehicles, aircraft, helicopters, SAMs and unit portraits. Route: delegated (parallel with T1, disjoint surfaces). Evidence: contract check 17/17.
-- [ ] T3 (S3) World rendering: terrain, buildings, trees, lamp light, sky, labels. Route: inline.
-- [ ] T4 (S2, S4) Domain rules with tests: armour, capture, economy, navigation. Route: inline.
-- [ ] T5 (S4) Units, selection, orders, camera, touch and mouse input. Route: inline.
-- [ ] T6 (S2, S5) Combat, effects, destruction, fog of war, enemy commander, support strikes. Route: inline.
-- [ ] T7 (S4, S5) Menu, HUD, minimap, audio, settings. Route: inline.
-- [ ] T9 (S7) Helicopters and mobile SAMs in the battle: flight over the city, air targeting, interception of jets and drones, commander use. Route: inline.
-- [ ] T8 (S1) Export presets, exported builds, performance pass, README with data attribution. Route: inline.
+- [x] T1 (S3) Generic city pipeline: OSM and open elevation data to compact map files, for several German cities and a farmland map. Route: inline. Commits: `22b60d2`, `1ac2c48`, `5975cc9`.
+- [x] T2 (S6, S2, S7) Blender vehicles, aircraft, helicopters, SAMs and unit portraits. Route: delegated (parallel with T1, disjoint surfaces). Evidence: contract check 17/17. Commit: `7c65f16`.
+- [x] T3 (S3) World rendering: terrain, buildings, trees, lamp light, sky, labels. Route: inline. Commits: `eea4e05`.
+- [x] T4 (S2, S4) Domain rules with tests: armour, capture, economy, navigation. Route: inline. Commits: `eea4e05`, `468493f`.
+- [x] T5 (S4) Units, selection, orders, camera, touch and mouse input. Route: inline. Commits: `4311c69`.
+- [x] T6 (S2, S5) Combat, effects, destruction, fog of war, enemy commander, support strikes. Route: inline. Commits: `468493f`, `9b2c3b3`.
+- [x] T7 (S4, S5) Menu, HUD, minimap, audio, settings. Route: inline. Commits: `4311c69`, `f80d6cd`.
+- [x] T9 (S7) Helicopters and mobile SAMs in the battle: flight over the city, air targeting, interception of jets and drones, commander use. Route: inline. Commits: `468493f`.
+- [x] T8 (S1) Export presets, exported builds, performance pass, README with data attribution. Route: inline. Commits: `2c1753f`, `41a12d0`; iOS signing and device runs are pending on the user's Mac.
 
 ## Log
 
@@ -49,3 +49,10 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L8 (2026-12-29, user, verbatim, in the vehicle thread): "can we also add helicopters? Apaches and Hokums" and "since we have hellicopters and aircraft, we need mobile SAMS". Added S7 and T9.
 - L9 (2026-12-29, user, verbatim): "The user must be able to move the camera (drag on the iphone), rotate it (two fingers rotate on the iphone) and zoom (two fingers zoom on the iphone)". Added to S4, handled in T5.
 - L10 Evidence: `22b60d2` holds the map pipeline (T1), `eea4e05` world rendering and rules (T3, T4). Unattended battles run on Berlin and Fulda (`tests/sim.tscn`): 300 s each, points change hands on both, about 0.2 ms per simulated frame.
+- L11 Evidence, scripted player with injected touches and keys (`tests/play.gd`): one-finger drag, pinch and twist move, zoom and rotate the camera; tap selects, moves and attacks; hold and drag selects five of five vehicles; pause, settings, victory, defeat, "Fight again" and "Main menu" work; checked at iPhone (1560x720) and iPad (1366x1024) sizes and as both sides.
+- L12 Evidence: unattended battles run without script errors on all seven maps.
+- L13 Decision: air strikes and barrages may not be called within 130 m of the enemy headquarters. The starting supply pays for an air strike, and one strike in the first seconds destroyed most of the starting force. Control points lie at least 220 m from every headquarters.
+- L14 Evidence (`tests/strikes.tscn`, 30 strikes per case): without a SAM every strike hits and destroys 3.0 of 4 parked tanks; with a SAM 57% to 87% of the strikes are shot down first.
+- L15 Evidence at close: 44 Godot tests, 44 pipeline tests and 17 of 17 vehicle checks pass. Linux, Windows and macOS exports exit 0 without errors; the Linux build was run. The iOS preset produced an Xcode project with a placeholder team ID.
+- L16 Not verified: runs on a real iPhone, iPad, Mac or Windows computer, performance on Apple devices, and how the audio sounds (levels and spectra were measured, nobody has listened).
+- L17 Native review: `f80d6cd..HEAD` is medium and not due. Ranges that include the audio commit `f80d6cd` are high (`shell_process`) and due, because `tools/audio/synth.py` calls `ffmpeg` with a fixed argument list. The review was not started: it needs the user's consent.

@@ -45,3 +45,5 @@ Everything new has to survive closing the game, including a battle that waits to
 - L11 (2026-12-29, user, verbatim): "push and merge", for `feat/war-update` into `main`.
 - L12 (2026-12-29, user, verbatim): "In the iPAd, when I click on another language, I get double". Changing the language goes from menu to menu, and the old menu and map were only removed on the way into a battle. The test now counts them.
 - L13 (2026-12-29, user, verbatim): "push and merge", for `fix/double-menu` into `main`.
+- L14 (2026-12-30, user, verbatim): "use this one as the iOS icon", with a picture made in GPT image. It is `assets/icons/ios_icon.png`; `app_icon.png` stays for macOS and comes from Blender. The preset needs `icons/icon_1024x1024` as well: with only the App Store icon, every home-screen size stayed the old one.
+- L15 (2026-12-30, user, verbatim): "yes", to commit, push and merge `feat/ios-icon` into `main`.

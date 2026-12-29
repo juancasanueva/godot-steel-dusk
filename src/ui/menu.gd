@@ -98,8 +98,8 @@ func _panel(column: Container) -> VBoxContainer:
 
 func _build_campaign(column: Container) -> void:
 	var inside := _panel(column)
-	Dialogs.choice(inside, ["NATO", "Russia"], ["nato", "russia"].find(settings.side), func(i: int) -> void:
-		var next: String = ["nato", "russia"][i]
+	Dialogs.choice(inside, UnitCatalog.FACTION_NAMES.values(), UnitCatalog.FACTION_NAMES.keys().find(settings.side), func(i: int) -> void:
+		var next: String = UnitCatalog.FACTION_NAMES.keys()[i]
 		if settings.side != next:
 			settings.side = next
 			side_changed.emit(next),

@@ -65,7 +65,8 @@ const SUPPORTS := {
 	"airstrike": {"name": "Air strike", "cost": 260, "cooldown": 80.0, "radius": 26.0, "hint": "A jet drops a line of guided bombs"},
 }
 
-const FACTION_NAMES := {"nato": "NATO", "russia": "Russia"}
+## What the player reads. The ids stay as they are, because map files and saved campaigns contain them.
+const FACTION_NAMES := {"nato": "BLUE", "russia": "RED"}
 const FACTION_COLOURS := {"nato": Color(0.30, 0.64, 1.0), "russia": Color(1.0, 0.35, 0.30)}
 
 

@@ -11,7 +11,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	await _open()
 	_expect(not _shows("Fight again"), "no leftovers of the old menu")
-	_expect(main.board.chosen == "cologne", "NATO is sent to Cologne first")
+	_expect(main.board.chosen == "cologne", "BLUE is sent to Cologne first")
 
 	var places := main.campaign.ids().size()
 
@@ -45,7 +45,7 @@ func _ready() -> void:
 	_expect(main._stage.find_children("*", "CampaignMap", true, false).size() == 1, "pressing twice opens one campaign map")
 	await get_tree().create_timer(1.2).timeout
 	_expect(main.audio._loops.engine.volume_db < -50.0, "no engine noise on the campaign map")
-	_expect(main.campaign.holder("cologne") == "nato", "Cologne belongs to NATO")
+	_expect(main.campaign.holder("cologne") == "nato", "Cologne belongs to BLUE")
 	_expect(_shows("1 of %d places taken" % places), "the menu counts Cologne")
 	_pick("cologne")
 	_expect(not _press("Attack"), "a taken place cannot be attacked again")
@@ -99,15 +99,15 @@ func _ready() -> void:
 	await _menu()
 	_expect(main.campaign.taken() == 1, "a defeat changes nothing")
 
-	_expect(_press("Russia"), "the side can be changed")
-	_expect(main.campaign.taken() == 0 and main.board.chosen == "berlin", "Russia has a campaign of its own and starts in Berlin")
-	_expect(_press("NATO"), "and changed back")
+	_expect(_press("RED"), "the side can be changed")
+	_expect(main.campaign.taken() == 0 and main.board.chosen == "berlin", "RED has a campaign of its own and starts in Berlin")
+	_expect(_press("BLUE"), "and changed back")
 	main.board.present(main.campaign, "cologne")
 	main.board.present(main.campaign)
 	await get_tree().create_timer(3.0).timeout
 	var lines := main.board._front.get_children().filter(func(node: Node) -> bool: return not node is MeshInstance3D)
 	_expect(lines.size() == 1, "one front line is left when it is redrawn while it moves")
-	_expect(main.campaign.taken() == 1, "NATO kept its progress")
+	_expect(main.campaign.taken() == 1, "BLUE kept its progress")
 
 	main.queue_free()
 	await get_tree().process_frame

@@ -14,15 +14,10 @@ void vertex() {
 
 void fragment() {
 	vec3 colour = vec3(0.72, 0.68, 0.80);
-	vec2 p = (UV - 0.5) * vec2(1.64, 1.0);
 	if (side > 1.5) {
-		colour = UV.y < 0.333 ? vec3(0.92) : (UV.y < 0.667 ? vec3(0.03, 0.12, 0.62) : vec3(0.78, 0.04, 0.05));
+		colour = vec3(0.78, 0.04, 0.05);
 	} else if (side > 0.5) {
-		colour = vec3(0.012, 0.07, 0.36);
-		vec2 q = abs(p);
-		float star = q.x * q.y * 26.0 + max(q.x, q.y) * 1.0;
-		float ring = abs(length(p) - 0.27);
-		colour = mix(colour, vec3(0.95), max(step(star, 0.36), step(ring, 0.014)));
+		colour = vec3(0.02, 0.16, 0.80);
 	}
 	ALBEDO = colour * (0.86 + wave * 0.14);
 	EMISSION = colour * 0.38;

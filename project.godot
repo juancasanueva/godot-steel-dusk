@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Steel Dusk"
-config/description="NATO vs Russia tank warfare on real German maps"
+config/description="BLUE vs RED tank warfare on real German maps"
 config/version="0.1.0"
 config/icon="res://assets/icons/app_icon.png"
 run/main_scene="res://src/main.tscn"

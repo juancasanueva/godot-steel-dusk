@@ -9,6 +9,7 @@ Test runners: `godot --headless --path . -s tests/run_tests.gd` (game rules), `c
 - **S1 Platforms.** "I want to create a game using Godot that has to run on iphones and iPads, also on Linux, MAc and windows."
   Checks: export presets exist for all five; desktop builds export here; the iOS preset produces an Xcode project (signing and device runs need the user's Mac and Apple team).
 - **S2 Theme.** "The game it about tank warfare, NATO againts Rusia."
+  Changed 2026-12-29: "Instead of NAT and Russia, lets call them BLUE and RED". The player reads BLUE and RED; the ids `nato` and `russia` stay in the code, the map files and saved campaigns.
 - **S3 Map look.** "The map has to look like these screenshots, using Openstreetmaps and open data".
   The screenshots show a dusk-lit, toy-like 3D city: purple ambient light, warm street-lamp pools, rounded clustered trees, lit windows, solar panels, pale kerb outlines, road markings, sports pitches, and floating place labels with round icons.
   User correction: "I dont want Rivas" and "build different european coities. The screenshots are for the look and feel".
@@ -96,3 +97,5 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L45 Evidence for T17, unattended battles of 420 s: NATO by 15 over 96 battles that were not used for the choice (chance is about 30). The rebuilt map differs only in the points, the eastern base and three small labels. 82 Godot tests, 116 pipeline tests and the campaign walk pass.
 - L46 Open: runs with swapped sides on Cologne and Friedrichstadt show a small edge of NATO's vehicles, about 35 to 50 of 600 tickets, wherever they start. In the game NATO always starts in the west, so the maps are evened out for that; the choice in L44 counts on it (with swapped sides NATO leads by 186 there).
 - L47 (2026-12-29, user, verbatim): "yes" to merging `fix/friedrichstadt-balance` (T17: `93852da`) into `main` and pushing it.
+- L48 (2026-12-29, user, verbatim): "I want to release the iphone and ipad version of this game. Generate the xcode project". The iOS preset now has the team, a signing identity that lets Xcode archive, and privacy texts. The device build and a signed archive succeed; not run on a real iPhone or iPad yet.
+- L49 (2026-12-29, user, verbatim): "lets do a coupe of changes. Instead of NAT and Russia, lets call them BLUE and RED". The flags of captured points are plain blue and red as well. 82 Godot tests and the campaign walk pass.

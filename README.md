@@ -1,6 +1,6 @@
 # Steel Dusk
 
-A real-time tank battle between NATO and Russia, fought by day and night, in rain and snow, over real German cities, small towns and fields.
+A real-time tank battle between BLUE and RED, fought by day and night, in rain and snow, over real German cities, small towns and fields.
 Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 
 ![The campaign map with the front line](docs/campaign.jpg)
@@ -13,7 +13,7 @@ Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 
 ### Campaign
 
-- NATO attacks from the west, Russia from the east. Each side has its own campaign, and progress is saved after every victory.
+- BLUE attacks from the west, RED from the east. Each side has its own campaign, and progress is saved after every victory.
 - Only places that touch your own ground can be attacked. A victory takes the place and moves the front line. After a defeat the line stays where it was.
 - The campaign is won when all of Germany is yours. **Start over** gives everything back.
 - Drag the map to move it, and pinch or scroll to zoom.

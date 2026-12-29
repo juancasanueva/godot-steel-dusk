@@ -139,7 +139,7 @@ func _change_side(side: String) -> void:
 
 
 func _ask_restart() -> void:
-	_open(Dialogs.confirm("Start over?", "This gives back every place you have taken for %s." % ("NATO" if campaign.side == "nato" else "Russia"), "Start over",
+	_open(Dialogs.confirm("Start over?", "This gives back every place you have taken for %s." % UnitCatalog.FACTION_NAMES[campaign.side], "Start over",
 		func() -> void:
 			_close_modal()
 			campaign.reset()

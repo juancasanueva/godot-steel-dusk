@@ -21,6 +21,8 @@ var _frame: MarginContainer
 var _supply: Label
 var _income: Label
 var _count: Label
+var _sky: Button  ## Hour and weather.
+var _sky_wait := 0.0
 var _notices: VBoxContainer
 var _commands: GridContainer
 var _attack: Button
@@ -121,8 +123,38 @@ func _build_top(area: Control) -> void:
 	column.add_child(_income)
 	column.add_child(_count)
 	row.add_child(column)
-	area.add_child(purse)
-	_pin(purse, Control.PRESET_TOP_RIGHT)
+	var corner := VBoxContainer.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.add_theme_constant_override("separation", 6)
+	corner.add_child(purse)
+	_sky = Button.new()
+	_sky.focus_mode = Control.FOCUS_NONE
+	_sky.add_theme_constant_override("icon_max_width", 26)
+	_sky.add_theme_font_size_override("font_size", 17)
+	_sky.custom_minimum_size.y = 42
+	_sky.size_flags_horizontal = Control.SIZE_SHRINK_END
+	for state: String in ["normal", "hover", "pressed"]:
+		var style := UiStyle.box(UiStyle.GLASS, 14, UiStyle.LINE, 1, 7)
+		style.content_margin_left = 12
+		style.content_margin_right = 14
+		_sky.add_theme_stylebox_override(state, style)
+	_sky.pressed.connect(func() -> void: toast(_weather_report()))
+	corner.add_child(_sky)
+	area.add_child(corner)
+	_show_sky()
+	_pin(corner, Control.PRESET_TOP_RIGHT)
+
+
+func _show_sky() -> void:
+	var weather := battle.weather
+	_sky.icon = UiStyle.icon(weather.icon())
+	_sky.text = "%s  %s" % [weather.clock(), weather.title()]
+	_sky.tooltip_text = _weather_report()
+
+
+func _weather_report() -> String:
+	var effects := battle.weather.effects()
+	return ". ".join(effects) if not effects.is_empty() else "The weather hampers nobody"
 
 
 func _build_left(area: Control, file: MapFile, camera: RtsCamera) -> void:
@@ -211,6 +243,10 @@ func _process(delta: float) -> void:
 	_supply.text = "%d" % state.supply
 	_income.text = "+%.1f /s" % state.income(battle.held_points()[control.side])
 	_count.text = "%d / %d units" % [battle.count(control.side), SideState.UNIT_LIMIT]
+	_sky_wait -= delta
+	if _sky_wait <= 0.0:
+		_sky_wait = 0.5
+		_show_sky()
 	if _toast_left > 0.0:
 		_toast_left -= delta
 		if _toast_left <= 0.0:

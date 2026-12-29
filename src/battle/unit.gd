@@ -49,6 +49,8 @@ var _crush_time := 0.0
 var _track_from := Vector3.ZERO
 var _ring: MeshInstance3D
 var _lay_dust := 0.0
+var _beam: MeshInstance3D  ## Headlights on the ground.
+var _lights := 0.0
 
 
 func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) -> void:
@@ -80,6 +82,11 @@ func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) ->
 		_ring.top_level = true
 		rotation.y = heading
 	else:
+		_beam = Fx.make_ring(5, 11.0, Color(1.0, 0.86, 0.58))
+		_beam.scale.z = 13.0
+		_beam.position = Vector3(0, 0.5, -def.length * 0.45 * UnitCatalog.SCALE - 13.0)
+		_beam.visible = false
+		add_child(_beam)
 		_settle(1.0)
 
 
@@ -191,6 +198,7 @@ func tick(delta: float) -> void:
 		_fly(delta)
 	else:
 		_drive(delta)
+		_shine(delta)
 	_aim(delta)
 	_repair(delta)
 	view.visible = spotted
@@ -303,6 +311,20 @@ func _drive(delta: float) -> void:
 	_leave_traces(delta)
 
 
+func _shine(delta: float) -> void:
+	var wanted := battle.weather.lights()
+	if _lights == wanted:
+		return
+	_lights = move_toward(_lights, wanted, delta * 0.5)
+	_beam.visible = _lights > 0.02
+	_beam.set_instance_shader_parameter("strength", _lights)
+
+
+func lights_out() -> void:
+	if _beam:
+		_beam.visible = false
+
+
 func _fly(delta: float) -> void:
 	flight.hold = _should_halt()
 	flight.face = target.position if target and can_hit(target) else Vector3.INF
@@ -321,7 +343,7 @@ func _fly(delta: float) -> void:
 	if spotted and _lay_dust <= 0.0 and position.y - ground.y < 14.0:
 		_lay_dust = 0.07
 		var a := randf() * TAU
-		battle.fx.dust(ground + Vector3(cos(a), 0.1, sin(a)) * 5.0, 1.3, Vector3(cos(a), 0.1, sin(a)) * 10.0, Color(0.6, 0.52, 0.52))
+		battle.fx.dust(ground + Vector3(cos(a), 0.1, sin(a)) * 5.0, 1.3, Vector3(cos(a), 0.1, sin(a)) * 10.0, battle.kicked_up(Color(0.6, 0.52, 0.52)))
 
 
 func _advance(step: Vector3, delta: float, wish: float) -> void:
@@ -402,14 +424,15 @@ func _leave_traces(delta: float) -> void:
 		var side := forward().cross(Vector3.UP)
 		var paved: bool = battle.data.cost_at(position) <= 13 and battle.data.meta.get("kind", "city") == "city"
 		for s in [-1.0, 1.0]:
-			battle.fx.track(middle + side * s * def.width * 0.4 * UnitCatalog.SCALE, heading, def.width * 0.27 * UnitCatalog.SCALE, gone * 1.35, 0.20 if paved else 0.42)
+			battle.fx.track(middle + side * s * def.width * 0.4 * UnitCatalog.SCALE, heading, def.width * 0.27 * UnitCatalog.SCALE, gone * 1.35, (0.20 if paved else 0.42) + 0.22 * battle.weather.cover)
 		_track_from = position
 	_lay_dust -= delta * absf(speed)
 	if _lay_dust <= 0.0:
 		_lay_dust = 3.4
 		var rear: Vector3 = position - forward() * signf(speed) * def.length * 0.5 * UnitCatalog.SCALE
 		var road := battle.data.cost_at(position) <= 9
-		battle.fx.dust(rear + Vector3.UP * 0.6, 0.8 if road else 1.4, Vector3.UP * 0.9, Color(0.50, 0.42, 0.50) if road else Color(0.60, 0.47, 0.33))
+		battle.fx.dust(rear + Vector3.UP * 0.6, 0.8 if road else 1.4, Vector3.UP * 0.9,
+			battle.kicked_up(Color(0.50, 0.42, 0.50) if road else Color(0.60, 0.47, 0.33)))
 
 
 func _aim(delta: float) -> void:

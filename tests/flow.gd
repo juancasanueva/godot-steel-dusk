@@ -38,21 +38,30 @@ func _ready() -> void:
 	await _orders()
 	await _finish(true)
 	_expect(_shows("The front line moves. 1 of %d places taken." % places), "the victory panel tells about the front")
-	main.audio._engine.volume_db = -13.0
+	main.audio.loop("engine", 1.0, 10.0, -13.0)
 	_expect(_press("Continue"), "the victory panel leads on")
 	_press("Continue")
 	await _menu()
 	_expect(main._stage.find_children("*", "CampaignMap", true, false).size() == 1, "pressing twice opens one campaign map")
 	await get_tree().create_timer(1.2).timeout
-	_expect(main.audio._engine.volume_db < -50.0, "no engine noise on the campaign map")
+	_expect(main.audio._loops.engine.volume_db < -50.0, "no engine noise on the campaign map")
 	_expect(main.campaign.holder("cologne") == "nato", "Cologne belongs to NATO")
 	_expect(_shows("1 of %d places taken" % places), "the menu counts Cologne")
 	_pick("cologne")
 	_expect(not _press("Attack"), "a taken place cannot be attacked again")
 
 	_pick("fulda")
+	var plan: Dictionary = Weather.forecast("fulda", 1)[3]
+	_expect(_press("Night"), "the hour of the attack can be chosen")
+	_expect(_shows_part(Weather.KINDS[plan.kind].name), "the card tells the weather to expect at night")
 	_expect(_press("Attack"), "the place behind Cologne is open now")
 	await _battle("Fulda Gap")
+	_expect(main.battle.weather.kind == plan.kind and main.battle.weather.darkness() > 0.9, "the battle starts at night in the forecast weather")
+	_expect(main.hud.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains(Weather.KINDS[plan.kind].name)), "the HUD shows the weather")
+	await get_tree().process_frame
+	_expect(main.dusk.look.lamps > 1.2, "and the world is lit for it")
+	main.battle.weather.turn("fog" if plan.kind != "fog" else "clear")
+	_expect(_shows(Weather.KINDS[main.battle.weather.kind].news), "a change of weather is announced")
 	main._pause()
 	_expect(_press("Settings"), "settings open from the pause panel")
 	main.settings.music = 0.35
@@ -63,6 +72,8 @@ func _ready() -> void:
 	_expect(_press("Campaign map"), "the pause panel leads back to the map")
 	await _menu()
 	_expect(main.campaign.taken() == 1, "leaving a battle takes nothing")
+	_expect(main.dusk.look.lamps == 1.0 and main.dusk.look.cover == 0.0, "the campaign map is back in the clear evening")
+	_expect(Settings.restore().window == 3, "the chosen hour is remembered")
 
 	_pick("fulda")
 	_press("Attack")
@@ -71,6 +82,7 @@ func _ready() -> void:
 	_expect(_shows("The front line did not move."), "the defeat panel tells about the front")
 	_expect(_press("Try again"), "a lost battle can be fought again")
 	await _until(func() -> bool: return main.battle != null and not main.battle.over, "the battle starts again")
+	_expect(main.battle.weather.darkness() > 0.9 and main.battle.weather.kind == plan.kind, "at the same hour and in the same weather")
 	await _finish(false)
 	_expect(_press("Campaign map"), "the defeat panel leads back to the map")
 	await _menu()

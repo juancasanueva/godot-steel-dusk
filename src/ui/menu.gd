@@ -24,6 +24,8 @@ var _about: Label
 var _state: Label
 var _enemy: VBoxContainer
 var _start: Button
+var _hours: Array[Button] = []
+var _weather: Label
 var _pictures := {}
 
 
@@ -150,10 +152,43 @@ func _build_card(column: Container) -> void:
 	_enemy = VBoxContainer.new()
 	_enemy.add_theme_constant_override("separation", 6)
 	inside.add_child(_enemy)
+	_build_hours()
 	_enemy.add_child(UiStyle.label("Enemy commander", 16, UiStyle.MUTED))
 	Dialogs.choice(_enemy, Settings.DIFFICULTY_NAMES, settings.difficulty, func(i: int) -> void: settings.difficulty = i)
 	_start = Dialogs.button(inside, "Attack", func() -> void: attack_requested.emit(map.chosen), true)
 	_start.custom_minimum_size.y = 64
+
+
+## Four times to attack, each with the weather to expect.
+func _build_hours() -> void:
+	var names := Weather.WINDOWS.map(func(window: Dictionary) -> String: return window.name)
+	var row := Dialogs.choice(_enemy, names, settings.window, func(i: int) -> void:
+		settings.window = i
+		_show_weather())
+	for hour: Button in row.get_children():
+		hour.custom_minimum_size.y = 64
+		hour.expand_icon = true
+		hour.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hour.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		hour.add_theme_font_size_override("font_size", 17)
+		hour.add_theme_constant_override("h_separation", 0)
+		for key: String in ["icon_pressed_color", "icon_hover_pressed_color"]:
+			hour.add_theme_color_override(key, UiStyle.INK)
+		_hours.append(hour)
+	_weather = UiStyle.label("", 16, UiStyle.TEXT)
+	_weather.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_enemy.add_child(_weather)
+
+
+func _show_weather() -> void:
+	for i in _hours.size():
+		_hours[i].icon = UiStyle.icon(_expected(i).icon())
+	var weather := _expected(settings.window)
+	_weather.text = ". ".join(PackedStringArray([weather.title()]) + weather.effects())
+
+
+func _expected(window: int) -> Weather:
+	return Weather.expected(map.chosen, map.campaign.taken(), window, 0)
 
 
 func _build_corners(area: Control) -> void:
@@ -217,6 +252,7 @@ func choose(id: String) -> void:
 		_state.add_theme_color_override("font_color", UiStyle.AMBER)
 	else:
 		settings.map = id
+		_show_weather()
 
 
 func _title(id: String) -> String:

@@ -421,7 +421,7 @@ func miss(at: Vector3, weapon: Dictionary) -> void:
 	if weapon.has("splash"):
 		return
 	if weapon.kind == "autocannon":
-		fx.dust(at, 0.9, Vector3.UP * 3.0, Color(0.6, 0.5, 0.48))
+		fx.dust(at, 0.9, Vector3.UP * 3.0, kicked_up(Color(0.6, 0.5, 0.48)))
 	else:
 		fx.explosion(at, 0.7)
 		sound.at("impact", at, -3.0)
@@ -462,6 +462,11 @@ func crush(unit: Unit, at: Vector3) -> void:
 		else:
 			fx.sparks(hit.position + Vector3.UP * 3.0, 10, 8.0, Color(1.0, 0.85, 0.5))
 			sound.at("crush", hit.position, -8.0)
+
+
+## Dust turns into spray on wet ground and into powder on snow.
+func kicked_up(dust: Color) -> Color:
+	return dust.lerp(Color(0.47, 0.45, 0.54), weather.wet * 0.7).lerp(Color(0.88, 0.90, 0.96), smoothstep(0.1, 0.6, weather.cover) * 0.9)
 
 
 # --- Movement help ----------------------------------------------------------
@@ -510,6 +515,7 @@ func _bury_the_dead() -> void:
 
 func _wreck(unit: Unit) -> void:
 	unit.set_selected(false)
+	unit.lights_out()
 	unit.view.paint("burnt", 1.0)
 	unit.view.paint("flash", 0.0)
 	var at := unit.position + Vector3.UP * 2.0

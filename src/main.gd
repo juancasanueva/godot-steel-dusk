@@ -11,6 +11,7 @@ var file: MapFile
 var battle: Battle
 var control: PlayerControl
 var overlay: Overlay
+var weather_view: WeatherView
 var hud: Hud
 var menu: MainMenu
 var board: CampaignMap  ## Only there while the menu is open.
@@ -176,8 +177,12 @@ func _start_battle() -> void:
 	settings.store()
 	battle = Battle.new()
 	_stage.add_child(battle)
-	battle.begin(world, settings.side, settings.difficulty, audio)
+	battle.begin(world, settings.side, settings.difficulty, audio, Weather.expected(settings.map, campaign.taken(), settings.window, randi()))
 	battle.fx.shake = camera.add_shake
+	weather_view = WeatherView.new()
+	_stage.add_child(weather_view)
+	weather_view.setup(battle, dusk, camera, camera.distance, audio)
+	_tune_weather()
 	battle.ended.connect(_on_ended)
 	control = PlayerControl.new()
 	control.edge_scroll = settings.edge_scroll
@@ -197,10 +202,20 @@ func _start_battle() -> void:
 	audio.ui("start", -4.0)
 
 
+func _tune_weather() -> void:
+	if weather_view:
+		weather_view.quality = settings.quality
+		weather_view.flashes = settings.lightning
+
+
 func _clear_battle() -> void:
-	for node: Node in [hud, control, battle]:
+	if weather_view:
+		weather_view.set_process(false)
+		dusk.settle()
+	for node: Node in [weather_view, hud, control, battle]:
 		if is_instance_valid(node):
 			node.queue_free()
+	weather_view = null
 	hud = null
 	control = null
 	battle = null
@@ -267,6 +282,7 @@ func _open_settings(closed: Callable) -> void:
 		closed.call()
 	_open(Dialogs.settings(settings, func() -> void:
 		settings.apply(get_viewport(), dusk)
+		_tune_weather()
 		if overlay:
 			overlay.show_places = settings.places
 		if control:

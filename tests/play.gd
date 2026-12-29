@@ -4,7 +4,8 @@ extends Node
 ## Steps: wait s | shot file | start | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
 ##        map id (for start, wherever the front is) | choose id | take id... | win | lose |
-##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius
+##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius |
+##        weather hour kind [cold] | turn kind | lightning
 
 var main: Main
 
@@ -136,6 +137,13 @@ func _run(step: PackedStringArray) -> void:
 		"crush":
 			main.world.props.crush(main.camera.rig.focus, float(step[1]), Vector3.RIGHT)
 			await get_tree().create_timer(1.5).timeout
+		"weather":
+			main.battle.weather.begin(float(step[1]), step[2], step[2] in ["snow", "blizzard"] or step.size() > 3)
+			await get_tree().create_timer(0.6).timeout
+		"turn":
+			main.battle.weather.turn(step[1])
+		"lightning":
+			main.battle.weather.struck.emit()
 		"tickets":
 			main.battle.sides[step[1]].tickets = float(step[2])
 		"lens":

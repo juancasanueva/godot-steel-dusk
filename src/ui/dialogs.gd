@@ -51,6 +51,9 @@ static func settings(preferences: Settings, changed: Callable, closed: Callable)
 	_switch(column, "Place names", preferences.places, func(on: bool) -> void:
 		preferences.places = on
 		changed.call())
+	_switch(column, "Lightning flashes", preferences.lightning, func(on: bool) -> void:
+		preferences.lightning = on
+		changed.call())
 	if not DisplayServer.is_touchscreen_available():
 		_switch(column, "Move the camera at the screen edge", preferences.edge_scroll, func(on: bool) -> void:
 			preferences.edge_scroll = on

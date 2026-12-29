@@ -48,10 +48,15 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _init(at_hour: float, start: String, is_cold: bool, random_seed: int) -> void:
+	_rng.seed = random_seed
+	begin(at_hour, start, is_cold)
+
+
+## Sets hour and weather at once, as if they had been like this for a while.
+func begin(at_hour: float, start: String, is_cold: bool) -> void:
 	hour = at_hour
 	kind = start
 	cold = is_cold
-	_rng.seed = random_seed
 	for flow in FLOWING:
 		set(flow, KINDS[kind][flow])
 	wet = rain * 1.1
@@ -65,6 +70,12 @@ static func still() -> Weather:
 	out.changing = false
 	out._pace = 0.0
 	return out
+
+
+## The weather in which a battle starts when a place is attacked in one of the WINDOWS.
+static func expected(place: String, taken: int, window: int, random_seed: int) -> Weather:
+	var plan := forecast(place, taken)[window]
+	return Weather.new(WINDOWS[window].hour, plan.kind, plan.cold, random_seed)
 
 
 ## What to expect at each of the WINDOWS: kind and cold. Stays the same until another place is taken.
@@ -147,10 +158,19 @@ func scatter() -> float:
 	return 1.0 + 0.35 * gale()
 
 
+## How far vehicles have their lights on.
+func lights() -> float:
+	return clampf(darkness() + 0.6 * fog + 0.45 * thunder + 0.35 * snow, 0.0, 1.0)
+
+
 # --- Words --------------------------------------------------------------------
 
 func title() -> String:
 	return KINDS[kind].name
+
+
+func icon() -> String:
+	return "weather_%s" % ("night" if kind == "clear" and darkness() > 0.5 else kind)
 
 
 func clock() -> String:

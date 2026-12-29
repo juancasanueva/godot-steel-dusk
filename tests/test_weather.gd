@@ -156,3 +156,76 @@ func test_lamp_light_is_read_from_the_map() -> void:
 	near(data.lamp_at(Vector3(75, 0, -75)), 1.0, 0.01, "under the lamp")
 	near(data.lamp_at(Vector3(-75, 0, 75)), 0.0, 0.01, "in the dark")
 	near(data.lamp_at(Vector3(500, 0, 0)), 0.0, 0.01, "outside")
+
+
+func test_clear_dusk_keeps_the_signature_light() -> void:
+	var look := Daylight.look(Weather.still())
+	equal(look.sun, Color(1.0, 0.85, 0.78), "sun colour")
+	near(look.power, 1.05, 0.0001, "sun")
+	near(look.shade, 0.72, 0.0001, "shadows")
+	near(look.pitch, -46.0, 0.0001, "sun height")
+	near(look.yaw, -128.0, 0.0001, "sun direction")
+	equal(look.ambient, Color(0.60, 0.53, 0.80), "ambient")
+	near(look.ambient_power, 0.62, 0.0001, "ambient strength")
+	equal(look.haze, Color(0.44, 0.36, 0.55), "haze")
+	for name: String in ["lamps", "windows"]:
+		near(look[name], 1.0, 0.0001, name)
+	for name: String in ["day", "wet", "cover", "mist", "gale", "thickness"]:
+		near(look[name], 0.0, 0.0001, name)
+	equal(look.air, Color(1, 1, 1), "light on smoke and dust")
+
+
+func test_light_follows_the_hour() -> void:
+	var day := Daylight.look(Weather.new(12.5, "clear", false, 1))
+	var dusk := Daylight.look(Weather.still())
+	var night := Daylight.look(Weather.new(0.0, "clear", false, 1))
+	check(day.power > dusk.power and dusk.power > night.power, "the sun is stronger by day")
+	check(day.lamps < 0.05 and night.lamps > 1.1, "lamps burn at night")
+	check(day.windows < 0.4, "few lights are on by day")
+	check(night.stars > 0.5 and day.stars == 0.0, "stars")
+	check(night.air.get_luminance() < 0.6 and day.air.get_luminance() > 1.1, "smoke and dust are lit by the hour")
+
+
+func test_light_never_jumps() -> void:
+	var weather := Weather.new(0.0, "clear", false, 1)
+	var before := Daylight.look(weather)
+	for step in 24 * 60:
+		weather.hour = (step + 1) / 60.0
+		var now := Daylight.look(weather)
+		check(absf(now.power - before.power) < 0.03 and absf(now.ambient_power - before.ambient_power) < 0.03, "light at %s" % weather.clock())
+		var turn := absf(wrapf(now.yaw - before.yaw, -180.0, 180.0))
+		check(turn < 1.5, "sun turns %s degrees at %s" % [turn, weather.clock()])
+		before = now
+
+
+func test_clouds_soften_and_fog_thickens() -> void:
+	var clear := Daylight.look(Weather.new(12.5, "clear", false, 1))
+	var storm := Daylight.look(Weather.new(12.5, "storm", false, 1))
+	var fog := Daylight.look(Weather.new(12.5, "fog", false, 1))
+	check(storm.power < clear.power * 0.5 and storm.shade < clear.shade * 0.6, "weak sun and soft shadows under clouds")
+	check(fog.thickness > 0.9 and storm.thickness < 0.7 and clear.thickness == 0.0, "haze")
+	check(storm.lamps > 0.3, "lamps come on under storm clouds: %s" % storm.lamps)
+
+
+func test_settings_keep_the_hour_and_the_lightning_switch() -> void:
+	var path := "user://test_weather_settings.cfg"
+	var settings := Settings.new()
+	equal(settings.window, Weather.DUSK, "first hour")
+	equal(settings.lightning, true, "lightning at first")
+	settings.window = 3
+	settings.lightning = false
+	settings.store(path)
+	var back := Settings.restore(path)
+	equal(back.window, 3, "hour")
+	equal(back.lightning, false, "lightning")
+	settings.window = 9
+	settings.store(path)
+	equal(Settings.restore(path).window, 3, "an unknown hour is brought back into range")
+	DirAccess.remove_absolute(path)
+
+
+func test_icons_exist_for_every_weather() -> void:
+	for kind: String in Weather.KINDS:
+		for hour: float in [0.0, 13.0]:
+			var weather := Weather.new(hour, kind, false, 1)
+			check(ResourceLoader.exists("res://assets/icons/ui/%s.svg" % weather.icon()), "icon for %s at %s" % [kind, hour])

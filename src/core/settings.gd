@@ -15,6 +15,8 @@ var taught := false
 var side := "nato"
 var difficulty := 1
 var map := "berlin"
+var window := Weather.DUSK  ## Time of the attack, one of Weather.WINDOWS.
+var lightning := true  ## Flashes in a thunderstorm.
 
 
 func _init() -> void:
@@ -31,6 +33,7 @@ static func restore(path := PATH) -> Settings:
 				out.set(key, value)
 	out.quality = clampi(out.quality, 0, 2)
 	out.difficulty = clampi(out.difficulty, 0, 2)
+	out.window = clampi(out.window, 0, Weather.WINDOWS.size() - 1)
 	if not out.side in ["nato", "russia"]:
 		out.side = "nato"
 	return out
@@ -44,7 +47,7 @@ func store(path := PATH) -> void:
 
 
 func _keys() -> Array[String]:
-	return ["music", "effects", "quality", "edge_scroll", "places", "taught", "side", "difficulty", "map"]
+	return ["music", "effects", "quality", "edge_scroll", "places", "taught", "side", "difficulty", "map", "window", "lightning"]
 
 
 func apply(viewport: Viewport, dusk: Dusk) -> void:

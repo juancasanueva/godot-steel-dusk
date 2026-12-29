@@ -1,6 +1,6 @@
 extends Node3D
 ## Pictures from a running battle: ... res://tests/battle_shot.tscn -- map seconds [out.png focus distance pitch yaw , ...]
-## `focus` is a unit id, "jet", "drone" or "point0". The battle runs at high speed until the time is reached.
+## WEATHER="hour kind" in the environment sets the weather. `focus` is a unit id, "jet", "drone" or "point0". The battle runs at high speed until the time is reached.
 
 
 func _ready() -> void:
@@ -10,7 +10,8 @@ func _ready() -> void:
 	var data := MapData.from_file(file)
 	var world := MapWorld.new()
 	add_child(world)
-	add_child(Dusk.new())
+	var dusk := Dusk.new()
+	add_child(dusk)
 	await world.load_map(file, data)
 	var camera := Camera3D.new()
 	camera.far = 4000.0
@@ -21,7 +22,16 @@ func _ready() -> void:
 	add_child(battle)
 	var audio := AudioBank.new()
 	add_child(audio)
-	battle.begin(world, "", 1, audio)
+	var sky := OS.get_environment("WEATHER").split(" ", false)
+	var weather: Weather = null
+	if sky.size() > 1:
+		weather = Weather.new(float(sky[0]), sky[1], sky.size() > 2 or sky[1] in ["snow", "blizzard"], 3)
+		weather.changing = false
+	battle.begin(world, "", 1, audio, weather)
+	var view := WeatherView.new()
+	add_child(view)
+	var gap := [150.0]
+	view.setup(battle, dusk, camera, func() -> float: return gap[0], audio)
 	var shots: Array[PackedStringArray] = []
 	var rest := " ".join(args.slice(2)).split(",", false)
 	for part in rest:
@@ -55,7 +65,8 @@ func _ready() -> void:
 		var back := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 		camera.position = at + back * float(shot[2])
 		camera.look_at(at + Vector3.UP * 2.0)
-		for i in 3:
+		gap[0] = float(shot[2])
+		for i in 8:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot[0])
 		print("%s at %s, %d draw calls, %.1f ms" % [shot[1], at, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), 1000.0 / Engine.get_frames_per_second()])

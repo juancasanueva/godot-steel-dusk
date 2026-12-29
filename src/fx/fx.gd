@@ -151,6 +151,12 @@ func explosion(at: Vector3, power: float, dirt := true) -> void:
 		shake.call(at, power)
 
 
+## Smoke and dust drift with the wind. `gale` runs from 0 to 1.
+func blow(gale: float) -> void:
+	(_smoke.process_material as ShaderMaterial).set_shader_parameter("gravity", Vector3(1.2 + gale * 4.0, 1.1, gale * 1.5))
+	(_dust.process_material as ShaderMaterial).set_shader_parameter("gravity", Vector3(0.6 + gale * 6.0, 0.5, gale * 2.3))
+
+
 ## Burning decoys falling away from an aircraft.
 func flares(at: Vector3) -> void:
 	for i in 14:

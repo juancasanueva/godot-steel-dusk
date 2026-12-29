@@ -1,6 +1,6 @@
 # Steel Dusk
 
-A real-time tank battle between NATO and Russia, fought at dusk over real German cities, small towns and fields.
+A real-time tank battle between NATO and Russia, fought by day and night, in rain and snow, over real German cities, small towns and fields.
 Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 
 ![The campaign map with the front line](docs/campaign.jpg)
@@ -27,6 +27,22 @@ Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 | Fulda Gap, Magdeburg Börde | Open fields, villages, wind farm |
 
 ![Cologne, tanks in front of the cathedral](docs/cologne.jpg)
+
+### Time of day and weather
+
+![Rothenburg at noon, in the rain at night, in snow and in fog](docs/weather.jpg)
+
+The card of a place offers four times to attack: dawn, day, dusk and night, each with its forecast. The forecast changes when the front line moves.
+Hour and weather go on changing during the battle. The HUD shows both below your supplies; tap them to read what they do. Every effect is the same for both sides.
+
+| Conditions | Effect |
+|------------|--------|
+| Night | Shorter sight. Vehicles under street lamps are still seen from afar |
+| Fog, rain, snow | Shorter sight, worst in fog and in a blizzard |
+| Wet ground, snow | Vehicles are slower off the road, above all on wheels |
+| Thunderstorm, blizzard | Slower helicopters; shells and bombs stray further |
+
+Shots give a position away in any weather, and radar sees aircraft through all of it. Lightning flashes can be turned off in the settings.
 
 ### Controls
 
@@ -106,6 +122,7 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn      
 cd tools && uv run pytest -q                                                        # map pipeline
 python3 tools/models/check_vehicles.py                                              # vehicle models
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7       # unattended battle: map, seconds, seed
+godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7 0 fog # the same at midnight in fog
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```
 
@@ -115,8 +132,8 @@ godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30   
 
 | Folder | Content |
 |--------|---------|
-| `src/core` | Rules without scenes: units, damage, capture, economy, campaign, settings |
-| `src/map` | Loads a map file and builds terrain, buildings, trees, navigation |
+| `src/core` | Rules without scenes: units, damage, capture, economy, weather, campaign, settings |
+| `src/map` | Loads a map file and builds terrain, buildings, trees, navigation. `dusk.gd` lights it by hour and weather |
 | `src/campaign` | Campaign map, front line |
 | `src/battle` | Units, weapons, helicopters, support strikes, enemy commander |
 | `src/camera`, `src/control` | Camera, touch gestures, orders |

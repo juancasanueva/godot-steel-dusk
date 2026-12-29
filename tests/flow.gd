@@ -62,7 +62,18 @@ func _ready() -> void:
 	_expect(main.dusk.look.lamps > 1.2, "and the world is lit for it")
 	main.battle.weather.turn("fog" if plan.kind != "fog" else "clear")
 	_expect(_shows(Weather.KINDS[main.battle.weather.kind].news), "a change of weather is announced")
+	main.settings.lightning = false
+	main._tune_weather()
+	main.battle.weather.struck.emit()
+	_expect(main.dusk.flash == 0.0 and main.weather_view.find_children("*", "Bolt", true, false).is_empty(), "lightning can be turned off")
+	main.settings.lightning = true
+	main._tune_weather()
+	main.battle.weather.struck.emit()
+	_expect(main.dusk.flash > 0.0 and main.weather_view.find_children("*", "Bolt", true, false).size() == 1, "and on again")
 	main._pause()
+	var hour := main.battle.weather.hour
+	await get_tree().create_timer(0.3).timeout
+	_expect(main.battle.weather.hour == hour, "time stands still in a pause")
 	_expect(_press("Settings"), "settings open from the pause panel")
 	main.settings.music = 0.35
 	_escape()

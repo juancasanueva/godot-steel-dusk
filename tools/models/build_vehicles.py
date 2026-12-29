@@ -1,10 +1,11 @@
 """Build every Steel Dusk vehicle from scratch.
 
-    blender -b -P tools/models/build_vehicles.py -- [ids...] [--icons] [--art] [--preview DIR]
+    blender -b --python-exit-code 1 -P tools/models/build_vehicles.py -- [ids...] [--icons] [--art] [--preview DIR]
 
 Without ids all vehicles are exported to assets/vehicles. Without ids and flags
 the icons and the hero art are rendered too. With ids alone only those models
-are exported, and with --art alone only the art is rendered.
+are exported, and with --art alone only the art is rendered. Without
+--python-exit-code Blender reports success even when this script fails.
 """
 import argparse
 import math
@@ -61,14 +62,28 @@ def plan(options):
     return options.ids or ([] if only_art else list(BUILDERS)), options.icons or everything, options.art or everything
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("ids", nargs="*")
+def one_of(known):
+    """Accepts one of the known names. Argparse's own choices refuse an empty list."""
+    def convert(text):
+        if text not in known:
+            raise argparse.ArgumentTypeError(f"unknown name {text}, choose from {', '.join(known)}")
+        return text
+    return convert
+
+
+def read(words):
+    parser = argparse.ArgumentParser(prog="build_vehicles.py")
+    parser.add_argument("ids", nargs="*", type=one_of(BUILDERS), help="vehicles to export, all when left out")
     parser.add_argument("--icons", action="store_true", help="also render the unit icons")
     parser.add_argument("--art", action="store_true", help="also render the app icon and the key art")
     parser.add_argument("--preview", type=Path, help="write review renders to this directory instead of icons")
-    parser.add_argument("--views", default="front,rear,side,top")
-    options = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    parser.add_argument("--views", default="front,rear,side,top", type=lambda text: [one_of(PREVIEWS)(v) for v in text.split(",")],
+                        help=f"review renders to make, from {','.join(PREVIEWS)}")
+    return parser.parse_args(words)
+
+
+def main():
+    options = read(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     vehicles, icons, art_too = plan(options)
 
     for vehicle_id in vehicles:
@@ -83,7 +98,7 @@ def main():
             still(ASSETS / "icons/units" / f"{vehicle_id}.png", *(ICON_VIEWS.get(vehicle_id, (38, 20))), 384, 256, 128,
                   crop_rotors=vehicle_id in helicopters.BUILDERS)
         if options.preview:
-            for view in options.views.split(","):
+            for view in options.views:
                 still(options.preview / f"{vehicle_id}_{view}.png", *PREVIEWS[view], 640, 430, 12)
     if art_too:
         import art

@@ -83,8 +83,8 @@ Scripts in `tools/` generate everything in `maps/` and `assets/`, except the fon
 |------|---------|-------|
 | Maps | `cd tools && uv run python -m mapgen.build [id...]` | uv, internet the first time |
 | Campaign map | `cd tools && uv run python -m mapgen.campaign` | uv, internet the first time |
-| Vehicles, unit icons, key art | `blender -b -P tools/models/build_vehicles.py -- [id...]` | Blender |
-| Trees, lamps, parked cars | `blender -b -P tools/props/build_props.py` | Blender |
+| Vehicles, unit icons, key art | `blender -b --python-exit-code 1 -P tools/models/build_vehicles.py -- [id...]` | Blender |
+| Trees, lamps, parked cars | `blender -b --python-exit-code 1 -P tools/props/build_props.py` | Blender |
 | Sounds and music | `cd tools && uv run python audio/synth.py [name...]` | uv, ffmpeg |
 
 To add a place:

@@ -56,7 +56,8 @@ class Glb:
     def __init__(self, path):
         data = path.read_bytes()
         magic, version, length = struct.unpack_from("<4sII", data)
-        assert magic == b"glTF" and version == 2 and length == len(data), "bad glb header"
+        if magic != b"glTF" or version != 2 or length != len(data):
+            raise ValueError("bad glb header")
         size, _ = struct.unpack_from("<I4s", data, 12)
         self.doc = json.loads(data[20:20 + size])
         self.bin = data[20 + size + 8:]
@@ -164,8 +165,8 @@ def check(vehicle_id):
                 expect(0.2 < pitch < 0.5 and max(pitches) - min(pitches) < 1e-3, f"{name} belt pitch varies")
                 expect(abs(length / pitch - round(length / pitch)) < 0.01, f"{name} belt is not a whole number of pads")
                 expect(all(math.hypot(*t) < 1e-3 for t, uv in zip(travel, uvs) if uv[0] <= -0.5), f"{name} moves non-belt faces")
-                ground = [t for t, p in zip(travel, points[name]) if p[1] < 0.001 and math.hypot(*t) > 0.1]
-                expect(bool(ground) and all(t[0] < 0 for t in ground), f"{name} pads on the ground must travel backwards")
+                resting = [t for t, p in zip(travel, points[name]) if p[1] < 0.001 and math.hypot(*t) > 0.1]
+                expect(bool(resting) and all(t[0] < 0 for t in resting), f"{name} pads on the ground must travel backwards")
         else:
             expect(not belt, f"{name} has belt UVs")
     if problems:
@@ -212,11 +213,19 @@ def check(vehicle_id):
     return problems, triangles
 
 
+def inspect(vehicle_id):
+    """A file that cannot be read is a failed vehicle, not the end of the run."""
+    try:
+        return check(vehicle_id)
+    except (ValueError, LookupError, TypeError, struct.error) as problem:
+        return [f"file cannot be read: {type(problem).__name__}: {problem}"], 0
+
+
 def main():
     ids = sys.argv[1:] or [*GROUND, *AIR, *HELICOPTERS]
     failed = 0
     for vehicle_id in ids:
-        problems, triangles = check(vehicle_id)
+        problems, triangles = inspect(vehicle_id)
         failed += bool(problems)
         print(f"{'FAIL' if problems else 'ok  '} {vehicle_id:<11} {triangles:>5} tris", *problems, sep="\n     - " if problems else " ")
     print(f"{len(ids) - failed}/{len(ids)} vehicles pass")

@@ -1,4 +1,4 @@
-"""Model the map props: blender -b -P tools/props/build_props.py [-- preview.png]
+"""Model the map props: blender -b --python-exit-code 1 -P tools/props/build_props.py [-- preview.png]
 
 Vertex colour RGB is linear albedo with occlusion. Alpha is a mask: 1 takes the instance tint, 0.5 keeps its own
 colour, 0 is a light source. Mesh names ending in _1 and _2 are the middle and far detail levels.

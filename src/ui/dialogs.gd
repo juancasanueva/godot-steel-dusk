@@ -1,6 +1,6 @@
 class_name Dialogs
 extends RefCounted
-## Modal panels: pause, settings and the end of a battle.
+## Modal panels: pause, settings, questions and the end of a battle.
 
 
 ## A dimmed full-screen layer with a centred card. Returns [layer, column to fill].
@@ -123,7 +123,7 @@ static func pause(actions: Dictionary, attribution: String) -> Control:
 	button(column, "Resume", actions.resume, true)
 	button(column, "Settings", actions.settings)
 	button(column, "Restart battle", actions.restart)
-	button(column, "Main menu", actions.leave)
+	button(column, "Campaign map", actions.leave)
 	var credit := UiStyle.label(attribution, 13, UiStyle.MUTED, UiStyle.MEDIUM)
 	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -131,16 +131,24 @@ static func pause(actions: Dictionary, attribution: String) -> Control:
 	return parts[0]
 
 
-static func finished(battle: Battle, winner: String, actions: Dictionary) -> Control:
+## The end of a battle and what it means for the front line.
+static func finished(battle: Battle, winner: String, campaign: Campaign, actions: Dictionary) -> Control:
 	var won := winner == battle.player
-	var parts := modal("VICTORY" if won else "DEFEAT", UiStyle.AMBER if won else UiStyle.BAD)
+	var all := won and campaign.won()
+	var parts := modal("GERMANY IS YOURS" if all else "VICTORY" if won else "DEFEAT", UiStyle.AMBER if won else UiStyle.BAD)
 	var column: VBoxContainer = parts[1]
 	column.custom_minimum_size.x = 520
 	var mine: SideState = battle.sides[battle.player]
 	var theirs: SideState = battle.sides[UnitCatalog.opponent(battle.player)]
-	var line := UiStyle.label("%s %s after %s" % [battle.data.meta.name, "is yours" if won else "has fallen", UiStyle.clock(battle.clock)], 21, UiStyle.MUTED)
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(line)
+	var news := "The front line did not move."
+	if all:
+		news = "The last place has fallen. The campaign is won."
+	elif won:
+		news = "The front line moves. %d of %d places taken." % [campaign.taken(), campaign.ids().size()]
+	for text: String in ["%s %s after %s" % [battle.data.meta.name, "is yours" if won else "was lost", UiStyle.clock(battle.clock)], news]:
+		var line := UiStyle.label(text, 21, UiStyle.MUTED)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(line)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 26)
@@ -154,6 +162,21 @@ static func finished(battle: Battle, winner: String, actions: Dictionary) -> Con
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 			grid.add_child(cell)
-	button(column, "Fight again", actions.restart, true)
-	button(column, "Main menu", actions.leave)
+	if won:
+		button(column, "Continue", actions.leave, true)
+	else:
+		button(column, "Try again", actions.restart, true)
+		button(column, "Campaign map", actions.leave)
+	return parts[0]
+
+
+static func confirm(title: String, text: String, yes: String, act: Callable, back: Callable) -> Control:
+	var parts := modal(title)
+	var column: VBoxContainer = parts[1]
+	var line := UiStyle.label(text, 21, UiStyle.MUTED)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(line)
+	button(column, "Keep playing", back, true)
+	button(column, yes, act)
 	return parts[0]

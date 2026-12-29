@@ -3,6 +3,7 @@ extends Node
 ##   godot --path . res://tests/play.tscn -- "wait 2; shot menu.png; start; tap own; tap 700 300; shot battle.png"
 ## Steps: wait s | shot file | start | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
+##        map id (for start, wherever the front is) | choose id | take id... | win | lose |
 ##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius
 
 var main: Main
@@ -88,11 +89,22 @@ func _run(step: PackedStringArray) -> void:
 			get_viewport().get_texture().get_image().save_png(step[1])
 			print("%s  %d draw calls  %.0f fps" % [step[1].get_file(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Engine.get_frames_per_second()])
 		"start":
-			main._start_battle()
+			await main._enter_battle(main.settings.map)
 			await get_tree().create_timer(0.8).timeout
 		"map":
 			main.settings.map = step[1]
-			await main._on_map_chosen(step[1])
+		"choose":
+			main.board.pick(main.board.screen_of(step[1]))
+			await get_tree().create_timer(0.8).timeout
+		"take":
+			for id in step.slice(1):
+				main.campaign.conquer(id)
+			main.board.present(main.campaign)
+			main.menu.refresh("")
+			await get_tree().create_timer(0.8).timeout
+		"win", "lose":
+			main.battle.sides["russia" if (step[0] == "win") == (main.settings.side == "nato") else "nato"].tickets = 0.0
+			await get_tree().create_timer(3.4).timeout
 		"set":
 			main.settings.set(step[1], str_to_var(step[2]))
 			main.settings.apply(get_viewport(), main.dusk)

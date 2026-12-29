@@ -70,19 +70,19 @@ def _tile(lat: float, lon: float, zoom: int) -> tuple[float, float]:
     return x, y
 
 
-def fetch_elevation(map_id: str, bbox: tuple[float, float, float, float]):
+def fetch_elevation(map_id: str, bbox: tuple[float, float, float, float], zoom: int = TERRAIN_ZOOM):
     """Return a sampler f(lat[], lon[]) -> metres backed by cached Terrarium tiles."""
     south, west, north, east = bbox
-    x0, y0 = (int(v) for v in _tile(north, west, TERRAIN_ZOOM))
-    x1, y1 = (int(v) for v in _tile(south, east, TERRAIN_ZOOM))
+    x0, y0 = (int(v) for v in _tile(north, west, zoom))
+    x1, y1 = (int(v) for v in _tile(south, east, zoom))
     rows = []
     for y in range(y0, y1 + 1):
         row = []
         for x in range(x0, x1 + 1):
-            path = CACHE / "terrain" / f"{TERRAIN_ZOOM}_{x}_{y}.png"
+            path = CACHE / "terrain" / f"{zoom}_{x}_{y}.png"
             if not path.exists():
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(_get(TERRAIN_URL.format(z=TERRAIN_ZOOM, x=x, y=y)))
+                path.write_bytes(_get(TERRAIN_URL.format(z=zoom, x=x, y=y)))
             rgb = np.asarray(Image.open(io.BytesIO(path.read_bytes())).convert("RGB"), dtype=np.float64)
             row.append(rgb[..., 0] * 256.0 + rgb[..., 1] + rgb[..., 2] / 256.0 - 32768.0)
         rows.append(np.hstack(row))
@@ -91,9 +91,18 @@ def fetch_elevation(map_id: str, bbox: tuple[float, float, float, float]):
     def sample(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
         from scipy.ndimage import map_coordinates
 
-        n = 2**TERRAIN_ZOOM
+        n = 2**zoom
         px = ((lon + 180.0) / 360.0 * n - x0) * 256.0 - 0.5
         py = ((1.0 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2.0 * n - y0) * 256.0 - 0.5
         return map_coordinates(grid, [py, px], order=1, mode="nearest")
 
     return sample
+
+
+def fetch_file(url: str, name: str) -> Path:
+    """Download once and return the cached file."""
+    path = CACHE / name
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(_get(url))
+    return path

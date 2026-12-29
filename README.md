@@ -3,13 +3,22 @@
 A real-time tank battle between NATO and Russia, fought at dusk over real German cities and fields.
 Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 
-![Berlin, fighting for the Rotes Rathaus](docs/berlin.jpg)
+![The campaign map with the front line](docs/campaign.jpg)
 
 ## Play
 
 1. Install [Godot 4.8](https://godotengine.org/download) and run `godot --path .` in this folder.
-2. Choose a map, a side and an enemy commander, then press **To battle**.
+2. Choose a side, then a place beside the front line, and press **Attack**.
 3. Hold more control points than the enemy. Every point you hold more, and every vehicle you destroy, costs the enemy tickets. The side that runs out of tickets loses.
+
+### Campaign
+
+- NATO attacks from the west, Russia from the east. Each side has its own campaign, and progress is saved after every victory.
+- Only places that touch your own ground can be attacked. A victory takes the place and moves the front line. After a defeat the line stays where it was.
+- The campaign is won when all of Germany is yours. **Start over** gives everything back.
+- Drag the map to move it, and pinch or scroll to zoom.
+
+![Berlin, fighting for the Rotes Rathaus](docs/berlin.jpg)
 
 | Map | Ground |
 |-----|--------|
@@ -72,12 +81,13 @@ Scripts in `tools/` generate everything in `maps/` and `assets/`, except the fon
 | What | Command | Needs |
 |------|---------|-------|
 | Maps | `cd tools && uv run python -m mapgen.build [id...]` | uv, internet the first time |
+| Campaign map | `cd tools && uv run python -m mapgen.campaign` | uv, internet the first time |
 | Vehicles, unit icons, key art | `blender -b -P tools/models/build_vehicles.py -- [id...]` | Blender |
 | Trees, lamps, parked cars | `blender -b -P tools/props/build_props.py` | Blender |
 | Sounds and music | `cd tools && uv run python audio/synth.py [name...]` | uv, ffmpeg |
 
-To add a place, add an entry with its latitude and longitude to `tools/mapgen/maps.json` and build it.
-The menu lists every file in `maps/`.
+To add a place, add an entry with its latitude and longitude to `tools/mapgen/maps.json`, build it, then build the campaign map.
+Territories are made of real districts, and each district joins the nearest place, so the front line adapts by itself.
 
 Cities are drawn larger than life so that tanks fit the small streets: 1.4 times wider and 1.2 times taller (`CITY_SCALE` in `tools/mapgen/build.py`). Fields keep their real size.
 
@@ -85,7 +95,7 @@ Cities are drawn larger than life so that tanks fit the small streets: 1.4 times
 
 ```bash
 godot --headless --path . -s tests/run_tests.gd                                     # game rules, camera, touch
-XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # menu, maps, battle and back
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # campaign: attack, win, lose, start over
 cd tools && uv run pytest -q                                                        # map pipeline
 python3 tools/models/check_vehicles.py                                              # vehicle models
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7       # unattended battle: map, seconds, seed
@@ -98,8 +108,9 @@ godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30   
 
 | Folder | Content |
 |--------|---------|
-| `src/core` | Rules without scenes: units, damage, capture, economy, settings |
+| `src/core` | Rules without scenes: units, damage, capture, economy, campaign, settings |
 | `src/map` | Loads a map file and builds terrain, buildings, trees, navigation |
+| `src/campaign` | Campaign map, front line |
 | `src/battle` | Units, weapons, helicopters, support strikes, enemy commander |
 | `src/camera`, `src/control` | Camera, touch gestures, orders |
 | `src/ui`, `src/fx`, `src/audio` | Menu, HUD, effects, sound |
@@ -107,6 +118,7 @@ godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30   
 ## Credits
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License. The files in `maps/` are derived from it.
+- District borders on the campaign map: © [BKG](https://www.bkg.bund.de) (2026) [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), VG2500, simplified and merged. Countries, rivers and main roads: [Natural Earth](https://www.naturalearthdata.com), public domain.
 - Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen, hosted on AWS.
 - Font: Barlow Semi Condensed, SIL Open Font License (`assets/fonts/OFL.txt`).
 - Vehicles, props, icons, sounds and music were made for this game.

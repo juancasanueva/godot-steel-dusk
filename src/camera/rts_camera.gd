@@ -1,12 +1,11 @@
 class_name RtsCamera
 extends Camera3D
-## Follows a CameraRig smoothly, adds drift after a flick, shake, and orbiting for the menu.
+## Follows a CameraRig smoothly, adds drift after a flick, and shake.
 
 const DRIFT := 5.0  ## How quickly a flick dies out.
 
 var rig := CameraRig.new()  ## Where the player wants to look.
 var data: MapData
-var orbit := 0.0  ## Radians per second, for the menu.
 
 var _shown := CameraRig.new()
 var _drift := Vector2.ZERO
@@ -85,8 +84,6 @@ func _process(delta: float) -> void:
 		_drift *= exp(-DRIFT * delta)
 		if _drift.length() < 12.0:
 			_drift = Vector2.ZERO
-	if orbit != 0.0:
-		rig.yaw = wrapf(rig.yaw + orbit * delta, -PI, PI)
 	rig.focus.y = lerpf(rig.focus.y, data.height(rig.focus.x, rig.focus.z), 1.0 - exp(-delta * 6.0))
 	_copy(1.0 - exp(-delta * 20.0))
 	_trauma = maxf(_trauma - delta * 1.5, 0.0)

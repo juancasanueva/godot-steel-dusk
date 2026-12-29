@@ -23,6 +23,8 @@ Test runners: `godot --headless --path . -s tests/run_tests.gd` (game rules), `c
   So: AH-64 Apache and Ka-52 Hokum are playable units, and each side has a mobile SAM that engages helicopters and aircraft.
 
 Assumptions (not stated by the user): single player against an AI commander; the cities are Berlin, Hamburg, Cologne, Frankfurt and Dresden and the field maps are the Fulda Gap and the Magdeburg Börde (more can be added as configuration); vehicles are drawn larger than life so they stay readable; English UI.
+- **S8 Campaign.** "In the main menu, where we select the map, I dont want a simple list. Lets make it a map, with the front line, and we need to conquer maps, like a campain, so you cant just play any city, you need to conquer bit by bit". Accepted when: the menu shows a map of Germany with the front line instead of a list; only places next to the player's own ground can be attacked; winning a battle takes the place and moves the front line; progress survives closing the game. Assumptions: NATO attacks from the west and Russia from the east, each side has its own campaign, a defeat changes nothing, and conquered places cannot be replayed until a new campaign starts.
+- **S9 More maps.** "keep in mind tht I would like to add more maps, specially small town". So: adding a place must only need its coordinates, and a first set of small towns is added.
 
 ## Tasks
 
@@ -35,6 +37,9 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - [x] T7 (S4, S5) Menu, HUD, minimap, audio, settings. Route: inline. Commits: `4311c69`, `f80d6cd`.
 - [x] T9 (S7) Helicopters and mobile SAMs in the battle: flight over the city, air targeting, interception of jets and drones, commander use. Route: inline. Commits: `468493f`.
 - [x] T8 (S1) Export presets, exported builds, performance pass, README with data attribution. Route: inline. Commits: `2c1753f`, `41a12d0`; iOS signing and device runs are pending on the user's Mac.
+- [x] T10 (S8) Campaign map data: territories, borders, relief, rivers, towns and lights from open data (`tools/mapgen/campaign.py`). Route: inline.
+- [x] T11 (S8) Campaign rules, saved progress, 3D campaign map as the menu, battle results that move the front. Route: inline.
+- [ ] T12 (S9) First set of small towns, balanced and on the campaign map. Route: inline.
 
 ## Log
 
@@ -60,3 +65,6 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L19 (2026-12-29, user, verbatim, playtest): "the game looks great! just a couple of things. In the cities, the streets are a bit too narrow for the tanks. Can you make the city scales a bit bigger so that the tanks fit better on the small streets?"
 - L20 Decision: cities are drawn 1.4 times wider and 1.2 times taller than life (`CITY_SCALE`), fields stay at real size. The playable area keeps its size, so each city shows a smaller part of the real place. A uniform 1.4 was tried and dropped, because taller buildings hid the streets. Control points that fell off the map or tilted the battle were replaced: Berlin has Parochialkirche instead of Jannowitzbrücke, Hamburg Hauptkirche St. Petri instead of Gerhart-Hauptmann-Platz, Cologne Rheingarten instead of Groß Sankt Martin, Frankfurt Gallusanlage instead of Willy-Brandt-Platz.
 - L21 Evidence: street spots too narrow for two tanks to pass fall from 44% to 23% in Cologne and from 19-26% to 8-11% in the other cities. 56 pipeline tests, 44 Godot tests and the menu walk pass. Unattended battles (10 seeds of 420 s): Frankfurt went from Russia ahead by 303 tickets on average to even, Cologne from NATO ahead by 263 to 92. Linux, Windows and macOS exports exit 0; the Linux build is running for the next playtest.
+- L22 (2026-12-29, user, verbatim, playtest): "In the main menu, where we select the map, I dont want a simple list. Lets make it a map, with the front line, and we need to conquer maps, like a campain, so you cant just play any city, you need to conquer bit by bit". Added S8, T10 and T11.
+- L23 (2026-12-29, user, verbatim, while T10 was running): "keep in mind tht I would like to add more maps, specially small town". Added S9 and T12. Territories were first drawn along federal states; they now follow from `maps.json` alone, because every German district joins the nearest place.
+- L24 Evidence for T10 and T11: 65 pipeline tests and 55 Godot tests pass. `tests/flow.tscn` plays the start of a campaign: locked place, attack, victory, defeat, retreat, change of side, restart of the game, start over (0 failed). Seen on screen at 1600x900, iPhone (1560x720) and iPad (1366x1024) sizes. The campaign map loads in 0.1 s. A border-direction bug that put vehicles on the wrong side of the front was found on screen and is covered by a test.

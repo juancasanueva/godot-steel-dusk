@@ -1,32 +1,46 @@
 class_name MainMenu
 extends Control
-## Title screen over the live map. Choosing a map loads it behind the menu, so the battle starts at once.
+## Title screen over the campaign map: choose a side, choose a place at the front, attack.
 
-signal map_chosen(id: String)
-signal battle_requested
+signal attack_requested(id: String)
+signal side_changed(side: String)
+signal restart_requested
 signal settings_requested
 
+const WIDTH := 412.0
+
 var settings: Settings
+var map: CampaignMap
 
-var _maps: Array[Dictionary] = []
-var _list: VBoxContainer
 var _frame: MarginContainer
+var _markers: PlaceMarkers
+var _progress: Label
+var _pips: HBoxContainer
+var _over: Button
+var _card: PanelContainer
+var _picture: TextureRect
+var _name: Label
+var _about: Label
+var _state: Label
+var _enemy: VBoxContainer
 var _start: Button
-var _group := ButtonGroup.new()
-var _credit: Label
+var _pictures := {}
 
 
-func setup(preferences: Settings, headers: Array[Dictionary]) -> void:
+func setup(preferences: Settings, board: CampaignMap) -> void:
 	settings = preferences
-	_maps = headers
+	map = board
 	theme = UiStyle.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_markers = PlaceMarkers.new()
+	_markers.map = map
+	add_child(_markers)
 	var shade := TextureRect.new()
 	var ramp := GradientTexture2D.new()
 	ramp.gradient = Gradient.new()
-	ramp.gradient.colors = PackedColorArray([Color(UiStyle.INK, 0.92), Color(UiStyle.INK, 0.62), Color(UiStyle.INK, 0.0)])
-	ramp.gradient.offsets = PackedFloat32Array([0.0, 0.30, 0.62])
+	ramp.gradient.colors = PackedColorArray([Color(UiStyle.INK, 0.90), Color(UiStyle.INK, 0.60), Color(UiStyle.INK, 0.0)])
+	ramp.gradient.offsets = PackedFloat32Array([0.0, 0.24, 0.46])
 	shade.texture = ramp
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -40,109 +54,182 @@ func setup(preferences: Settings, headers: Array[Dictionary]) -> void:
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame.add_child(area)
 	_build_left(area)
-	_build_right(area)
+	_build_corners(area)
 	_layout()
 	get_viewport().size_changed.connect(_layout)
+	map.picked.connect(choose)
 
 
 func _layout() -> void:
 	var insets := UiStyle.safe_insets(self)
-	for pair: Array in [["margin_left", insets.x + 20.0], ["margin_top", insets.y], ["margin_right", insets.z + 8.0], ["margin_bottom", insets.w * 0.6]]:
+	for pair: Array in [["margin_left", insets.x + 20.0], ["margin_top", insets.y - 4.0], ["margin_right", insets.z + 8.0], ["margin_bottom", insets.w * 0.6]]:
 		_frame.add_theme_constant_override(pair[0], int(pair[1]) + 18)
+	map.left_margin = insets.x + 38.0 + WIDTH
 
 
 func _build_left(area: Control) -> void:
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	column.custom_minimum_size.x = 430
-	column.add_theme_constant_override("separation", 8)
+	column.custom_minimum_size.x = WIDTH
+	column.add_theme_constant_override("separation", 6)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area.add_child(column)
-	var title := UiStyle.label("STEEL DUSK", 74, UiStyle.TEXT, UiStyle.BOLD)
-	title.add_theme_constant_override("line_spacing", 0)
-	column.add_child(title)
-	column.add_child(UiStyle.label("NATO against Russia, on real German ground", 21, UiStyle.AMBER))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 7)
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_list)
-	for header in _maps:
-		_list.add_child(_map_row(header))
+	column.add_child(UiStyle.label("STEEL DUSK", 70, UiStyle.TEXT, UiStyle.BOLD))
+	column.add_child(UiStyle.label("Drive the front line across Germany", 21, UiStyle.AMBER))
+	_build_campaign(column)
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(gap)
+	_build_card(column)
 
 
-func _map_row(header: Dictionary) -> Button:
-	var row := Button.new()
-	row.toggle_mode = true
-	row.button_group = _group
-	row.button_pressed = header.id == settings.map
-	row.custom_minimum_size = Vector2(412, 72)
-	row.focus_mode = Control.FOCUS_NONE
-	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	var on := UiStyle.box(Color(0.34, 0.26, 0.48, 0.92), 14, UiStyle.AMBER, 2)
-	row.add_theme_stylebox_override("pressed", on)
-	row.add_theme_stylebox_override("hover_pressed", on)
-	var picture := TextureRect.new()
-	picture.texture = header.picture
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	picture.position = Vector2(8, 8)
-	picture.size = Vector2(56, 56)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(picture)
-	var name_ := UiStyle.label(header.name, 25, UiStyle.TEXT, UiStyle.BOLD)
-	name_.position = Vector2(78, 6)
-	row.add_child(name_)
-	var line := UiStyle.label(header.subtitle, 16, UiStyle.MUTED)
-	line.position = Vector2(78, 38)
-	row.add_child(line)
-	row.pressed.connect(func() -> void:
-		if settings.map != header.id:
-			settings.map = header.id
-			map_chosen.emit(header.id))
-	return row
-
-
-func _build_right(area: Control) -> void:
+func _panel(column: Container) -> VBoxContainer:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiStyle.box(UiStyle.GLASS, 22, UiStyle.LINE, 1, 20))
-	area.add_child(card)
-	var column := VBoxContainer.new()
-	column.custom_minimum_size.x = 370
-	column.add_theme_constant_override("separation", 9)
-	card.add_child(column)
-	column.add_child(UiStyle.label("Command", 16, UiStyle.MUTED))
-	Dialogs.choice(column, ["NATO", "Russia"], ["nato", "russia"].find(settings.side), func(i: int) -> void:
-		settings.side = ["nato", "russia"][i],
+	card.add_theme_stylebox_override("panel", UiStyle.box(UiStyle.GLASS, 20, UiStyle.LINE, 1, 16))
+	column.add_child(card)
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", 8)
+	card.add_child(inside)
+	return inside
+
+
+func _build_campaign(column: Container) -> void:
+	var inside := _panel(column)
+	Dialogs.choice(inside, ["NATO", "Russia"], ["nato", "russia"].find(settings.side), func(i: int) -> void:
+		var next: String = ["nato", "russia"][i]
+		if settings.side != next:
+			settings.side = next
+			side_changed.emit(next),
 		[UnitCatalog.FACTION_COLOURS.nato, UnitCatalog.FACTION_COLOURS.russia])
-	column.add_child(UiStyle.label("Enemy commander", 16, UiStyle.MUTED))
-	Dialogs.choice(column, Settings.DIFFICULTY_NAMES, settings.difficulty, func(i: int) -> void: settings.difficulty = i)
-	_start = Dialogs.button(column, "To battle", func() -> void: battle_requested.emit(), true)
-	_start.custom_minimum_size.y = 68
-	card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE)
-	card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	card.offset_top -= 26
-	card.offset_bottom -= 26
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 40
+	inside.add_child(row)
+	var texts := VBoxContainer.new()
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	texts.add_theme_constant_override("separation", 5)
+	row.add_child(texts)
+	_progress = UiStyle.label("", 17, UiStyle.MUTED)
+	texts.add_child(_progress)
+	_pips = HBoxContainer.new()
+	_pips.add_theme_constant_override("separation", 4)
+	texts.add_child(_pips)
+	_over = Button.new()
+	_over.text = "Start over"
+	_over.focus_mode = Control.FOCUS_NONE
+	_over.add_theme_font_size_override("font_size", 16)
+	_over.pressed.connect(func() -> void: restart_requested.emit())
+	row.add_child(_over)
+
+
+func _build_card(column: Container) -> void:
+	var inside := _panel(column)
+	_card = inside.get_parent()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	inside.add_child(head)
+	_picture = TextureRect.new()
+	_picture.custom_minimum_size = Vector2(92, 92)
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	head.add_child(_picture)
+	var texts := VBoxContainer.new()
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	texts.add_theme_constant_override("separation", 0)
+	head.add_child(texts)
+	_name = UiStyle.label("", 32, UiStyle.TEXT, UiStyle.BOLD)
+	texts.add_child(_name)
+	_about = UiStyle.label("", 16, UiStyle.MUTED)
+	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	texts.add_child(_about)
+	_state = UiStyle.label("", 18, UiStyle.TEXT)
+	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inside.add_child(_state)
+	_enemy = VBoxContainer.new()
+	_enemy.add_theme_constant_override("separation", 6)
+	inside.add_child(_enemy)
+	_enemy.add_child(UiStyle.label("Enemy commander", 16, UiStyle.MUTED))
+	Dialogs.choice(_enemy, Settings.DIFFICULTY_NAMES, settings.difficulty, func(i: int) -> void: settings.difficulty = i)
+	_start = Dialogs.button(inside, "Attack", func() -> void: attack_requested.emit(map.chosen), true)
+	_start.custom_minimum_size.y = 64
+
+
+func _build_corners(area: Control) -> void:
 	var gear := UiStyle.icon_button("settings", 58, "Settings")
 	gear.pressed.connect(func() -> void: settings_requested.emit())
 	area.add_child(gear)
 	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
 	gear.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_credit = UiStyle.label("", 13, UiStyle.MUTED, UiStyle.MEDIUM)
-	_credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_credit.add_theme_stylebox_override("normal", UiStyle.box(Color(UiStyle.INK, 0.6), 7, Color.TRANSPARENT, 0, 4))
-	area.add_child(_credit)
-	_credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE)
-	_credit.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_credit.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	if not _maps.is_empty():
-		_credit.text = _maps[0].attribution
+	var credit := UiStyle.label(map.file.meta.attribution, 12, UiStyle.MUTED, UiStyle.MEDIUM)
+	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	credit.custom_minimum_size.x = 420
+	credit.add_theme_stylebox_override("normal", UiStyle.box(Color(UiStyle.INK, 0.6), 7, Color.TRANSPARENT, 0, 4))
+	area.add_child(credit)
+	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE)
+	credit.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	credit.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
-func set_ready(on: bool) -> void:
-	_start.disabled = not on
-	_start.text = "To battle" if on else "Loading map"
+## Brings texts and buttons in line with the campaign, and proposes a place to attack.
+func refresh(wish: String) -> void:
+	var campaign := map.campaign
+	var all := campaign.ids().size()
+	_progress.text = "%d of %d places taken" % [campaign.taken(), all]
+	for pip in _pips.get_children():
+		pip.queue_free()
+	for i in all:
+		var pip := Panel.new()
+		pip.custom_minimum_size = Vector2(0, 7)
+		pip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pip.add_theme_stylebox_override("panel", UiStyle.box(UnitCatalog.FACTION_COLOURS[campaign.side] if i < campaign.taken() else Color(1, 1, 1, 0.14), 3, Color.TRANSPARENT, 0))
+		_pips.add_child(pip)
+	_over.visible = campaign.taken() > 0
+	_over.text = "New campaign" if campaign.won() else "Start over"
+	choose(wish if wish in campaign.ids() and campaign.won() else campaign.suggest(wish))
+
+
+func choose(id: String) -> void:
+	map.choose(id)
+	var campaign := map.campaign
+	_card.visible = id != ""
+	if id == "":
+		return
+	var place: Dictionary = map.file.meta.places.filter(func(p: Dictionary) -> bool: return p.id == id)[0]
+	_name.text = place.name
+	_about.text = place.subtitle
+	_picture.texture = _picture_of(id)
+	var open := campaign.can_attack(id)
+	var mine := campaign.holder(id) == campaign.side
+	_enemy.visible = open
+	_start.visible = open
+	_state.visible = not open
+	if campaign.won():
+		_state.text = "All of Germany is in your hands."
+		_state.add_theme_color_override("font_color", UiStyle.GOOD)
+	elif mine:
+		_state.text = "In your hands."
+		_state.add_theme_color_override("font_color", UiStyle.GOOD)
+	elif not open:
+		_state.text = "Behind the front line. Take %s first." % " or ".join(campaign.way_to(id).map(_title))
+		_state.add_theme_color_override("font_color", UiStyle.AMBER)
+	else:
+		settings.map = id
+
+
+func _title(id: String) -> String:
+	for place: Dictionary in map.file.meta.places:
+		if place.id == id:
+			return place.name
+	return id
+
+
+func _picture_of(id: String) -> Texture2D:
+	if not _pictures.has(id):
+		var battlefield := MapFile.open(id)
+		var picture := battlefield.image("minimap")
+		picture.resize(184, 184, Image.INTERPOLATE_LANCZOS)
+		_pictures[id] = ImageTexture.create_from_image(picture)
+	return _pictures[id]

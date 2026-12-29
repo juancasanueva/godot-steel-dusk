@@ -5,12 +5,11 @@ extends Control
 const LABEL_REACH := 760.0
 const FAR_ICONS := 300.0  ## Camera distance from which vehicles get a badge.
 
-var battle: Battle  ## Null in the menu, where only place names are shown.
+var battle: Battle  ## Null until the battle starts.
 var control: PlayerControl
 var camera: RtsCamera
 var data: MapData
 var show_places := true
-var left_margin := 0.0  ## Keeps names out from under the menu.
 
 var _places: Array[Dictionary] = []
 var _floats: Array[Dictionary] = []
@@ -82,7 +81,7 @@ func _choose_places() -> void:
 	var reach := clampf(camera.distance() * 1.9, 210.0, LABEL_REACH)
 	var order := _places.duplicate()
 	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.distance_squared_to(focus) < b.at.distance_squared_to(focus))
-	var view := Rect2(left_margin, 0, size.x - left_margin, size.y).grow(-10)
+	var view := Rect2(Vector2.ZERO, size).grow(-10)
 	for place: Dictionary in order:
 		place.wanted = 0.0
 		var gap: float = place.at.distance_to(focus)

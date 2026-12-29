@@ -1,0 +1,125 @@
+class_name Campaign
+extends RefCounted
+## Who holds which place, what can be attacked next and where the front line runs. Progress is saved for each side.
+##
+## The land comes from the campaign map: `places`, `sides` (fixed holders of the lands around Germany) and `neighbours`.
+
+const PATH := "user://campaign.cfg"
+
+var side: String
+
+var _land: Dictionary
+var _path: String
+var _ids: Array[String] = []
+var _held: Array[String] = []  ## Taken by the player, oldest first.
+
+
+func _init(land: Dictionary, player_side: String, path := PATH) -> void:
+	_land = land
+	side = player_side
+	_path = path
+	for place: Dictionary in land.places:
+		_ids.append(place.id)
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return
+	var saved: Variant = file.get_value("campaign", side, [])
+	if saved is Array:
+		for id: Variant in saved:
+			if id is String and id in _ids and not id in _held:
+				_held.append(id)
+
+
+func ids() -> Array[String]:
+	return _ids
+
+
+## "nato", "russia", or an empty string for bystanders.
+func holder(id: String) -> String:
+	if _land.sides.has(id):
+		return _land.sides[id]
+	return side if id in _held else UnitCatalog.opponent(side)
+
+
+func can_attack(id: String) -> bool:
+	return id in _ids and not id in _held and _beside(id).any(func(other: String) -> bool: return holder(other) == side)
+
+
+func targets() -> Array[String]:
+	return _ids.filter(can_attack)
+
+
+## Places in enemy hands that lead to this one, on the shortest way from the front. Empty when it is open to attack.
+func way_to(id: String) -> Array[String]:
+	var steps := {}
+	var row := targets()
+	var depth := 0
+	while not row.is_empty() and not steps.has(id):
+		var next: Array[String] = []
+		for place in row:
+			steps[place] = depth
+		for place in row:
+			for other in _beside(place):
+				if other in _ids and not other in _held and not steps.has(other) and not other in next:
+					next.append(other)
+		row = next
+		depth += 1
+	var out: Array[String] = []
+	if steps.get(id, 0) > 0:
+		out.assign(_beside(id).filter(func(other: String) -> bool: return steps.get(other, -1) == steps[id] - 1))
+	return out
+
+
+func is_front(a: String, b: String) -> bool:
+	var one := holder(a)
+	var two := holder(b)
+	return one != "" and two != "" and one != two
+
+
+func conquer(id: String) -> void:
+	if can_attack(id):
+		_held.append(id)
+		_store()
+
+
+func taken() -> int:
+	return _held.size()
+
+
+func won() -> bool:
+	return _held.size() == _ids.size()
+
+
+func reset() -> void:
+	_held.clear()
+	_store()
+
+
+## The wish itself when it can be attacked, otherwise a sensible next target. Empty once everything is taken.
+func suggest(wish: String) -> String:
+	var open := targets()
+	if wish in open or open.is_empty():
+		return wish if wish in open else ""
+	if _held.is_empty():
+		return open[0]
+	var last := _spot(_held.back())
+	open.sort_custom(func(a: String, b: String) -> bool: return _spot(a).distance_squared_to(last) < _spot(b).distance_squared_to(last))
+	return open[0]
+
+
+func _beside(id: String) -> Array:
+	return _land.neighbours.get(id, [])
+
+
+func _spot(id: String) -> Vector2:
+	for place: Dictionary in _land.places:
+		if place.id == id:
+			return Vector2(place.x, place.z)
+	return Vector2.ZERO
+
+
+func _store() -> void:
+	var file := ConfigFile.new()
+	file.load(_path)
+	file.set_value("campaign", side, _held)
+	file.save(_path)

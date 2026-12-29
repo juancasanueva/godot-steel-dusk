@@ -1,8 +1,6 @@
 class_name Main
 extends Node
-## Switches between the menu and battles and owns what both share: sky, camera, sound and settings.
-
-const MAP_ORDER: Array[String] = ["berlin", "hamburg", "cologne", "frankfurt", "dresden", "fulda", "boerde"]
+## Switches between the campaign map and battles and owns what both share: sky, camera, sound and settings.
 
 var settings: Settings
 var dusk: Dusk
@@ -15,13 +13,13 @@ var control: PlayerControl
 var overlay: Overlay
 var hud: Hud
 var menu: MainMenu
+var board: CampaignMap  ## Only there while the menu is open.
+var campaign: Campaign
 
 var _stage: Node3D  ## Stops while the game is paused.
 var _layer: CanvasLayer
 var _curtain: Curtain
 var _modal: Control
-var _loading := false
-var _wanted := ""
 
 
 func _ready() -> void:
@@ -44,8 +42,6 @@ func _ready() -> void:
 	_curtain = Curtain.new()
 	_layer.add_child(_curtain)
 	settings.apply(get_viewport(), dusk)
-	if not settings.map in MapFile.list_ids():
-		settings.map = MAP_ORDER[0]
 	await _to_menu()
 
 
@@ -59,87 +55,98 @@ func _make_buses() -> void:
 	AudioServer.add_bus_effect(0, limiter)
 
 
-func _headers() -> Array[Dictionary]:
-	var ids := Array(MapFile.list_ids())
-	ids.sort_custom(func(a: String, b: String) -> bool: return MAP_ORDER.find(a) < MAP_ORDER.find(b))
-	var out: Array[Dictionary] = []
-	for id: String in ids:
-		var map := MapFile.open(id)
-		if map == null:
-			continue
-		var picture := map.image("minimap")
-		picture.resize(128, 128, Image.INTERPOLATE_LANCZOS)
-		out.append({"id": id, "name": map.meta.name, "subtitle": map.meta.subtitle, "attribution": map.meta.attribution, "picture": ImageTexture.create_from_image(picture)})
-	return out
-
-
 # --- Maps -------------------------------------------------------------------
 
-## Swaps the ground under whatever is on screen: the menu stays open while the player tries maps.
 func _load_map(id: String) -> void:
 	_clear_battle()
-	if world:
-		world.queue_free()
-		world = null
-		await get_tree().process_frame
+	await _clear_world()
 	file = MapFile.open(id)
 	var data := MapData.from_file(file)
 	world = MapWorld.new()
 	_stage.add_child(world)
 	world.progressed.connect(_curtain.progress)
 	await world.load_map(file, data)
-	if overlay:
-		overlay.queue_free()
 	overlay = Overlay.new()
 	overlay.show_places = settings.places
 	_layer.add_child(overlay)
 	_layer.move_child(overlay, 0)
 	overlay.setup(data, camera)
-	overlay.left_margin = 500.0
+	camera.make_current()
 
 
-func _show_off() -> void:
-	var points: Array = file.meta.objectives
-	var star: Dictionary = points[mini(2, points.size() - 1)]
-	camera.frame(world.data, Vector3(star.x, 0, star.z), 0.7, 340.0)
-	camera.orbit = 0.045
+func _clear_world() -> void:
+	if overlay:
+		overlay.queue_free()
+		overlay = null
+	if world:
+		world.queue_free()
+		world = null
+		await get_tree().process_frame
 
 
-func _to_menu() -> void:
+# --- Campaign ---------------------------------------------------------------
+
+## Opens the campaign map. `fresh` names a place that has just been taken, so the player sees the front move.
+func _to_menu(fresh := "") -> void:
 	get_tree().paused = false
 	await _curtain.close("Steel Dusk")
 	_close_modal()
 	_clear_battle()
-	await _load_map(settings.map)
-	_show_off()
+	await _clear_world()
+	board = CampaignMap.new()
+	_stage.add_child(board)
+	board.setup()
+	board.camera.make_current()
+	campaign = Campaign.new(board.file.meta, settings.side)
 	menu = MainMenu.new()
 	_layer.add_child(menu)
-	_layer.move_child(menu, 1)
-	menu.setup(settings, _headers())
-	menu.map_chosen.connect(_on_map_chosen)
-	menu.battle_requested.connect(_start_battle)
+	_layer.move_child(menu, 0)
+	menu.setup(settings, board)
+	menu.attack_requested.connect(_attack)
+	menu.side_changed.connect(_change_side)
+	menu.restart_requested.connect(_ask_restart)
 	menu.settings_requested.connect(_open_settings.bind(func() -> void: pass))
 	audio.music("theme")
+	board.present(campaign, fresh)
+	menu.refresh(settings.map)
+	board.settle()
 	_curtain.open()
 
 
-## Quick taps on several maps only load the last one.
-func _on_map_chosen(id: String) -> void:
-	_wanted = id
-	if _loading or menu == null:
+func _change_side(side: String) -> void:
+	settings.store()
+	campaign = Campaign.new(board.file.meta, side)
+	board.present(campaign)
+	menu.refresh("")
+
+
+func _ask_restart() -> void:
+	_open(Dialogs.confirm("Start over?", "This gives back every place you have taken for %s." % ("NATO" if campaign.side == "nato" else "Russia"), "Start over",
+		func() -> void:
+			_close_modal()
+			campaign.reset()
+			board.present(campaign)
+			menu.refresh(""),
+		_close_modal))
+
+
+func _attack(id: String) -> void:
+	if not campaign.can_attack(id):
 		return
-	_loading = true
-	menu.set_ready(false)
-	while _wanted != "":
-		var next := _wanted
-		_wanted = ""
-		await _curtain.close(_name_of(next))
-		await _load_map(next)
-		_show_off()
-	await _curtain.open()
-	_loading = false
-	if menu:
-		menu.set_ready(true)
+	settings.map = id
+	await _enter_battle(id)
+
+
+func _enter_battle(id: String) -> void:
+	menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	await _curtain.close(_name_of(id))
+	menu.queue_free()
+	menu = null
+	board.queue_free()
+	board = null
+	await _load_map(id)
+	_start_battle()
+	_curtain.open()
 
 
 func _name_of(id: String) -> String:
@@ -151,10 +158,6 @@ func _name_of(id: String) -> String:
 
 func _start_battle() -> void:
 	settings.store()
-	if menu:
-		menu.queue_free()
-		menu = null
-	camera.orbit = 0.0
 	battle = Battle.new()
 	_stage.add_child(battle)
 	battle.begin(world, settings.side, settings.difficulty, audio)
@@ -166,7 +169,6 @@ func _start_battle() -> void:
 	control.setup(battle, camera, settings.side)
 	control.pause_requested.connect(_pause)
 	overlay.join(battle, control)
-	overlay.left_margin = 0.0
 	hud = Hud.new()
 	_layer.add_child(hud)
 	_layer.move_child(hud, 1)
@@ -202,12 +204,15 @@ func _restart() -> void:
 
 func _on_ended(winner: String) -> void:
 	var finished := battle
-	audio.ui("victory" if winner == battle.player else "defeat", -2.0)
+	var won := winner == battle.player
+	if won:
+		campaign.conquer(settings.map)
+	audio.ui("victory" if won else "defeat", -2.0)
 	await get_tree().create_timer(2.6).timeout
 	if battle != finished or _modal:
 		return
 	hud.visible = false
-	_open(Dialogs.finished(battle, winner, {"restart": _restart, "leave": _to_menu}))
+	_open(Dialogs.finished(battle, winner, campaign, {"restart": _restart, "leave": _to_menu.bind(settings.map if won else "")}))
 
 
 # --- Panels -----------------------------------------------------------------
@@ -245,7 +250,8 @@ func _resume() -> void:
 func _open_settings(closed: Callable) -> void:
 	_open(Dialogs.settings(settings, func() -> void:
 		settings.apply(get_viewport(), dusk)
-		overlay.show_places = settings.places
+		if overlay:
+			overlay.show_places = settings.places
 		if control:
 			control.edge_scroll = settings.edge_scroll,
 		func() -> void:

@@ -15,6 +15,7 @@ var costs: PackedByteArray
 var building_ids: PackedByteArray
 var buildings: PackedFloat32Array
 
+var _lamps: Image
 var _heights: PackedFloat32Array
 var _step: float
 var _columns: int
@@ -57,6 +58,21 @@ func height(x: float, z: float) -> float:
 func normal(x: float, z: float) -> Vector3:
 	var e := 2.0
 	return Vector3(height(x - e, z) - height(x + e, z), 2.0 * e, height(x, z - e) - height(x, z + e)).normalized()
+
+
+## Keeps a small copy of the street light, for vehicles that are seen in it at night.
+func keep_lamps(light: Image) -> void:
+	_lamps = light.duplicate()
+	if _lamps.get_width() > 512:
+		_lamps.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+
+
+## Street light that falls on this place, 0 to 1.
+func lamp_at(p: Vector3) -> float:
+	if _lamps == null or absf(p.x) >= play or absf(p.z) >= play:
+		return 0.0
+	var size := _lamps.get_width()
+	return _lamps.get_pixel(int((p.x / play + 1.0) * 0.5 * size), int((p.z / play + 1.0) * 0.5 * size)).r
 
 
 func on_ground(p: Vector3) -> Vector3:

@@ -307,7 +307,7 @@ func _fly(delta: float) -> void:
 	flight.hold = _should_halt()
 	flight.face = target.position if target and can_hit(target) else Vector3.INF
 	flight.position += battle.separation(self) * delta
-	flight.tick(delta, def.speed, battle.world.damage.collapsed)
+	flight.tick(delta, def.speed * battle.weather.lift(), battle.world.damage.collapsed)
 	if order != Order.HOLD and order != Order.ATTACK and not flight.travelling():
 		_finish()
 	position = flight.position
@@ -353,9 +353,8 @@ func _advance(step: Vector3, delta: float, wish: float) -> void:
 
 func _terrain_pace() -> float:
 	var cost := battle.data.cost_at(position)
-	if cost <= 13:
-		return 1.0 if cost <= 9 else 0.88
-	return 0.72 if cost < 24 else 0.5
+	var pace := (1.0 if cost <= 9 else 0.88) if cost <= 13 else 0.72 if cost < 24 else 0.5
+	return pace * battle.weather.grip(cost, def.get("wheeled", false))
 
 
 ## Steer around whatever stands right ahead.

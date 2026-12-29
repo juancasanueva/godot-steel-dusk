@@ -32,6 +32,7 @@ var bases := {}
 var clock := 0.0
 var over := false
 var commanders: Array[Commander] = []
+var weather: Weather
 
 var _markers: Array[PointMarker] = []
 var _wrecks: Array[Dictionary] = []
@@ -40,8 +41,10 @@ var _deploy_wait := {"nato": 0.0, "russia": 0.0}
 var _lines := {}
 
 
-func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank) -> void:
+func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null) -> void:
 	world = map_world
+	weather = conditions if conditions else Weather.still()
+	weather.turned.connect(func(kind: String) -> void: notice.emit(Weather.KINDS[kind].news, ""))
 	data = world.data
 	player = faction
 	sound = audio
@@ -108,6 +111,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.05)
 	clock += delta
+	weather.tick(delta)
 	navigator.tick()
 	world.damage.tick(delta)
 	for unit: Unit in units.duplicate():
@@ -135,13 +139,14 @@ func _exit_tree() -> void:
 
 
 func _eyes() -> Array:
-	var eyes := [[bases[player], 130.0]]
+	var sight := weather.sight()
+	var eyes := [[bases[player], 130.0 * sight]]
 	for unit in units:
 		if unit.faction == player:
-			eyes.append([unit.position, unit.def.vision])
+			eyes.append([unit.position, unit.def.vision * sight])
 	for point in points:
 		if point.owner == player:
-			eyes.append([point.position, 95.0])
+			eyes.append([point.position, 95.0 * sight])
 	eyes.append_array(supports.eyes(player))
 	return eyes
 
@@ -250,7 +255,7 @@ func look_around(unit: Unit) -> void:
 			continue
 		var distance := unit.position.distance_to(enemy.position)
 		var on_radar: bool = enemy.airborne and distance < unit.def.get("radar", 0.0)
-		if on_radar or (distance < unit.def.vision and (distance < 40.0 or clear_shot(unit, enemy))):
+		if on_radar or (distance < unit.def.vision * weather.sight(data.lamp_at(enemy.position)) and (distance < 40.0 or clear_shot(unit, enemy))):
 			enemy.seen_until[unit.faction] = clock + SEEN_FOR
 
 
@@ -293,6 +298,7 @@ func fire(unit: Unit, weapon: Dictionary, target: Unit) -> void:
 		if weapon.kind == "howitzer":
 			error = weapon.spread * (0.5 + distance / weapon.range)
 			aim = data.on_ground(aim)
+		error *= weather.scatter()
 		aim += Vector3(randfn(0.0, 0.5), randfn(0.0, 0.18) if weapon.kind != "howitzer" else 0.0, randfn(0.0, 0.5)) * error
 	shells.launch(unit, weapon, from, aim, target, weapon.kind == "sam" and randf() < FLARES_WORK)
 	unit.seen_until[UnitCatalog.opponent(unit.faction)] = maxf(unit.seen_until[UnitCatalog.opponent(unit.faction)],

@@ -48,7 +48,7 @@ func call_in(side: String, id: String, at: Vector3) -> bool:
 		"barrage":
 			_zone(side, at, def.radius, 7.5)
 			for i in 10:
-				var offset: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * def.radius * 0.9
+				var offset: Vector2 = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * def.radius * 0.9 * battle.weather.scatter()
 				_events.append({"time": 2.6 + i * 0.42 + randf() * 0.2, "side": side, "at": at + Vector3(offset.x, 0, offset.y), "weapon": SHELL})
 			battle.sound.at("howitzer", battle.bases[side], 0.0)
 		"airstrike":
@@ -107,8 +107,13 @@ func eyes(side: String) -> Array:
 	var out := []
 	for flyer in flyers:
 		if flyer.kind == "drone" and flyer.side == side and flyer.alive:
-			out.append([flyer.view.position, UnitCatalog.SUPPORTS.drone.radius])
+			out.append([flyer.view.position, drone_reach()])
 	return out
+
+
+## Rain, snow, fog and darkness trouble the camera of a drone too.
+func drone_reach() -> float:
+	return UnitCatalog.SUPPORTS.drone.radius * battle.weather.sight()
 
 
 ## Closest jet or drone of a side, or null.
@@ -177,7 +182,7 @@ func _patrol(drone: Flyer, delta: float) -> bool:
 	if Vector2(way.x, way.z).length() > 0.01:
 		view.rotation.y = lerp_angle(view.rotation.y, atan2(-way.x, -way.z), delta * 4.0)
 	for unit in battle.units:
-		if unit.faction != drone.side and Vector2(unit.position.x - view.position.x, unit.position.z - view.position.z).length() < UnitCatalog.SUPPORTS.drone.radius:
+		if unit.faction != drone.side and Vector2(unit.position.x - view.position.x, unit.position.z - view.position.z).length() < drone_reach():
 			unit.seen_until[drone.side] = battle.clock + 1.0
 	return drone.time <= 0.0
 
@@ -191,7 +196,9 @@ func _attack_run(jet: Flyer, delta: float) -> bool:
 		jet.heard = true
 		battle.sound.at("jet", jet.goal, 5.0)
 	while jet.dropped < 5 and jet.along > -95.0 + jet.dropped * 14.0:
-		_drop(jet.side, BOMB, jet.view.position, battle.data.on_ground(jet.goal + jet.way * (jet.dropped - 2) * 14.0), 110.0)
+		var stray := (battle.weather.scatter() - 1.0) * 20.0
+		var mark := jet.goal + jet.way * (jet.dropped - 2) * 14.0 + Vector3(randf_range(-stray, stray), 0, randf_range(-stray, stray))
+		_drop(jet.side, BOMB, jet.view.position, battle.data.on_ground(mark), 110.0)
 		jet.dropped += 1
 	return jet.along > 900.0
 

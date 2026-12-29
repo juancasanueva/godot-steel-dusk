@@ -43,6 +43,7 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - [x] T13 (S5) Full code review of `main` and fixes for what it found, on `fix/review-findings`. Route: inline. Commits: `a8250dd`, `b13c45d`, `1a21995`, `823e533`, `4025965`, `7af8a53`, `5b116a8`, `ba92119`, `e462658`, and three follow-ups after the second review.
 - [x] T14 (S5, S9) Even out Leer, Frankfurt and Görlitz. Route: inline. Branch: `fix/map-balance`.
 - [x] T15 (S5, S9) No flickering buildings: draw every wall and roof only once. Route: inline. Branch: `fix/doubled-faces`.
+- [x] T16 (S5) Even out Cologne. Route: inline. Branch: `fix/cologne-balance`.
 
 ## Log
 
@@ -85,3 +86,6 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L36 (2026-12-29, user, verbatim): "some of the building have flikering textures, like of there are two textured polygons on the same place"
 - L37 Evidence for T15. Two causes: OpenStreetMap maps many buildings twice (a tower and its base both from the ground up, outlines inside outlines, parts shared by two outlines), and the shader pressed everything above the cut of a cut-open building into one plane. Visible doubled surface in the play area of all maps: about 294,000 m² before, 264 m² after. Same camera, moved by a hair, before and after: the jumping areas are gone in Frankfurt and Dresden. Paths for vehicles are unchanged (2 of 262,144 cells differ, in Wismar), so the balance of T14 holds. 62 Godot tests, 116 pipeline tests and the campaign walk pass.
 - L38 (2026-12-29, user, verbatim): "its perfect. merge it" for `fix/doubled-faces` (T15: `1dc43e8`, `28d8d3d`, `d73aafd`), after the question about merging into `main` and pushing.
+- L39 (2026-12-29, user, verbatim): "yes" to evening out Cologne. With the starting sides swapped the lead moved to the other side, so the cause is the place. Four points always go to the nearest side; only Rheingarten in the middle is fought over, and it was 1053 m of street from the western base but 1874 m from the eastern one.
+- L40 Decision for T16: Rheingarten stays the middle point and moves 230 m south along the same park, to a spot given by coordinates in `maps.json`. Tried and dropped: Hänneschen-Theater (NATO by 78 tickets, 60 battles) and Pegel Köln (Russia by 119, 60 battles).
+- L41 Evidence for T16, unattended battles of 420 s. Before: NATO by 141 (20 battles) and by 84 (30 battles). After, 48 battles that were not used for the choice: NATO by 30, and by 26 with the sides swapped, both within chance (about 34). The rebuilt map differs from the old one only in the position of that point. 82 Godot tests, 116 pipeline tests and the campaign walk pass.

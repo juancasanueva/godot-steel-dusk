@@ -47,7 +47,7 @@
     "objectives": [
       "Kölner Dom",
       "Gürzenich",
-      "Rheingarten",
+      {"name": "Rheingarten", "kind": "park", "x": 57.1, "y": -300},
       "Hohenzollernbrücke",
       "Deutzer Brücke"
     ]

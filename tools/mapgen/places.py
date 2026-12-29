@@ -3,19 +3,26 @@
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 import shapely
 from scipy.ndimage import distance_transform_edt
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
 
 from .landcover import _heading
 from .osm import OsmData, polygons
 from .raster import COST, Raster
 
+MEMORIAL = re.compile("gedenk|mahnmal|ehrenmal|denkmal|erinnerungsort|memorial|holocaust|topographie des terrors", re.IGNORECASE)
 IDEAL = [(0, 0), (-330, 340), (330, -340), (-330, -340), (330, 340)]
 
 
 def _category(t: dict[str, str]) -> tuple[str, float] | None:
+    # Memorial sites and the stones that carry the names of victims have no place in a game.
+    if "memorial" in t or t.get("historic") == "memorial" or t.get("tourism") == "artwork" or MEMORIAL.search(t.get("name", "")):
+        return None
     am, sh, le, to, hi, rw = (t.get(k) for k in ("amenity", "shop", "leisure", "tourism", "historic", "railway"))
     if t.get("building") in {"cathedral", "church"} or am == "place_of_worship":
         return "worship", 3.0
@@ -25,7 +32,7 @@ def _category(t: dict[str, str]) -> tuple[str, float] | None:
         return "transit", 3.2
     if am in {"townhall", "courthouse", "police", "fire_station", "university", "library", "school", "embassy"} or t.get("office") == "government":
         return "civic", 2.4
-    if hi in {"monument", "memorial", "castle", "ruins", "building", "tower"}:
+    if hi in {"monument", "castle", "ruins", "building", "tower"}:
         return "culture", 2.0 if hi in {"castle", "monument"} else 0.8
     if t.get("place") in {"square"}:
         return "civic", 2.6
@@ -90,6 +97,7 @@ class Room:
         rows, cols = np.mgrid[0:raster.size, 0:raster.size]
         self.x = -raster.half + (cols + 0.5) * raster.cell
         self.y = raster.half - (rows + 0.5) * raster.cell
+        self.room = np.minimum(self.room, raster.half - np.maximum(abs(self.x), abs(self.y)))  # The map ends there.
 
     def near(self, x: float, y: float, radius: float, want: float) -> tuple[float, float]:
         d = np.hypot(self.x - x, self.y - y)
@@ -99,6 +107,52 @@ class Room:
         if score.flat[k] <= -1e8:
             return self.near(x, y, radius * 2, want)
         return float(self.x.flat[k]), float(self.y.flat[k])
+
+
+def travel(raster: Raster, cost: np.ndarray, spots: list[tuple[float, float]]) -> np.ndarray:
+    """How long a vehicle needs from each spot to every cell, in metres of open street. One grid per spot."""
+    n = raster.size
+    index = np.arange(n * n).reshape(n, n)
+    start, end, weight = [], [], []
+    for down, right in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        a = slice(0, n - down), slice(max(0, -right), n - max(0, right))
+        b = slice(down, n), slice(max(0, right), n - max(0, -right))
+        free = (cost[a] > 0) & (cost[b] > 0)
+        start.append(index[a][free])
+        end.append(index[b][free])
+        weight.append((cost[a][free].astype(float) + cost[b][free]) / (2 * COST["road"]) * raster.cell * math.hypot(down, right))
+    graph = csr_matrix((np.concatenate(weight), (np.concatenate(start), np.concatenate(end))), shape=(n * n, n * n))
+    return dijkstra(graph, directed=False, indices=[_cell(raster, x, y) for x, y in spots]).reshape(-1, n, n)
+
+
+def _cell(raster: Raster, x: float, y: float) -> int:
+    col, row = raster.pixel(x, y)
+    return int(row) * raster.size + int(col)
+
+
+def bases(room: Room, goals: list[dict], scale: float = 1.0) -> list[tuple[float, float]]:
+    """A base at the western and one at the eastern edge, so that the way to the capture points is equally long for both.
+
+    The point in the middle counts most, then the pair around it, then the outer pair.
+    """
+    raster = room.raster
+    times = travel(raster, room.cost, [(g["x"], g["y"]) for g in goals]).reshape(len(goals), -1) * scale
+    sides = []
+    for side in (-1, 1):
+        spots = {room.near(side * (raster.half - 95 / scale), y / scale, 90 / scale, 30 / scale) for y in range(-480, 481, 80)}
+        sides.append([(at, times[:, _cell(raster, *at)]) for at in sorted(spots)])
+
+    def unfair(pair) -> float:
+        (west, there), (east, here) = pair
+        if not np.isfinite([there, here]).all():
+            return math.inf
+        ahead = np.sort(there - here)
+        crowded = sum(max(0.0, 420 - t.min()) for t in (there, here))
+        off_centre = (abs(west[1]) + abs(east[1])) * scale * 0.12
+        return float(abs(ahead + ahead[::-1]) @ [0.25, 0.5, 0.5, 0, 0] + crowded + off_centre)
+
+    west, east = min(((w, e) for w in sides[0] for e in sides[1]), key=unfair)
+    return [west[0], east[0]]
 
 
 def objectives(named: list[dict], room: Room, wanted: list, elevation, scale: float = 1.0) -> list[dict]:

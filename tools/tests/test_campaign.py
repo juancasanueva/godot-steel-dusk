@@ -118,7 +118,7 @@ def test_every_border_piece_has_its_first_territory_on_the_left(shipped):
         left = np.stack([ahead[:, 1], -ahead[:, 0]], -1) / np.linalg.norm(ahead, axis=1, keepdims=True)
         votes = 0
         for sign in (1, -1):
-            spots = (line[:-1] + line[1:]) / 2 + left * sign * 1.2
+            spots = (line[:-1] + line[1:]) / 2 + left * sign * 0.6
             col = ((spots[:, 0] / wide + 1) / 2 * ids.shape[1]).astype(int)
             row = ((spots[:, 1] / deep + 1) / 2 * ids.shape[0]).astype(int)
             seen = (col >= 0) & (col < ids.shape[1]) & (row >= 0) & (row < ids.shape[0])

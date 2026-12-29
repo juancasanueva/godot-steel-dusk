@@ -31,6 +31,7 @@ HALF, PLAY = 1792.0, 768.0  # metres in the game
 # Vehicles are drawn larger than life, so cities grow with them and small streets stay passable. Heights grow less, which
 # keeps those streets in view from above.
 CITY_SCALE = 1.4, 1.2  # on the ground, in height
+TOWN_SCALE = 1.6, 1.3  # old towns have the narrowest streets
 OUT = Path(__file__).resolve().parents[2] / "maps"
 CONFIG = Path(__file__).with_name("maps.json")
 OVER_WATER = {"road", "sidewalk", "kerb", "ballast", "ties", "rails", "paint", "path", "track"}
@@ -83,7 +84,7 @@ def _is_near(cell, scale: float) -> bool:
 
 def scale_of(kind: str) -> tuple[float, float]:
     """How much a map is enlarged on the ground and in height."""
-    return CITY_SCALE if kind == "city" else (1.0, 1.0)
+    return {"city": CITY_SCALE, "town": TOWN_SCALE, "fields": (1.0, 1.0)}[kind]
 
 
 def _chunk(cell) -> dict:
@@ -175,7 +176,7 @@ def build(config: dict) -> str:
     data = osm.parse(fetch.fetch_osm(map_id, bbox), forward.transform)
     lc = landcover.build_landcover(data, half, play, kind, seed)
     terrain, level = build_terrain(fetch.fetch_elevation(map_id, bbox), back.transform, half, lc.water,
-                                   step=8.0 / scale, smooth=11.0 if kind == "city" else 5.0)
+                                   step=8.0 / scale, smooth={"city": 11.0, "town": 8.0, "fields": 5.0}[kind])
     landmarks = [{**m, **dict(zip("xy", forward.transform(m["lon"], m["lat"])))} for m in config.get("landmarks", [])]
     solids, footprints = buildings.collect(data, terrain, map_id, half, play, landmarks, seed)
     scatter, lamps = props.scatter(data, lc, terrain, solids, half, play, kind, seed)
@@ -259,7 +260,10 @@ def build(config: dict) -> str:
 
     turbines = [[round(p.geom.x * scale, 1), round(-p.geom.y * scale, 1)] for p in data.points if p.tags.get("generator:source") == "wind"
                 or p.tags.get("man_made") == "windmill"]
-    west, east = (room.near(side * (PLAY - 95) / scale, 0, 220 / scale, 30 / scale) for side in (-1, 1))
+    if kind == "town":
+        west, east = places.bases(room, goals, scale)
+    else:  # Balanced by hand: the capture points were chosen for bases in the middle of the edge.
+        west, east = (room.near(side * (PLAY - 95) / scale, 0, 220 / scale, 30 / scale) for side in (-1, 1))
     xz = lambda p: {**{k: v for k, v in p.items() if k not in "xy" and k != "score"}, "x": round(p["x"] * scale, 1), "z": round(-p["y"] * scale, 1)}  # noqa: E731
     pack.meta = {
         "id": map_id, "name": config["name"], "subtitle": config["subtitle"], "kind": kind, "lat": config["lat"], "lon": config["lon"],

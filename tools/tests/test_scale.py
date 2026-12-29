@@ -23,9 +23,10 @@ def house(ground, height):
     return mesh.arrays(ground, height)
 
 
-def test_only_cities_are_enlarged_and_more_on_the_ground_than_in_height():
+def test_towns_and_cities_are_enlarged_and_more_on_the_ground_than_in_height():
     ground, height = build.scale_of("city")
     assert ground > height > 1
+    assert build.scale_of("town")[0] > ground > build.scale_of("town")[1] > 1.0
     assert build.scale_of("fields") == (1.0, 1.0)
 
 

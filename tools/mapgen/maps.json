@@ -33,7 +33,7 @@
       "Zwinger",
       "Kulturpalast",
       "Augustusbrücke",
-      "Goldener Reiter",
+      {"name": "Goldener Reiter", "kind": "culture", "x": 126.8, "y": 435.2},
       "Albertinum"
     ]
   },
@@ -103,6 +103,126 @@
       {"name": "Long Field", "kind": "park", "x": 10, "y": 30},
       {"name": "Lone Turbine", "kind": "civic", "x": 440, "y": -560},
       {"name": "Groppendorf", "kind": "home", "x": 520, "y": 440}
+    ]
+  },
+  {
+    "id": "rothenburg",
+    "name": "Rothenburg",
+    "subtitle": "Walled old town above the Tauber",
+    "kind": "town",
+    "lat": 49.3775,
+    "lon": 10.18,
+    "objectives": [
+      "Klingentor",
+      "Johanniterturm",
+      "Marktplatz",
+      "Galgentorturm",
+      "Faulturm"
+    ]
+  },
+  {
+    "id": "torgau",
+    "name": "Torgau",
+    "subtitle": "Castle and crossing on the Elbe",
+    "kind": "town",
+    "lat": 51.5612,
+    "lon": 13.008,
+    "objectives": [
+      "Rathaus",
+      {"name": "River Harbour", "kind": "transit", "x": 35, "y": 205},
+      "Sankt Marien",
+      {"name": "Elbe Meadows", "kind": "park", "x": 175, "y": 160},
+      {"name": "Elbe Bridge", "kind": "transit", "x": 290, "y": -285}
+    ]
+  },
+  {
+    "id": "goerlitz",
+    "name": "Görlitz",
+    "subtitle": "Old town on the Neisse",
+    "kind": "town",
+    "lat": 51.157,
+    "lon": 14.989,
+    "objectives": [
+      "Kaisertrutz",
+      "Rathaus",
+      "Nikolaikirche",
+      "Sankt Peter und Paul",
+      "Elisabethplatz"
+    ]
+  },
+  {
+    "id": "wismar",
+    "name": "Wismar",
+    "subtitle": "Brick churches and the old harbour",
+    "kind": "town",
+    "lat": 53.892,
+    "lon": 11.464,
+    "objectives": [
+      "Gewölbe-Haus",
+      "St.-Georgen-Kirche",
+      "Ruine der Marienkirche",
+      "Sankt Nikolai",
+      "Wasserkunst"
+    ]
+  },
+  {
+    "id": "friedrichstadt",
+    "name": "Friedrichstadt",
+    "subtitle": "Canals between Eider and Treene",
+    "kind": "town",
+    "lat": 54.376,
+    "lon": 9.088,
+    "objectives": [
+      "Das schiefe Haus",
+      "Alte Kirche Sankt Knud",
+      "Rathaus",
+      "De lüttje Brüch",
+      "Hebammenbrücke"
+    ]
+  },
+  {
+    "id": "leer",
+    "name": "Leer",
+    "subtitle": "Harbour town in East Frisia",
+    "kind": "town",
+    "lat": 53.2285,
+    "lon": 7.45,
+    "objectives": [
+      "Harderwykenburg",
+      "Lutherkirche",
+      "Große Kirche",
+      "Ernst-Reuter-Platz",
+      "Dr.-vom-Bruch-Brücke"
+    ]
+  },
+  {
+    "id": "tuebingen",
+    "name": "Tübingen",
+    "subtitle": "University town on the Neckar",
+    "kind": "town",
+    "lat": 48.5205,
+    "lon": 9.056,
+    "objectives": [
+      "Jakobuskirche",
+      "Friedenskirche",
+      "Stiftskirche St. Georg",
+      "Amtsgericht Tübingen",
+      "Eberhardsbrücke"
+    ]
+  },
+  {
+    "id": "straubing",
+    "name": "Straubing",
+    "subtitle": "Market town on the Danube",
+    "kind": "town",
+    "lat": 48.8822,
+    "lon": 12.5717,
+    "objectives": [
+      "Gäubodenmuseum",
+      "Sankt Veit",
+      {"name": "Ludwigsplatz", "kind": "civic", "x": 20, "y": -15},
+      "Ursulinenkirche",
+      "Amtsgericht Straubing"
     ]
   }
 ]

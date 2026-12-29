@@ -13,6 +13,8 @@ func _ready() -> void:
 	_expect(not _shows("Fight again"), "no leftovers of the old menu")
 	_expect(main.board.chosen == "cologne", "NATO is sent to Cologne first")
 
+	var places := main.campaign.ids().size()
+
 	_pick("berlin")
 	_expect(_shows_part("Behind the front line. Take "), "Berlin is locked and the card says what to take first")
 	_expect(not _press("Attack"), "a locked place cannot be attacked")
@@ -21,11 +23,11 @@ func _ready() -> void:
 	_expect(_press("Attack"), "Cologne can be attacked")
 	await _battle("Cologne")
 	await _finish(true)
-	_expect(_shows("The front line moves. 1 of 7 places taken."), "the victory panel tells about the front")
+	_expect(_shows("The front line moves. 1 of %d places taken." % places), "the victory panel tells about the front")
 	_expect(_press("Continue"), "the victory panel leads on")
 	await _menu()
 	_expect(main.campaign.holder("cologne") == "nato", "Cologne belongs to NATO")
-	_expect(_shows("1 of 7 places taken"), "the menu counts Cologne")
+	_expect(_shows("1 of %d places taken" % places), "the menu counts Cologne")
 	_pick("cologne")
 	_expect(not _press("Attack"), "a taken place cannot be attacked again")
 

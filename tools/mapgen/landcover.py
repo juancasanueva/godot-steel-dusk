@@ -26,6 +26,7 @@ MAJOR = {"motorway", "trunk", "primary", "secondary", "tertiary", "motorway_link
 WALKS = {"footway", "path", "cycleway", "steps", "bridleway", "pedestrian", "corridor"}
 
 COL = {
+    "courtyard": (152, 134, 130),
     "asphalt": (92, 86, 104), "service": (104, 97, 112), "sidewalk": (190, 172, 170), "kerb": (238, 226, 218),
     "path": (202, 182, 170), "plaza": (184, 166, 162), "mark": (244, 240, 236), "grass": (104, 128, 66),
     "park": (92, 124, 62), "meadow": (128, 142, 74), "scrub": (96, 112, 62), "forest": (84, 94, 58),
@@ -192,6 +193,15 @@ def parking_lot(poly, rng: random.Random, blocked) -> tuple[list, list]:
     return lines, cars
 
 
+def _courtyards(osm: OsmData, bounds):
+    """Paved ground between houses that stand close together. Detached houses keep their gardens."""
+    houses = [a.geom for a in osm.areas if "building" in a.tags and a.geom.intersects(bounds)]
+    if not houses:
+        return Polygon()
+    blocks = shapely.union_all(houses).buffer(4.5, quad_segs=2).buffer(-3.5, quad_segs=2)
+    return shapely.union_all([p for p in polygons(blocks) if p.area > 1400]).simplify(0.4).intersection(bounds)
+
+
 def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int) -> Landcover:
     rng = random.Random(seed)
     lc = Landcover()
@@ -236,7 +246,7 @@ def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int
             put("ballast_area", g)
         elif use in {"industrial", "commercial", "retail"} or ame in {"fuel", "marketplace", "bus_station"}:
             put("yard", g)
-        elif use in {"residential", "farmyard"} and kind == "fields":
+        elif use in {"residential", "farmyard"} and kind != "city":
             put("garden", g)
         elif t.get("place") == "square" or t.get("highway") in {"pedestrian", "footway"}:
             put("plaza", g)
@@ -253,7 +263,7 @@ def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int
         if hw in ROAD_WIDTH:
             w = road_width(t)
             roads.append(strip_round(g, w))
-            if hw != "service" and (kind == "city" or t.get("sidewalk") not in {None, "no", "none"}):
+            if hw != "service" and (kind != "fields" or t.get("sidewalk") not in {None, "no", "none"}):
                 side.append(strip_round(g, w + 5.4))
             lc.lines.append((g, w, hw))
             coords = list(g.coords)
@@ -277,7 +287,7 @@ def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int
     walk = walk.difference(road)
     walk = shapely.union_all([p for p in polygons(walk) if p.area > 6])
     kerb = shapely.union_all([road.buffer(0.42, quad_segs=3), parking.buffer(0.35)]).difference(road).difference(parking) \
-        if kind == "city" else (road.buffer(0.3).difference(road).intersection(walk.buffer(1)) if side else Polygon())
+        if kind != "fields" else (road.buffer(0.3).difference(road).intersection(walk.buffer(1)) if side else Polygon())
     kerb = kerb.simplify(0.05)
     lc.road, lc.walk = road, walk
 
@@ -287,6 +297,8 @@ def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int
         add(Layer("yard", 0.02, [shapely.union_all(groups["yard"])], COL["yard"], PLAIN))
     if "garden" in groups:
         add(Layer("garden", 0.02, [shapely.union_all(groups["garden"])], COL["garden"], GRASS))
+    if kind == "town":
+        add(Layer("courtyard", 0.025, [_courtyards(osm, bounds)], COL["courtyard"], PLAIN))
     taken = Polygon()
     for area in sorted(crops, key=lambda a: a.geom.area):
         g = area.geom.intersection(bounds).difference(taken)

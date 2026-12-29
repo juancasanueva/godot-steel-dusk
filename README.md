@@ -1,6 +1,6 @@
 # Steel Dusk
 
-A real-time tank battle between NATO and Russia, fought at dusk over real German cities and fields.
+A real-time tank battle between NATO and Russia, fought at dusk over real German cities, small towns and fields.
 Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 
 ![The campaign map with the front line](docs/campaign.jpg)
@@ -23,6 +23,7 @@ Runs on iPhone, iPad, Linux, macOS and Windows. Built with Godot 4.8.
 | Map | Ground |
 |-----|--------|
 | Berlin, Hamburg, Cologne, Frankfurt, Dresden | City centres |
+| Rothenburg, Tübingen, Straubing, Torgau, Görlitz, Wismar, Leer, Friedrichstadt | Small towns: town walls, market squares, rivers and canals |
 | Fulda Gap, Magdeburg Börde | Open fields, villages, wind farm |
 
 ![Cologne, tanks in front of the cathedral](docs/cologne.jpg)
@@ -86,10 +87,16 @@ Scripts in `tools/` generate everything in `maps/` and `assets/`, except the fon
 | Trees, lamps, parked cars | `blender -b -P tools/props/build_props.py` | Blender |
 | Sounds and music | `cd tools && uv run python audio/synth.py [name...]` | uv, ffmpeg |
 
-To add a place, add an entry with its latitude and longitude to `tools/mapgen/maps.json`, build it, then build the campaign map.
+To add a place:
+
+1. Add an entry to `tools/mapgen/maps.json` with its name, latitude, longitude and `kind`: `city`, `town` or `fields`.
+2. Build it. The output names the five control points that were found. If one does not suit the battle, list better ones under `objectives`, by their name in OpenStreetMap.
+3. Build the campaign map. The place gets its own territory, and the ones around it shrink.
+
+In a town, both bases are placed so that the control points are equally far away for both sides. To check a new battlefield, run a few unattended battles (see Test).
 Territories are made of real districts, and each district joins the nearest place, so the front line adapts by itself.
 
-Cities are drawn larger than life so that tanks fit the small streets: 1.4 times wider and 1.2 times taller (`CITY_SCALE` in `tools/mapgen/build.py`). Fields keep their real size.
+Cities are drawn larger than life so that tanks fit the small streets: 1.4 times wider and 1.2 times taller (`CITY_SCALE` in `tools/mapgen/build.py`). Towns have narrower lanes and lower houses: 1.6 and 1.3 (`TOWN_SCALE`). Fields keep their real size.
 
 ## Test
 

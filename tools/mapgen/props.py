@@ -122,7 +122,7 @@ def scatter(osm: OsmData, lc, terrain: Terrain, solids, half: float, play: float
         if rate:
             for shape in layer.shapes:
                 fill(shape, rate[0], rate[1], 0.75 if layer.name == "scrub" else 0.12)
-    if kind == "city":
+    if kind != "fields":
         courtyards = box(-half, -half, half, half).difference(shapely.union_all([lc.road.buffer(3), lc.walk, lc.water, lc.green]))
         fill(courtyards, 9, 0.05, 0.3, 0.85)
 

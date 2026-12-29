@@ -29,6 +29,8 @@ func _play() -> void:
 		_press("Language")
 		_expect(_press(language), "the languages offer " + language)
 		await _until(func() -> bool: return is_instance_valid(main.menu) and main.menu != old and not main._changing, "the map opens anew")
+		await get_tree().process_frame
+		_expect(_count(MainMenu) == 1 and _count(CampaignMap) == 1, "the old menu and map are gone: %d, %d" % [_count(MainMenu), _count(CampaignMap)])
 		_press("Settings")
 		await _measure(language + ": settings")
 		main._close_modal()
@@ -76,3 +78,7 @@ func _measure(what: String) -> void:
 	var card: Control = main._modal.find_children("*", "PanelContainer", true, false)[0]
 	var needs := card.get_combined_minimum_size()
 	_expect(needs.x <= WIDEST and needs.y <= HIGHEST, "%s fits: %d x %d" % [what, needs.x, needs.y])
+
+
+func _count(kind: Script) -> int:
+	return main.find_children("*", "", true, false).filter(func(n: Node) -> bool: return is_instance_of(n, kind)).size()

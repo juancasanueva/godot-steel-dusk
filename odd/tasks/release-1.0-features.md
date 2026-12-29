@@ -43,3 +43,4 @@ Everything new has to survive closing the game, including a battle that waits to
 - L9 (2026-12-29, user, verbatim): "What about Chinese? Japanese? Korean?". Added, Chinese is Simplified. Noto Sans is cut down to the characters in use (257 kB in all) and has the line height of Barlow, or the windows would grow in every language. No translation has been read by a native speaker.
 - L10 (2026-12-29, user, verbatim): "LEts add Russian". Its letters come from Noto Sans as well.
 - L11 (2026-12-29, user, verbatim): "push and merge", for `feat/war-update` into `main`.
+- L12 (2026-12-29, user, verbatim): "In the iPAd, when I click on another language, I get double". Changing the language goes from menu to menu, and the old menu and map were only removed on the way into a battle. The test now counts them.

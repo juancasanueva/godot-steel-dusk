@@ -108,6 +108,15 @@ func _clear_world() -> void:
 		await get_tree().process_frame
 
 
+## The menu is still open when another language replaces it.
+func _clear_menu() -> void:
+	for node: Node in [menu, board]:
+		if node:
+			node.queue_free()
+	menu = null
+	board = null
+
+
 # --- Campaign ---------------------------------------------------------------
 
 ## Opens the campaign map. The places in `fresh` have just changed hands, so the player sees the front move.
@@ -115,6 +124,7 @@ func _to_menu(fresh: Array[String] = []) -> void:
 	if not await _cover("Steel Dusk"):
 		return
 	_close_modal()
+	_clear_menu()
 	_clear_battle()
 	await _clear_world()
 	board = CampaignMap.new()
@@ -224,10 +234,7 @@ func _enter_battle(map: MapFile, kind := "attack", saved := {}) -> void:
 	if not await _cover(map.meta.name):
 		return
 	_kind = kind
-	menu.queue_free()
-	menu = null
-	board.queue_free()
-	board = null
+	_clear_menu()
 	await _load_map(map)
 	_start_battle(saved)
 	if saved:

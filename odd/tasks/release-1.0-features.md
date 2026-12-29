@@ -42,3 +42,4 @@ Everything new has to survive closing the game, including a battle that waits to
 - L8 (2026-12-29, user, verbatim): "ALos, lets add some more languages". Chosen: Portuguese (Brazil), Dutch, Polish, Czech and Turkish, which the font of the game covers.
 - L9 (2026-12-29, user, verbatim): "What about Chinese? Japanese? Korean?". Added, Chinese is Simplified. Noto Sans is cut down to the characters in use (257 kB in all) and has the line height of Barlow, or the windows would grow in every language. No translation has been read by a native speaker.
 - L10 (2026-12-29, user, verbatim): "LEts add Russian". Its letters come from Noto Sans as well.
+- L11 (2026-12-29, user, verbatim): "push and merge", for `feat/war-update` into `main`.

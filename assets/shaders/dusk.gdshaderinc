@@ -64,7 +64,8 @@ float snow_on(vec2 p, float hold) {
 	if (snow_cover < 0.005) {
 		return 0.0;
 	}
-	float drift = texture(noise_map, p * 0.011).r * 0.78 + texture(noise_map, p * 0.071).r * 0.22;
+	// Three sizes of noise, so that no pattern repeats when the camera is far away.
+	float drift = texture(noise_map, p * 0.0017).r * 0.42 + texture(noise_map, p.yx * 0.0083).r * 0.40 + texture(noise_map, p * 0.071).r * 0.18;
 	return smoothstep(drift - 0.17, drift + 0.17, snow_cover * hold * 1.3) * min(0.42 + hold * 0.6, 1.0);
 }
 
@@ -73,7 +74,7 @@ float mist_at(vec2 p, float above) {
 	if (mist < 0.01) {
 		return 0.0;
 	}
-	float bank = textureLod(noise_map, p * 0.0021 - cloud_drift * 1.7, 0.0).r;
+	float bank = textureLod(noise_map, p * 0.0013 - cloud_drift * 1.1, 0.0).r * 0.62 + textureLod(noise_map, p.yx * 0.0047 + cloud_drift * 1.3, 0.0).r * 0.38;
 	return mist * smoothstep(0.30, 0.78, bank + mist * 0.10) * exp(-max(above, 0.0) / 10.0) * 0.66;
 }
 

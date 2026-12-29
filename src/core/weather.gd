@@ -186,5 +186,5 @@ func effects() -> PackedStringArray:
 	if grip(30, false) < 0.97:
 		out.append("Deep snow off the road" if cover > 0.0 else "Soft ground off the road")
 	if lift() < 0.97:
-		out.append("Rough for aircraft and aim")
+		out.append("Gusts trouble aircraft and aim")
 	return out

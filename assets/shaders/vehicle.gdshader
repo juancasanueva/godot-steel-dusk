@@ -38,7 +38,7 @@ void fragment() {
 	colour = mix(colour, mix(vec3(0.018, 0.014, 0.018), vec3(0.075, 0.045, 0.035), char_), burnt * 0.94);
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float white = smoothstep(0.55, 0.9, up.y) * snow_cover * smoothstep(0.35, 0.65, texture(noise_map, world.xz * 0.05 + world.y * 0.21).r + snow_cover * 0.25);
-	colour = mix(colour, SNOW * 0.8, white * 0.42 * (1.0 - burnt) * (1.0 - lampglow));
+	colour = mix(colour, SNOW * 0.8, white * 0.30 * (1.0 - burnt) * (1.0 - lampglow));
 	vec2 baked = baked_light(world.xz);
 	vec3 lamp = LAMP_COLOUR * vec3(1.0, 1.15, 1.2) * baked.r * lamp_power * exp(-max(world.y - centre.y, 0.0) / 9.0);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

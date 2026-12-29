@@ -40,7 +40,8 @@ static func look(weather: Weather) -> Dictionary:
 	out.power *= 1.0 - 0.55 * fog
 	out.shade *= (1.0 - 0.75 * clouds) * (1.0 - 0.8 * fog)
 	out.ambient_power *= 1.0 + 0.30 * grey - 0.18 * weather.thunder
-	out.ambient = _dull(out.ambient, 0.35 * grey)
+	out.ambient = _dull(out.ambient, 0.55 * grey)
+	out.sun = _dull(out.sun, 0.50 * grey)
 	out.air = out.air * (1.0 - 0.28 * clouds)
 	for name: String in ["top", "middle", "horizon", "haze"]:
 		out[name] = _dull(out[name], 0.60 * grey) * (1.0 - 0.22 * clouds - 0.18 * weather.thunder)

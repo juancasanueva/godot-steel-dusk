@@ -266,7 +266,7 @@ func refresh(wish: String) -> void:
 	var all := campaign.ids().size()
 	_standing.visible = not settings.skirmish
 	_skies.visible = settings.skirmish
-	_progress.text = "%d of %d places taken" % [campaign.taken(), all]
+	_progress.text = Words.t("%d of %d places taken") % [campaign.taken(), all]
 	for pip in _pips.get_children():
 		pip.queue_free()
 	for i in all:
@@ -311,19 +311,19 @@ func choose(id: String) -> void:
 		_state.text = "In your hands."
 		_state.add_theme_color_override("font_color", UiStyle.GOOD)
 	elif not open:
-		_state.text = "Behind the front line. Take %s first." % " or ".join(campaign.way_to(id).map(campaign.title))
+		_state.text = Words.t("Behind the front line. Take %s first.") % Words.t(" or ").join(campaign.way_to(id).map(campaign.title))
 		_state.add_theme_color_override("font_color", UiStyle.AMBER)
 	elif resumes:
 		settings.map = id
 		var sides: Dictionary = waiting.battle.sides
-		_state.text = "Battle in progress. After %s you have %d tickets, the enemy has %d tickets." % [
+		_state.text = Words.t("Battle in progress. After %s you have %d tickets, the enemy has %d tickets.") % [
 			UiStyle.clock(waiting.battle.clock), ceili(sides[campaign.side].tickets), ceili(sides[UnitCatalog.opponent(campaign.side)].tickets)]
 		_state.add_theme_color_override("font_color", UiStyle.AMBER)
 	else:
 		settings.map = id
 		_show_weather()
 		if id == campaign.threat and not settings.skirmish:
-			_about.text = "%s is attacking. If you fight elsewhere first, this place falls." % UnitCatalog.FACTION_NAMES[UnitCatalog.opponent(campaign.side)]
+			_about.text = Words.t("%s is attacking. If you fight elsewhere first, this place falls.") % UnitCatalog.side_name(UnitCatalog.opponent(campaign.side))
 			_about.add_theme_color_override("font_color", UiStyle.BAD)
 
 

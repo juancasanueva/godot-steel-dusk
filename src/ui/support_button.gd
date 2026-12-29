@@ -16,14 +16,14 @@ func setup(support_id: String, running: Battle, player: PlayerControl) -> void:
 	_icon = UiStyle.icon(id)
 	custom_minimum_size = Vector2(76, 76)
 	focus_mode = Control.FOCUS_NONE
-	tooltip_text = "%s\n%s" % [UnitCatalog.SUPPORTS[id].name, UnitCatalog.SUPPORTS[id].hint]
+	tooltip_text = "%s\n%s" % [Words.t(UnitCatalog.SUPPORTS[id].name), Words.t(UnitCatalog.SUPPORTS[id].hint)]
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	pressed.connect(func() -> void:
 		if battle.supports.can_call(control.side, id):
 			control.set_mode("" if control.mode == id else id)
 			if control.mode == id:
-				control.hinted.emit("%s: choose a place on the map" % UnitCatalog.SUPPORTS[id].name)
+				control.hinted.emit(Words.t("%s: choose a place on the map") % Words.t(UnitCatalog.SUPPORTS[id].name))
 		else:
 			battle.sound.ui("denied", -10.0))
 

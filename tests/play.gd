@@ -1,6 +1,7 @@
 extends Node
 ## Plays the real game with injected input and takes pictures.
 ##   godot --path . res://tests/play.tscn -- "wait 2; shot menu.png; start; tap own; tap 700 300; shot battle.png"
+## The variable SPEAK sets the language, English is the default.
 ## Steps: wait s | shot file | start | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
 ##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
@@ -13,6 +14,9 @@ var main: Main
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	seed(5)
+	var settings := Settings.restore()
+	settings.language = OS.get_environment("SPEAK") if OS.has_environment("SPEAK") else "en"
+	settings.store()
 	main = load("res://src/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().create_timer(0.5).timeout

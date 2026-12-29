@@ -32,6 +32,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_make_buses()
 	settings = Settings.restore()
+	Words.apply(settings.language)
 	medals = Medals.new()
 	dusk = Dusk.new()
 	add_child(dusk)
@@ -130,7 +131,10 @@ func _to_menu(fresh: Array[String] = []) -> void:
 	menu.side_changed.connect(_change_side)
 	menu.mode_changed.connect(func() -> void: _change_side(settings.side))
 	menu.restart_requested.connect(_ask_restart)
-	menu.settings_requested.connect(_open_settings.bind(func() -> void: pass))
+	var spoken := settings.language
+	menu.settings_requested.connect(_open_settings.bind(func() -> void:
+		if settings.language != spoken:
+			_to_menu()))
 	menu.about_requested.connect(_open_about)
 	menu.medals_requested.connect(func() -> void: _open(MedalsView.page(medals, _close_modal), _close_modal))
 	audio.music("theme")
@@ -159,7 +163,7 @@ func _wish(other: String) -> String:
 
 
 func _ask_restart() -> void:
-	_open(Dialogs.confirm("Start over?", "This gives back every place you have taken for %s." % UnitCatalog.FACTION_NAMES[campaign.side], "Start over",
+	_open(Dialogs.confirm("Start over?", Words.t("This gives back every place you have taken for %s.") % UnitCatalog.side_name(campaign.side), "Start over",
 		func() -> void:
 			_close_modal()
 			campaign.reset()
@@ -183,9 +187,9 @@ func _attack(id: String) -> void:
 		_enter_battle(map, "skirmish" if settings.skirmish else "defend" if id == campaign.threat else "attack")
 	var price := PackedStringArray()
 	if _waiting:
-		price.append("This gives up the battle for %s that you left." % campaign.title(_waiting.map))
+		price.append(Words.t("This gives up the battle for %s that you left.") % campaign.title(_waiting.map))
 	if not campaign.threat in ["", id] and not settings.skirmish:
-		price.append("%s is marching on %s. It falls if you fight here first." % [UnitCatalog.FACTION_NAMES[UnitCatalog.opponent(campaign.side)], campaign.title(campaign.threat)])
+		price.append(Words.t("%s is marching on %s. It falls if you fight here first.") % [UnitCatalog.side_name(UnitCatalog.opponent(campaign.side)), campaign.title(campaign.threat)])
 	if price.is_empty():
 		start.call()
 	else:
@@ -378,7 +382,7 @@ func _open_settings(closed: Callable) -> void:
 			overlay.show_places = settings.places
 		if control:
 			control.edge_scroll = settings.edge_scroll,
-		done), done)
+		done, battle == null), done)
 
 
 func _open_about() -> void:

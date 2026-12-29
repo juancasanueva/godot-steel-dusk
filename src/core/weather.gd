@@ -189,7 +189,7 @@ func lights() -> float:
 # --- Words --------------------------------------------------------------------
 
 func title() -> String:
-	return KINDS[kind].name
+	return Words.t(KINDS[kind].name)
 
 
 func icon() -> String:
@@ -205,9 +205,9 @@ func clock() -> String:
 func effects() -> PackedStringArray:
 	var out := PackedStringArray()
 	if sight() < 0.97:
-		out.append("Sight %d%%" % roundi(sight() * 100.0))
+		out.append(Words.t("Sight %d%%") % roundi(sight() * 100.0))
 	if grip(30, false) < 0.97:
-		out.append("Deep snow off the road" if cover > 0.0 else "Soft ground off the road")
+		out.append(Words.t("Deep snow off the road") if cover > 0.0 else Words.t("Soft ground off the road"))
 	if lift() < 0.97:
-		out.append("Gusts trouble aircraft and aim")
+		out.append(Words.t("Gusts trouble aircraft and aim"))
 	return out

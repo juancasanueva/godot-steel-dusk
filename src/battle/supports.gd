@@ -55,7 +55,7 @@ func call_in(side: String, id: String, at: Vector3) -> bool:
 			_zone(side, at, def.radius, 5.5)
 			_launch_jet(side, at)
 	if side != battle.player and battle.player != "":
-		battle.notice.emit("Enemy %s incoming" % def.name.to_lower(), side)
+		battle.notice.emit(def.warning, side)
 	return true
 
 
@@ -151,7 +151,7 @@ func shot_at(flyer: Flyer, damage: float) -> void:
 	if not flyer.suffer(damage):
 		return
 	flyer.velocity = flyer.way * JET_SPEED * 0.55
-	battle.notice.emit("%s shot down" % ("Jet" if flyer.kind == "jet" else "Drone"), UnitCatalog.opponent(flyer.side))
+	battle.notice.emit("Jet shot down" if flyer.kind == "jet" else "Drone shot down", UnitCatalog.opponent(flyer.side))
 
 
 func tick(delta: float) -> void:

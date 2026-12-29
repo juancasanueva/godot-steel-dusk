@@ -20,8 +20,8 @@ static func page(licences: Callable, closed: Callable) -> Control:
 	var parts := Dialogs.modal("STEEL DUSK")
 	var column: VBoxContainer = parts[1]
 	column.custom_minimum_size.x = 820
-	_centred(column, "Version %s" % ProjectSettings.get_setting("application/config/version"), 20, UiStyle.AMBER)
-	_centred(column, "Tank battles over real German cities, towns and fields.\nMade by %s." % AUTHOR, 20, UiStyle.TEXT)
+	_centred(column, Words.t("Version %s") % ProjectSettings.get_setting("application/config/version"), 20, UiStyle.AMBER)
+	_centred(column, Words.t("Tank battles over real German cities, towns and fields.\nMade by %s.") % AUTHOR, 20, UiStyle.TEXT)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 10)

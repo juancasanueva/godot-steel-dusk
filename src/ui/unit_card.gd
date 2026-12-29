@@ -16,7 +16,7 @@ func setup(unit_id: String, running: Battle) -> void:
 	custom_minimum_size = Vector2(88, 104)
 	focus_mode = Control.FOCUS_NONE
 	var def: Dictionary = UnitCatalog.UNITS[id]
-	tooltip_text = "%s\n%s" % [def.name, UnitCatalog.ROLE_NAMES[def.role]]
+	tooltip_text = "%s\n%s" % [def.name, Words.t(UnitCatalog.ROLE_NAMES[def.role])]
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	pressed.connect(_buy)

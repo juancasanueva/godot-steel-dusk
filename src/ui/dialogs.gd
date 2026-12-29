@@ -35,10 +35,16 @@ static func button(column: Container, text: String, action: Callable, main := fa
 	return out
 
 
-static func settings(preferences: Settings, changed: Callable, closed: Callable) -> Control:
+## The language can only be chosen where everything is written anew afterwards.
+static func settings(preferences: Settings, changed: Callable, closed: Callable, languages: bool) -> Control:
 	var parts := modal("Settings")
 	var column: VBoxContainer = parts[1]
 	column.custom_minimum_size.x = 480
+	if languages:
+		var known := Words.LANGUAGES.keys()
+		choice(_row(column, "Language"), Words.LANGUAGES.values(), known.find(preferences.language), func(i: int) -> void:
+			preferences.language = known[i]
+			Words.apply(preferences.language))
 	_slider(column, "Music", preferences.music, func(v: float) -> void:
 		preferences.music = v
 		changed.call())
@@ -142,8 +148,14 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 	column.custom_minimum_size.x = 520
 	var mine: SideState = battle.sides[battle.player]
 	var theirs: SideState = battle.sides[UnitCatalog.opponent(battle.player)]
-	var result := "was lost" if not won else "was won" if skirmish else "stays yours" if defending else "is yours"
-	_line(column, "%s %s after %s" % [battle.data.meta.name, result, UiStyle.clock(battle.clock)], UiStyle.MUTED)
+	var result := Words.t("%s is yours after %s")
+	if not won:
+		result = Words.t("%s was lost after %s")
+	elif skirmish:
+		result = Words.t("%s was won after %s")
+	elif defending:
+		result = Words.t("%s stays yours after %s")
+	_line(column, result % [battle.data.meta.name, UiStyle.clock(battle.clock)], UiStyle.MUTED)
 	if not skirmish:
 		for news in _news(campaign, all, defending, report):
 			_line(column, news[0], news[1])
@@ -180,18 +192,18 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 
 ## What the battle means for the front line, each with its colour.
 static func _news(campaign: Campaign, all: bool, defending: bool, report: Dictionary) -> Array[Array]:
-	var enemy: String = UnitCatalog.FACTION_NAMES[UnitCatalog.opponent(campaign.side)]
+	var enemy: String = UnitCatalog.side_name(UnitCatalog.opponent(campaign.side))
 	var out: Array[Array] = []
 	if all:
 		out.append(["The last place has fallen. The campaign is won.", UiStyle.MUTED])
 	elif report.taken != "":
-		out.append(["The front line moves. %d of %d places taken." % [campaign.taken(), campaign.ids().size()], UiStyle.MUTED])
+		out.append([Words.t("The front line moves. %d of %d places taken.") % [campaign.taken(), campaign.ids().size()], UiStyle.MUTED])
 	elif not defending:
 		out.append(["The front line did not move.", UiStyle.MUTED])
 	if report.lost != "" and not defending:
-		out.append(["Nobody defended %s, and it fell to %s." % [campaign.title(report.lost), enemy], UiStyle.BAD])
+		out.append([Words.t("Nobody defended %s, and it fell to %s.") % [campaign.title(report.lost), enemy], UiStyle.BAD])
 	if report.threat != "":
-		out.append(["%s strikes back and marches on %s." % [enemy, campaign.title(report.threat)], UiStyle.BAD])
+		out.append([Words.t("%s strikes back and marches on %s.") % [enemy, campaign.title(report.threat)], UiStyle.BAD])
 	return out
 
 

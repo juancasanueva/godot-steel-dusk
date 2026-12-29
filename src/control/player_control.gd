@@ -166,7 +166,7 @@ func _key(event: InputEventKey) -> void:
 	if number >= 0 and number < 9:
 		if event.ctrl_pressed or event.meta_pressed:
 			_groups[number] = selection.duplicate()
-			hinted.emit("Group %d set" % (number + 1))
+			hinted.emit(Words.t("Group %d set") % (number + 1))
 		elif _groups.has(number):
 			_recall(number)
 		return

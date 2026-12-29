@@ -4,6 +4,7 @@ extends SceneTree
 
 
 func _initialize() -> void:
+	Words.apply("en")
 	var only := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	var passed := 0
 	var failures := PackedStringArray()

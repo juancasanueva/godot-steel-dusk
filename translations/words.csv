@@ -1,0 +1,238 @@
+keys,de,es
+Campaign,Kampagne,Campaña
+Skirmish,Gefecht,Escaramuza
+BLUE,BLAU,AZUL
+RED,ROT,ROJO
+%d of %d places taken,%d von %d Orten erobert,%d de %d lugares tomados
+Start over,Neu beginnen,Empezar de nuevo
+New campaign,Neue Kampagne,Nueva campaña
+Enemy commander,Gegnerischer Kommandant,Comandante enemigo
+Recruit,Rekrut,Recluta
+Veteran,Veteran,Veterano
+Ace,Ass,As
+Attack,Angreifen,Atacar
+Defend,Verteidigen,Defender
+Fight,Kämpfen,Luchar
+Resume battle,Schlacht fortsetzen,Reanudar batalla
+Give up,Aufgeben,Abandonar
+Dawn,Morgen,Alba
+Day,Tag,Día
+Dusk,Abend,Ocaso
+Night,Nacht,Noche
+Settings,Einstellungen,Ajustes
+About,Über das Spiel,Acerca de
+Medals,Orden,Medallas
+All of Germany is in your hands.,Ganz Deutschland ist in deiner Hand.,Toda Alemania está en tus manos.
+In your hands.,In deiner Hand.,En tus manos.
+Behind the front line. Take %s first.,Hinter der Front. Erobere zuerst %s.,Detrás del frente. Toma antes %s.
+ or , oder , o 
+"Battle in progress. After %s you have %d tickets, the enemy has %d tickets.","Schlacht im Gange. Nach %s hast du %d Tickets, der Gegner hat %d Tickets.",Batalla en curso. Tras %s tienes %d tickets y el enemigo %d tickets.
+"%s is attacking. If you fight elsewhere first, this place falls.","%s greift an. Kämpfst du zuerst woanders, fällt der Ort.","%s ataca. Si luchas antes en otro sitio, este lugar cae."
+Clear sky,Klarer Himmel,Cielo despejado
+Cloudy,Bewölkt,Nublado
+Rain,Regen,Lluvia
+Thunderstorm,Gewitter,Tormenta
+Snow,Schnee,Nieve
+Blizzard,Schneesturm,Ventisca
+Fog,Nebel,Niebla
+The sky is clearing,Der Himmel klart auf,El cielo se despeja
+Clouds are moving in,Wolken ziehen auf,Llegan nubes
+It starts to rain,Es beginnt zu regnen,Empieza a llover
+A thunderstorm is breaking,Ein Gewitter bricht los,Estalla una tormenta
+It starts to snow,Es beginnt zu schneien,Empieza a nevar
+A blizzard is coming in,Ein Schneesturm zieht auf,Llega una ventisca
+Fog is rising,Nebel steigt auf,Se levanta la niebla
+Sight %d%%,Sicht %d%%,Visión %d%%
+Deep snow off the road,Tiefschnee abseits der Straße,Nieve profunda fuera de la carretera
+Soft ground off the road,Weicher Boden abseits der Straße,Terreno blando fuera de la carretera
+Gusts trouble aircraft and aim,Böen stören Flug und Zielen,Las ráfagas dificultan el vuelo y la puntería
+The weather hampers nobody,Das Wetter behindert niemanden,El tiempo no estorba a nadie
+Paused,Pause,Pausa
+Resume,Weiter,Continuar
+Restart battle,Schlacht neu starten,Reiniciar batalla
+Campaign map,Zur Karte,Volver al mapa
+Music,Musik,Música
+Effects,Effekte,Efectos
+Graphics,Grafik,Gráficos
+Battery,Sparsam,Ahorro
+Balanced,Ausgewogen,Equilibrado
+Best,Beste,Máximo
+Place names,Ortsnamen,Nombres de lugares
+Lightning flashes,Blitze,Destellos de rayos
+Move the camera at the screen edge,Kamera am Bildschirmrand bewegen,Mover la cámara en el borde de la pantalla
+Show the first-battle hints again,Hinweise der ersten Schlacht zeigen,Mostrar de nuevo los consejos iniciales
+Language,Sprache,Idioma
+Automatic,Automatisch,Automático
+Off,Aus,No
+On,An,Sí
+Done,Fertig,Listo
+Back,Zurück,Atrás
+Keep playing,Weiterspielen,Seguir jugando
+Keep it,Behalten,Conservarla
+Continue,Weiter,Continuar
+Try again,Noch einmal,Intentar de nuevo
+Fight again,Noch einmal kämpfen,Luchar de nuevo
+Start over?,Neu beginnen?,¿Empezar de nuevo?
+This gives back every place you have taken for %s.,"Damit gibst du alle Orte zurück, die du für %s erobert hast.",Devolverás todos los lugares que has tomado con %s.
+Map not found,Karte nicht gefunden,Mapa no encontrado
+The map of this place is missing or damaged. Installing the game again brings it back.,Die Karte dieses Ortes fehlt oder ist beschädigt. Eine Neuinstallation stellt sie wieder her.,El mapa de este lugar falta o está dañado. Vuelve a instalar el juego para recuperarlo.
+Start a new battle?,Neue Schlacht beginnen?,¿Empezar otra batalla?
+Start new battle,Neue Schlacht,Empezar otra batalla
+This gives up the battle for %s that you left.,"Damit gibst du die Schlacht um %s auf, die du verlassen hast.",Abandonarás la batalla por %s que dejaste a medias.
+%s is marching on %s. It falls if you fight here first.,"%s marschiert auf %s. Der Ort fällt, wenn du zuerst hier kämpfst.",%s avanza sobre %s. Ese lugar caerá si luchas antes aquí.
+Give up this battle?,Diese Schlacht aufgeben?,¿Abandonar esta batalla?
+You can fight it again from the beginning.,Du kannst sie von vorn beginnen.,Puedes volver a lucharla desde el principio.
+The front line stays where it is. You can fight it again from the beginning.,"Die Front bleibt, wo sie ist. Du kannst die Schlacht von vorn beginnen.",El frente se queda donde está. Puedes volver a luchar la batalla desde el principio.
+GERMANY IS YOURS,DEUTSCHLAND GEHÖRT DIR,ALEMANIA ES TUYA
+VICTORY,SIEG,VICTORIA
+DEFEAT,NIEDERLAGE,DERROTA
+%s was lost after %s,%s nach %s verloren,%s: batalla perdida tras %s
+%s was won after %s,%s nach %s gewonnen,%s: batalla ganada tras %s
+%s stays yours after %s,%s nach %s gehalten,%s: defendido tras %s
+%s is yours after %s,%s nach %s erobert,%s: conquistado tras %s
+The last place has fallen. The campaign is won.,Der letzte Ort ist gefallen. Die Kampagne ist gewonnen.,Ha caído el último lugar. Has ganado la campaña.
+The front line moves. %d of %d places taken.,Die Front bewegt sich. %d von %d Orten erobert.,El frente avanza. %d de %d lugares tomados.
+The front line did not move.,Die Front hat sich nicht bewegt.,El frente no se ha movido.
+"Nobody defended %s, and it fell to %s.",Niemand verteidigte %s. Der Ort fiel an %s.,Nadie defendió %s y cayó en manos de %s.
+%s strikes back and marches on %s.,%s schlägt zurück und marschiert auf %s.,%s contraataca y avanza sobre %s.
+You,Du,Tú
+Enemy,Gegner,Enemigo
+Vehicles destroyed,Fahrzeuge zerstört,Vehículos destruidos
+Damage dealt,Schaden,Daño causado
+Tickets left,Verbleibende Tickets,Tickets restantes
+These veterans join your next battle:,Diese Veteranen kämpfen in der nächsten Schlacht mit:,Estos veteranos se unen a tu próxima batalla:
+%s captured %s,%s erobert %s,%s toma %s
+%s promoted,%s befördert,%s ascendido
+%s lost,%s verloren,%s perdido
+%s destroyed,%s zerstört,%s destruido
+%d vehicles,%d Fahrzeuge,%d vehículos
+%d / %d units,%d / %d Einheiten,%d / %d unidades
+YOU,DU,TÚ
+BOUNCE,ABPRALLER,REBOTE
+FLANK,FLANKE,FLANCO
+Jet shot down,Jet abgeschossen,Caza derribado
+Drone shot down,Drohne abgeschossen,Dron derribado
+Enemy drone incoming,Feindliche Drohne im Anflug,Se acerca un dron enemigo
+Enemy artillery barrage incoming,Feindlicher Artillerieschlag,Descarga de artillería enemiga
+Enemy air strike incoming,Feindlicher Luftangriff,Ataque aéreo enemigo
+Recon drone,Aufklärungsdrohne,Dron de reconocimiento
+Artillery barrage,Artillerieschlag,Descarga de artillería
+Air strike,Luftangriff,Ataque aéreo
+Reveals an area for 25 seconds,Deckt 25 Sekunden lang ein Gebiet auf,Revela una zona durante 25 segundos
+Ten heavy shells after a short delay,Zehn schwere Granaten nach kurzer Verzögerung,Diez proyectiles pesados tras una breve espera
+A jet drops a line of guided bombs,Ein Jet wirft eine Reihe gelenkter Bomben ab,Un caza lanza una línea de bombas guiadas
+%s: choose a place on the map,%s: Wähle eine Stelle auf der Karte,%s: elige un punto del mapa
+Group %d set,Gruppe %d festgelegt,Grupo %d definido
+These vehicles cannot hit aircraft,Diese Fahrzeuge treffen keine Luftziele,Estos vehículos no alcanzan a las aeronaves
+These vehicles only hit aircraft,Diese Fahrzeuge treffen nur Luftziele,Estos vehículos solo alcanzan a las aeronaves
+The enemy headquarters is out of bounds: choose another place,Das feindliche Hauptquartier ist tabu: Wähle eine andere Stelle,El cuartel general enemigo no es un objetivo válido: elige otro punto
+Scout,Spähwagen,Explorador
+Infantry fighting vehicle,Schützenpanzer,Vehículo de combate de infantería
+Main battle tank,Kampfpanzer,Carro de combate
+Heavy tank,Schwerer Panzer,Carro pesado
+Self-propelled howitzer,Panzerhaubitze,Obús autopropulsado
+Mobile air defence,Mobile Flugabwehr,Defensa aérea móvil
+Attack helicopter,Kampfhubschrauber,Helicóptero de ataque
+Pause (Esc),Pause (Esc),Pausa (Esc)
+Attack-move: stop and fight on the way (F),Angriffsmarsch: unterwegs anhalten und kämpfen (F),Avance de ataque: parar y luchar por el camino (F)
+Stop (X),Halt (X),Alto (X)
+Select everything (C),Alles auswählen (C),Seleccionar todo (C)
+Clear selection (Esc),Auswahl aufheben (Esc),Quitar selección (Esc)
+Click one of your tanks to select it,"Klicke einen deiner Panzer an, um ihn auszuwählen",Haz clic en uno de tus tanques para seleccionarlo
+Tap one of your tanks to select it,"Tippe auf einen deiner Panzer, um ihn auszuwählen",Toca uno de tus tanques para seleccionarlo
+Click the map to send it there,"Klicke auf die Karte, um ihn dorthin zu schicken",Haz clic en el mapa para enviarlo allí
+Tap the map to send it there,"Tippe auf die Karte, um ihn dorthin zu schicken",Toca el mapa para enviarlo allí
+"WASD or middle-drag moves the camera, right-drag rotates it, the wheel zooms","WASD oder mittlere Maustaste bewegt die Kamera, rechte dreht sie, das Rad zoomt","WASD o el botón central mueven la cámara, el derecho la gira y la rueda acerca"
+"Drag to move the camera, use two fingers to zoom and rotate","Ziehe, um die Kamera zu bewegen. Zoome und drehe mit zwei Fingern",Arrastra para mover la cámara. Usa dos dedos para acercar y girar
+Click an enemy to attack it. Hits on the side and rear do far more damage,"Klicke einen Gegner an, um anzugreifen. Seite und Heck sind viel verwundbarer",Haz clic en un enemigo para atacarlo. El costado y la trasera son mucho más débiles
+Tap an enemy to attack it. Hits on the side and rear do far more damage,"Tippe auf einen Gegner, um anzugreifen. Seite und Heck sind viel verwundbarer",Toca un enemigo para atacarlo. El costado y la trasera son mucho más débiles
+Buy reinforcements below. Holding points A to E earns more supply,Kaufe unten Verstärkung. Die Punkte A bis E bringen mehr Nachschub,Compra refuerzos abajo. Controlar los puntos A a E da más suministros
+"Call a drone, artillery or a jet with the round buttons on the right","Rufe mit den runden Knöpfen rechts Drohne, Artillerie oder Jet","Llama a un dron, a la artillería o a un caza con los botones redondos de la derecha"
+Medals: %d of %d,Orden: %d von %d,Medallas: %d de %d
+Bronze,Bronze,Bronce
+Silver,Silber,Plata
+Gold,Gold,Oro
+Tank killer,Panzerjäger,Cazatanques
+Destroy enemy vehicles,Zerstöre gegnerische Fahrzeuge,Destruye vehículos enemigos
+Conqueror,Eroberer,Conquistador
+Take places in a campaign,Erobere Orte in einer Kampagne,Toma lugares en una campaña
+Stronghold,Bollwerk,Bastión
+Beat back counter-attacks,Wehre Gegenangriffe ab,Rechaza contraataques
+Old guard,Alte Garde,Vieja guardia
+Lead vehicles to the highest rank,Führe Fahrzeuge zum höchsten Rang,Lleva vehículos al rango más alto
+Night watch,Nachtwache,Guardia nocturna
+Win battles at night,Gewinne Schlachten bei Nacht,Gana batallas de noche
+Storm rider,Sturmreiter,Jinete de la tormenta
+Win in a thunderstorm or a blizzard,Gewinne bei Gewitter oder Schneesturm,Gana con tormenta o ventisca
+Ace of aces,Ass der Asse,As de ases
+Beat the Ace commander,Besiege den Kommandanten Ass,Vence al comandante As
+Not one lost,Ohne Verluste,Ni una baja
+Win without losing a vehicle,"Gewinne, ohne ein Fahrzeug zu verlieren",Gana sin perder ningún vehículo
+Lightning war,Im Eiltempo,Victoria relámpago
+Win within five minutes,Gewinne in unter fünf Minuten,Gana en menos de cinco minutos
+By a hair,Um Haaresbreite,Por los pelos
+Win with fewer than 50 tickets left,Gewinne mit weniger als 50 Tickets,Gana con menos de 50 tickets
+Full control,Volle Kontrolle,Control total
+Win while holding all five points,Gewinne im Besitz aller fünf Punkte,Gana controlando los cinco puntos
+Clear skies,Freier Himmel,Cielos limpios
+Destroy three helicopters in one battle and win,Zerstöre drei Hubschrauber in einer Schlacht und siege,Destruye tres helicópteros en una batalla y gana
+Grand tour,Große Rundreise,Gran gira
+Win in 15 different places,Gewinne an 15 verschiedenen Orten,Gana en 15 lugares distintos
+Blue banner,Blaues Banner,Bandera azul
+Win the campaign with BLUE,Gewinne die Kampagne mit BLAU,Gana la campaña con AZUL
+Red banner,Rotes Banner,Bandera roja
+Win the campaign with RED,Gewinne die Kampagne mit ROT,Gana la campaña con ROJO
+Version %s,Version %s,Versión %s
+"Tank battles over real German cities, towns and fields.\nMade by %s.","Panzerschlachten über echten deutschen Städten, Orten und Feldern.\nVon %s.","Batallas de tanques sobre ciudades, pueblos y campos reales de Alemania.\nCreado por %s."
+Map data,Kartendaten,Datos del mapa
+Districts,Kreise,Distritos
+"Borders, rivers and roads","Grenzen, Flüsse und Straßen","Fronteras, ríos y carreteras"
+Elevation,Höhendaten,Elevación
+Engine,Engine,Motor
+Font,Schrift,Tipografía
+"Vehicles, props, icons, sounds and music were made for this game.","Fahrzeuge, Objekte, Symbole, Klänge und Musik wurden für dieses Spiel gemacht.","Los vehículos, objetos, iconos, sonidos y música se crearon para este juego."
+Licences,Lizenzen,Licencias
+More Games,Weitere Spiele,Más juegos
+Cologne,Köln,Colonia
+Fulda Gap,Fulda Gap,Brecha de Fulda
+Magdeburg Börde,Magdeburger Börde,Börde de Magdeburgo
+Hamburg,Hamburg,Hamburgo
+Dresden,Dresden,Dresde
+Frankfurt,Frankfurt,Fráncfort
+Berlin,Berlin,Berlín
+Tübingen,Tübingen,Tubinga
+Alexanderplatz and Karl-Marx-Allee,Alexanderplatz und Karl-Marx-Allee,Alexanderplatz y Karl-Marx-Allee
+Old Town and the Elbe bridges,Altstadt und Elbbrücken,El casco antiguo y los puentes del Elba
+Cathedral and the Rhine crossing,Dom und Rheinbrücken,La catedral y el paso del Rin
+The banking district,Das Bankenviertel,El distrito financiero
+Speicherstadt and the harbour,Speicherstadt und Hafen,Speicherstadt y el puerto
+Open fields near Point Alpha,Offene Felder bei Point Alpha,Campos abiertos junto a Point Alpha
+Wind farm and open fields near Groppendorf,Windpark und Felder bei Groppendorf,Parque eólico y campos junto a Groppendorf
+Walled old town above the Tauber,Ummauerte Altstadt über der Tauber,Casco amurallado sobre el Tauber
+Castle and crossing on the Elbe,Schloss und Elbübergang,Castillo y paso del Elba
+Old town on the Neisse,Altstadt an der Neiße,Casco antiguo junto al Neisse
+Brick churches and the old harbour,Backsteinkirchen und Alter Hafen,Iglesias de ladrillo y el puerto viejo
+Canals between Eider and Treene,Grachten zwischen Eider und Treene,Canales entre el Eider y el Treene
+Harbour town in East Frisia,Hafenstadt in Ostfriesland,Ciudad portuaria de Frisia Oriental
+University town on the Neckar,Universitätsstadt am Neckar,Ciudad universitaria junto al Neckar
+Market town on the Danube,Marktstadt an der Donau,Villa de mercado junto al Danubio
+North Turbines,Nördliche Windräder,Turbinas del norte
+South Turbines,Südliche Windräder,Turbinas del sur
+Long Field,Langes Feld,Campo largo
+Lone Turbine,Einsames Windrad,Turbina solitaria
+River Harbour,Flusshafen,Puerto fluvial
+Elbe Meadows,Elbwiesen,Praderas del Elba
+Elbe Bridge,Elbbrücke,Puente del Elba
+Hill 347,Höhe 347,Cota 347
+Hill 390,Höhe 390,Cota 390
+Hill 360,Höhe 360,Cota 360
+Hill 361,Höhe 361,Cota 361
+Hill 344,Höhe 344,Cota 344
+DENMARK,DÄNEMARK,DINAMARCA
+NETHERLANDS,NIEDERLANDE,PAÍSES BAJOS
+BELGIUM,BELGIEN,BÉLGICA
+FRANCE,FRANKREICH,FRANCIA
+SWITZERLAND,SCHWEIZ,SUIZA
+AUSTRIA,ÖSTERREICH,AUSTRIA
+CZECHIA,TSCHECHIEN,CHEQUIA
+POLAND,POLEN,POLONIA

@@ -235,7 +235,7 @@ func _tick_points(delta: float) -> void:
 		if change != "":
 			point_changed.emit(points[i], change)
 			if change != "neutral":
-				notice.emit("%s captured %s" % [UnitCatalog.FACTION_NAMES[change], points[i].title], change)
+				notice.emit(Words.t("%s captured %s") % [UnitCatalog.side_name(change), points[i].title], change)
 				if player != "":
 					sound.ui("captured" if change == player else "lost")
 	for side: String in sides:
@@ -427,14 +427,14 @@ func strike(unit: Unit, weapon: Dictionary, shooter: Unit, _side: String, travel
 			fx.sparks(at, 9 if big else 3, 20.0, Color(1.0, 0.9, 0.6))
 			sound.at("ricochet", at, -4.0 if big else -14.0)
 			if big and _concerns_player(unit, shooter):
-				floated.emit(at, "BOUNCE", Color(0.85, 0.85, 0.95))
+				floated.emit(at, Words.t("BOUNCE"), Color(0.85, 0.85, 0.95))
 		else:
 			fx.sparks(at, 16 if big else 4, 18.0)
 			if big:
 				fx.explosion(at, 0.75, false)
 				sound.at("hit", at, 0.0)
 				if _concerns_player(unit, shooter):
-					floated.emit(at, "-%d%s" % [int(amount), "  FLANK" if side != Ballistics.Facing.FRONT else ""],
+					floated.emit(at, "-%d%s" % [int(amount), "  " + Words.t("FLANK") if side != Ballistics.Facing.FRONT else ""],
 						Color(1.0, 0.78, 0.35) if unit.faction != player else Color(1.0, 0.45, 0.4))
 	_wound(unit, amount, shooter)
 

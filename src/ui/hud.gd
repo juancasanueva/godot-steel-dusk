@@ -55,12 +55,12 @@ func setup(running: Battle, player: PlayerControl, file: MapFile, camera: RtsCam
 	battle.notice.connect(notify)
 	battle.promoted.connect(func(unit: Unit) -> void:
 		if unit.faction == control.side:
-			notify("%s promoted" % unit.def.name, control.side))
+			notify(Words.t("%s promoted") % unit.def.name, control.side))
 	battle.unit_lost.connect(func(unit: Unit, killer: Unit) -> void:
 		if unit.faction == control.side:
-			notify("%s lost" % unit.def.name, UnitCatalog.opponent(control.side))
+			notify(Words.t("%s lost") % unit.def.name, UnitCatalog.opponent(control.side))
 		elif killer and killer.faction == control.side:
-			notify("%s destroyed" % unit.def.name, control.side))
+			notify(Words.t("%s destroyed") % unit.def.name, control.side))
 	control.hinted.connect(toast)
 	control.mode_changed.connect(func() -> void: _attack.set_pressed_no_signal(control.mode == "attack"))
 	control.selection_changed.connect(_show_commands)
@@ -154,7 +154,7 @@ func _show_sky() -> void:
 
 func _weather_report() -> String:
 	var effects := battle.weather.effects()
-	return ". ".join(effects) if not effects.is_empty() else "The weather hampers nobody"
+	return ". ".join(effects) if not effects.is_empty() else Words.t("The weather hampers nobody")
 
 
 func _build_left(area: Control, file: MapFile, camera: RtsCamera) -> void:
@@ -242,7 +242,7 @@ func _process(delta: float) -> void:
 	var state: SideState = battle.sides[control.side]
 	_supply.text = "%d" % state.supply
 	_income.text = "+%.1f /s" % state.income(battle.held_points()[control.side])
-	_count.text = "%d / %d units" % [battle.count(control.side), SideState.UNIT_LIMIT]
+	_count.text = Words.t("%d / %d units") % [battle.count(control.side), SideState.UNIT_LIMIT]
 	_sky_wait -= delta
 	if _sky_wait <= 0.0:
 		_sky_wait = 0.5

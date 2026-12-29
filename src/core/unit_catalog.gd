@@ -60,14 +60,20 @@ const UNITS := {
 const ROLE_ORDER: Array[String] = ["scout", "ifv", "mbt", "heavy", "artillery", "sam", "helicopter"]
 
 const SUPPORTS := {
-	"drone": {"name": "Recon drone", "cost": 60, "cooldown": 25.0, "radius": 170.0, "hint": "Reveals an area for 25 seconds"},
-	"barrage": {"name": "Artillery barrage", "cost": 170, "cooldown": 50.0, "radius": 42.0, "hint": "Ten heavy shells after a short delay"},
-	"airstrike": {"name": "Air strike", "cost": 260, "cooldown": 80.0, "radius": 26.0, "hint": "A jet drops a line of guided bombs"},
+	"drone": {"name": "Recon drone", "cost": 60, "cooldown": 25.0, "radius": 170.0, "hint": "Reveals an area for 25 seconds", "warning": "Enemy drone incoming"},
+	"barrage": {"name": "Artillery barrage", "cost": 170, "cooldown": 50.0, "radius": 42.0, "hint": "Ten heavy shells after a short delay",
+		"warning": "Enemy artillery barrage incoming"},
+	"airstrike": {"name": "Air strike", "cost": 260, "cooldown": 80.0, "radius": 26.0, "hint": "A jet drops a line of guided bombs",
+		"warning": "Enemy air strike incoming"},
 }
 
 ## What the player reads. The ids stay as they are, because map files and saved campaigns contain them.
 const FACTION_NAMES := {"nato": "BLUE", "russia": "RED"}
 const FACTION_COLOURS := {"nato": Color(0.30, 0.64, 1.0), "russia": Color(1.0, 0.35, 0.30)}
+
+
+static func side_name(faction: String) -> String:
+	return Words.t(FACTION_NAMES[faction])
 
 
 static func roster(faction: String) -> Array[String]:

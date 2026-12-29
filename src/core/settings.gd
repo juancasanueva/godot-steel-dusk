@@ -16,6 +16,7 @@ var side := "nato"
 var difficulty := 1
 var map := "berlin"
 var window := Weather.DUSK  ## Time of the attack, one of Weather.WINDOWS.
+var language := ""  ## One of Words.LANGUAGES. Empty follows the device.
 var skirmish := false  ## The menu shows single battles instead of the campaign.
 var sky := "clear"  ## Weather of a skirmish, one of Weather.KINDS.
 var lightning := true  ## Flashes in a thunderstorm.
@@ -36,6 +37,8 @@ static func restore(path := PATH) -> Settings:
 	out.quality = clampi(out.quality, 0, 2)
 	out.difficulty = clampi(out.difficulty, 0, 2)
 	out.window = clampi(out.window, 0, Weather.WINDOWS.size() - 1)
+	if not Words.LANGUAGES.has(out.language):
+		out.language = ""
 	if not Weather.KINDS.has(out.sky):
 		out.sky = "clear"
 	if not out.side in ["nato", "russia"]:
@@ -51,7 +54,7 @@ func store(path := PATH) -> void:
 
 
 func _keys() -> Array[String]:
-	return ["music", "effects", "quality", "edge_scroll", "places", "taught", "side", "difficulty", "map", "window", "skirmish", "sky", "lightning"]
+	return ["music", "effects", "quality", "edge_scroll", "places", "taught", "side", "difficulty", "map", "window", "skirmish", "sky", "lightning", "language"]
 
 
 func apply(viewport: Viewport, dusk: Dusk) -> void:

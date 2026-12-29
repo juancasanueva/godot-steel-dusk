@@ -6,7 +6,7 @@ const LEVELS: Array[String] = ["", "Bronze", "Silver", "Gold"]
 
 
 static func page(medals: Medals, closed: Callable) -> Control:
-	var parts := Dialogs.modal("Medals: %d of %d" % [medals.earned(), Medals.LIST.size()])
+	var parts := Dialogs.modal(Words.t("Medals: %d of %d") % [medals.earned(), Medals.LIST.size()])
 	var column: VBoxContainer = parts[1]
 	var grid := GridContainer.new()
 	grid.columns = 3

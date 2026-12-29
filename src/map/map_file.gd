@@ -33,10 +33,19 @@ static func open(id: String) -> MapFile:
 	if not header is Dictionary:
 		push_error("Map %s is damaged" % id)
 		return null
+	_translate(header)
 	map.meta = header
 	map._file = file
 	map._base = 8 + length
 	return map
+
+
+## Names that stand in the table come in the language of the game. Most names in the maps are German anyway.
+static func _translate(header: Dictionary) -> void:
+	for entry: Dictionary in [header] + header.get("objectives", []) + header.get("places", []) + header.get("lands", []):
+		for key: String in ["name", "subtitle"]:
+			if entry.has(key):
+				entry[key] = Words.t(entry[key])
 
 
 func has(blob_name: String) -> bool:

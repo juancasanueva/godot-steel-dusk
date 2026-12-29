@@ -27,7 +27,7 @@ Everything new has to survive closing the game, including a battle that waits to
 - [x] T2 (S2) Veterans. Route: inline. Risk: none. Same commit as T1.
 - [x] T3 (S3) Skirmish. Route: inline. Risk: none. Evidence: `tests/skirmish.tscn`; the menu needs at most 657 of the 665 units that an iPhone leaves.
 - [x] T4 (S5) Achievements and medals of our own. Route: inline. Risk: none. Evidence: 9 new rule tests, `tests/medals.tscn`.
-- [ ] T5 (S4) German and Spanish, last, so that it covers the texts of the others. Route: inline.
+- [x] T5 (S4) German and Spanish. Route: inline. Risk: none. Evidence: 5 new tests (every text in the code, the catalogues and the campaign map is in the table), `tests/languages.tscn` opens every panel in both languages and measures it.
 - [ ] T6 README, pictures, iOS export and build. Route: inline.
 
 ## Log

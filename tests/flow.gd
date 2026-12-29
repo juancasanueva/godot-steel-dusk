@@ -9,6 +9,9 @@ var failures := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var settings := Settings.restore()
+	settings.language = "en"
+	settings.store()
 	await _open()
 	await _play()
 	print("flow checked, %d failed" % failures)

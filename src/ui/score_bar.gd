@@ -38,7 +38,7 @@ func _draw() -> void:
 		var length := maxf(reach * share, 6.0)
 		draw_style_box(UiStyle.box(colour.lightened(_flash[side] * 0.6), 4, Color.TRANSPARENT, 0), Rect2(from + Vector2(reach - length if left else 0.0, 0), Vector2(length, 8)))
 		var mine := side == battle.player
-		var title: String = UnitCatalog.FACTION_NAMES[side] + ("  ·  YOU" if mine else "")
+		var title: String = UnitCatalog.side_name(side) + ("  ·  " + Words.t("YOU") if mine else "")
 		draw_string(UiStyle.SEMIBOLD, Vector2(from.x, 24), title, HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_RIGHT, reach, 16, colour.lightened(0.45))
 		var number := "%d" % ceilf(state.tickets)
 		draw_string(UiStyle.BOLD, Vector2(middle - 98.0 if left else middle + 34.0, 36), number, HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT, 62, 28, Color.WHITE.lerp(UiStyle.BAD, _flash[side]))

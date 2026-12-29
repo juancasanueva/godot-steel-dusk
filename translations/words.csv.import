@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b8j13xaa5dt7h"
+
+[deps]
+
+files=["res://translations/words.de.translation", "res://translations/words.es.translation"]
+
+source_file="res://translations/words.csv"
+dest_files=["res://translations/words.de.translation", "res://translations/words.es.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

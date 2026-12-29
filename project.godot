@@ -25,6 +25,10 @@ window/handheld/orientation=4
 pointing/emulate_touch_from_mouse=false
 pointing/emulate_mouse_from_touch=true
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://translations/words.de.translation", "res://translations/words.es.translation")
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

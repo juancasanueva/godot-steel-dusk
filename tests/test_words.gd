@@ -1,0 +1,95 @@
+extends TestCase
+## Every text of the game has to exist in every language.
+
+const TABLE := "res://translations/words.csv"
+
+
+func _rows() -> Dictionary:
+	var out := {}
+	var file := FileAccess.open(TABLE, FileAccess.READ)
+	file.get_csv_line()
+	while not file.eof_reached():
+		var line := file.get_csv_line()
+		if line.size() == 3:
+			out[line[0].c_unescape()] = [line[1], line[2]]
+	return out
+
+
+func test_translations_are_complete_and_take_the_same_values() -> void:
+	var slots := RegEx.create_from_string("%[a-z%]")
+	var rows := _rows()
+	check(rows.size() > 200, "the table was read")
+	for key: String in rows:
+		for text: String in rows[key]:
+			check(text.strip_edges() != "", "a translation of '%s' is missing" % key)
+			equal(slots.search_all(text).map(func(m: RegExMatch) -> String: return m.get_string()), slots.search_all(key).map(func(m: RegExMatch) -> String: return m.get_string()), "values in '%s'" % text)
+
+
+func test_the_catalogues_are_translated() -> void:
+	var texts: Array = Settings.QUALITY_NAMES + Settings.DIFFICULTY_NAMES + UnitCatalog.FACTION_NAMES.values() + UnitCatalog.ROLE_NAMES.values() + ["Automatic"]
+	for kind: Dictionary in Weather.KINDS.values():
+		texts.append_array([kind.name, kind.news])
+	for window in Weather.WINDOWS:
+		texts.append(window.name)
+	for support: Dictionary in UnitCatalog.SUPPORTS.values():
+		texts.append_array([support.name, support.hint, support.warning])
+	for medal: Dictionary in Medals.LIST.values():
+		texts.append_array([medal.name, medal.text])
+	texts.append_array(MedalsView.LEVELS.slice(1))
+	for lesson: Array in Hud.LESSONS:
+		texts.append_array(lesson.slice(1))
+	for credit in AboutView.CREDITS:
+		texts.append(credit.title)
+	var rows := _rows()
+	for text: String in texts:
+		check(rows.has(text), "'%s' is not in the table" % text)
+
+
+## Texts that stand in the code itself: what goes to t(), and the titles and buttons of the panels.
+func test_the_texts_in_the_code_are_translated() -> void:
+	var rows := _rows()
+	var found := 0
+	var wanted := RegEx.create_from_string("(?:Words\\.t|Dialogs\\.modal|(?<![.\\w])modal|button|_row|_slider|_switch|message|confirm|_line|_centred|icon_button|_command|hinted\\.emit|notice\\.emit)\\((?:[a-z_\\[\\]0-9]+, |\"[a-z_]+\", (?:\\d+, )?)*\"((?:[^\"\\\\]|\\\\.)*)\"")
+	for path in _scripts("res://src"):
+		for hit in wanted.search_all(FileAccess.get_file_as_string(path)):
+			var text := hit.get_string(1).c_unescape()
+			if text.length() < 2 or text == text.to_lower() and not text.contains(" ") or text == "STEEL DUSK":
+				continue
+			found += 1
+			check(rows.has(text), "%s: '%s' is not in the table" % [path.get_file(), text])
+	check(found > 60, "the code was searched: %d texts" % found)
+
+
+func test_maps_are_translated() -> void:
+	var before := TranslationServer.get_locale()
+	Words.apply("de")
+	var land := MapFile.open("campaign/germany")
+	check(land.meta.places.any(func(p: Dictionary) -> bool: return p.name == "Köln" and p.subtitle == "Dom und Rheinbrücken"), "places on the campaign map")
+	equal(land.meta.lands[0].name, "DÄNEMARK", "neighbours")
+	equal(MapFile.open("torgau").meta.objectives[4].name, "Elbbrücke", "control points")
+	Words.apply("es")
+	equal(MapFile.open("cologne").meta.name, "Colonia", "the battlefield")
+	var rows := _rows()
+	Words.apply("en")
+	for place: Dictionary in MapFile.open("campaign/germany").meta.places:
+		check(rows.has(place.subtitle), "'%s' is not in the table" % place.subtitle)
+	TranslationServer.set_locale(before)
+
+
+func test_other_languages_fall_back_to_english() -> void:
+	var before := TranslationServer.get_locale()
+	Words.apply("fr")
+	equal(Words.t("Attack"), "Attack", "French is not there")
+	TranslationServer.set_locale("es_ES")
+	equal(Words.t("Attack"), "Atacar", "regions do not matter")
+	TranslationServer.set_locale(before)
+
+
+func _scripts(folder: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			out.append(folder + "/" + file)
+	for inner in DirAccess.get_directories_at(folder):
+		out.append_array(_scripts(folder + "/" + inner))
+	return out

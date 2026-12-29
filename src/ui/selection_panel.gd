@@ -35,9 +35,9 @@ func refresh() -> void:
 		_groups[unit.id].append(unit)
 	if _groups.size() == 1:
 		var def: Dictionary = UnitCatalog.UNITS[_groups.keys()[0]]
-		_title.text = "%s  ·  %s" % [def.name, UnitCatalog.ROLE_NAMES[def.role]]
+		_title.text = "%s  ·  %s" % [def.name, Words.t(UnitCatalog.ROLE_NAMES[def.role])]
 	else:
-		_title.text = "%d vehicles" % control.selection.size()
+		_title.text = Words.t("%d vehicles") % control.selection.size()
 	for id: String in _groups:
 		var units: Array = _groups[id]
 		var chip := Button.new()

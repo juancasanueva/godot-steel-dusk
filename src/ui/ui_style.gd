@@ -15,7 +15,7 @@ const BAD := Color(1.0, 0.42, 0.38)
 const MEDIUM := preload("res://assets/fonts/BarlowSemiCondensed-Medium.ttf")
 const SEMIBOLD := preload("res://assets/fonts/BarlowSemiCondensed-SemiBold.ttf")
 const BOLD := preload("res://assets/fonts/BarlowSemiCondensed-Bold.ttf")
-const EASTERN := {"zh": preload("res://assets/fonts/NotoSansSC.ttf"), "ja": preload("res://assets/fonts/NotoSansJP.ttf"), "ko": preload("res://assets/fonts/NotoSansKR.ttf")}
+const NOTO := {"ru": preload("res://assets/fonts/NotoSans.ttf"), "zh": preload("res://assets/fonts/NotoSansSC.ttf"), "ja": preload("res://assets/fonts/NotoSansJP.ttf"), "ko": preload("res://assets/fonts/NotoSansKR.ttf")}
 
 const KIND_COLOURS := {"worship": Color(0.72, 0.55, 1.0), "culture": Color(1.0, 0.50, 0.66), "transit": Color(0.36, 0.64, 1.0),
 	"civic": Color(0.60, 0.68, 0.90), "home": Color(1.0, 0.70, 0.42), "park": Color(0.40, 0.82, 0.52), "health": Color(1.0, 0.44, 0.44),
@@ -31,8 +31,8 @@ static func icon(name: String) -> Texture2D:
 ## Characters that Barlow lacks. Chinese and Japanese draw many of them differently, so the spoken language comes first.
 static func speak(language: String) -> void:
 	var others: Array[Font] = []
-	for key: String in EASTERN:
-		others.insert(0 if key == language else others.size(), EASTERN[key])
+	for key: String in NOTO:
+		others.insert(0 if key == language else others.size(), NOTO[key])
 	for font: FontFile in [MEDIUM, SEMIBOLD, BOLD]:
 		font.fallbacks = others
 

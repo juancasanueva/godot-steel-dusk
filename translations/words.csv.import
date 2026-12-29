@@ -6,10 +6,10 @@ uid="uid://b8j13xaa5dt7h"
 
 [deps]
 
-files=["res://translations/words.de.translation", "res://translations/words.es.translation", "res://translations/words.fr.translation", "res://translations/words.it.translation", "res://translations/words.pt.translation", "res://translations/words.nl.translation", "res://translations/words.pl.translation", "res://translations/words.cs.translation", "res://translations/words.tr.translation", "res://translations/words.zh.translation", "res://translations/words.ja.translation", "res://translations/words.ko.translation"]
+files=["res://translations/words.de.translation", "res://translations/words.es.translation", "res://translations/words.fr.translation", "res://translations/words.it.translation", "res://translations/words.pt.translation", "res://translations/words.nl.translation", "res://translations/words.pl.translation", "res://translations/words.cs.translation", "res://translations/words.tr.translation", "res://translations/words.ru.translation", "res://translations/words.zh.translation", "res://translations/words.ja.translation", "res://translations/words.ko.translation"]
 
 source_file="res://translations/words.csv"
-dest_files=["res://translations/words.de.translation", "res://translations/words.es.translation", "res://translations/words.fr.translation", "res://translations/words.it.translation", "res://translations/words.pt.translation", "res://translations/words.nl.translation", "res://translations/words.pl.translation", "res://translations/words.cs.translation", "res://translations/words.tr.translation", "res://translations/words.zh.translation", "res://translations/words.ja.translation", "res://translations/words.ko.translation"]
+dest_files=["res://translations/words.de.translation", "res://translations/words.es.translation", "res://translations/words.fr.translation", "res://translations/words.it.translation", "res://translations/words.pt.translation", "res://translations/words.nl.translation", "res://translations/words.pl.translation", "res://translations/words.cs.translation", "res://translations/words.tr.translation", "res://translations/words.ru.translation", "res://translations/words.zh.translation", "res://translations/words.ja.translation", "res://translations/words.ko.translation"]
 
 [params]
 

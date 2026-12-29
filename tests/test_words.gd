@@ -33,7 +33,7 @@ func test_the_fonts_have_every_character() -> void:
 	var rows := _rows()
 	var languages := Words.LANGUAGES.keys()
 	for i in range(1, languages.size()):
-		var fonts: Array = [UiStyle.EASTERN[languages[i]]] if UiStyle.EASTERN.has(languages[i]) else []
+		var fonts: Array = [UiStyle.NOTO[languages[i]]] if UiStyle.NOTO.has(languages[i]) else []
 		var missing := {}
 		for letter in "".join(rows.values().map(func(r: Array) -> String: return r[i - 1])) + Words.LANGUAGES[languages[i]]:
 			for font: FontFile in [UiStyle.MEDIUM, UiStyle.SEMIBOLD, UiStyle.BOLD]:
@@ -45,13 +45,13 @@ func test_the_fonts_have_every_character() -> void:
 
 ## Regions share a language, and a language without a translation gets English.
 func test_every_device_gets_one_of_the_languages() -> void:
-	var expected := {"sv_SE": "en", "ar_EG": "en", "zh_Hans_CN": "zh", "ja_JP": "ja", "ko_KR": "ko", "": "en", "en_GB": "en", "de": "de", "de_AT": "de", "es_MX": "es", "fr_CA": "fr", "it_CH": "it", "pt_PT": "pt", "tr_TR": "tr"}
+	var expected := {"sv_SE": "en", "ar_EG": "en", "zh_Hans_CN": "zh", "ja_JP": "ja", "ko_KR": "ko", "": "en", "en_GB": "en", "de": "de", "de_AT": "de", "es_MX": "es", "fr_CA": "fr", "it_CH": "it", "pt_PT": "pt", "tr_TR": "tr", "ru_RU": "ru"}
 	for device: String in expected:
 		equal(Words.nearest(device), expected[device], "language of a device in '%s'" % device)
 
 
 func test_the_device_decides_until_a_language_is_chosen() -> void:
-	equal(Words.LANGUAGES.keys(), ["en", "de", "es", "fr", "it", "pt", "nl", "pl", "cs", "tr", "zh", "ja", "ko"], "languages to choose from")
+	equal(Words.LANGUAGES.keys(), ["en", "de", "es", "fr", "it", "pt", "nl", "pl", "cs", "tr", "ru", "zh", "ja", "ko"], "languages to choose from")
 	equal(Words.spoken(""), Words.nearest(OS.get_locale()), "nothing chosen")
 	equal(Words.spoken("de"), "de", "German chosen")
 

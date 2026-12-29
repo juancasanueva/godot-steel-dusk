@@ -13,7 +13,7 @@ func test_licences_cover_the_engine_its_parts_and_the_font() -> void:
 	var text := "\n".join(AboutView.licence_texts())
 	check(text.contains(Engine.get_license_text().strip_edges()), "licence of Godot")
 	check(text.contains("SIL OPEN FONT LICENSE Version 1.1"), "licence of the font")
-	for authors: String in ["The Barlow Project Authors", "2014-2021 Adobe"]:
+	for authors: String in ["The Barlow Project Authors", "2014-2021 Adobe", "The Noto Project Authors"]:
 		check(text.contains(authors), authors)
 	for part: Dictionary in Engine.get_copyright_info():
 		check(text.contains(part.name), part.name)

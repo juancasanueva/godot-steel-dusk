@@ -6,7 +6,7 @@ const HIGHEST := 665.0
 const WIDEST := 1180.0
 ## French has some of the longest texts, so the battle is in French.
 const ATTACK := {"Deutsch": "Angreifen", "Español": "Atacar", "Italiano": "Attacca", "Português": "Atacar", "Nederlands": "Aanvallen",
-	"Polski": "Atakuj", "Čeština": "Zaútočit", "Türkçe": "Saldır", "中文": "进攻", "日本語": "攻撃", "한국어": "공격", "Français": "Attaquer"}
+	"Polski": "Atakuj", "Čeština": "Zaútočit", "Türkçe": "Saldır", "Русский": "Атаковать", "中文": "进攻", "日本語": "攻撃", "한국어": "공격", "Français": "Attaquer"}
 
 
 func _play() -> void:

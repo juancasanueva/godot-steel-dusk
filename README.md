@@ -1,7 +1,7 @@
 # Steel Dusk
 
 A real-time tank battle between BLUE and RED, fought by day and night, in rain and snow, over real German cities, small towns and fields.
-Runs on iPhone, iPad, Linux, macOS and Windows, in 13 languages. Built with Godot 4.8.
+Runs on iPhone, iPad, Linux, macOS and Windows, in 14 languages. Built with Godot 4.8.
 
 ![The campaign map with the front line](docs/campaign.jpg)
 
@@ -20,7 +20,7 @@ Runs on iPhone, iPad, Linux, macOS and Windows, in 13 languages. Built with Godo
 - You can leave a battle at any time, or close the game. The place then offers **Resume battle**, which opens it paused. Only one battle waits; attacking elsewhere gives it up, after a question.
 - The campaign is won when all of Germany is yours. **Start over** gives everything back.
 - Drag the map to move it, and pinch or scroll to zoom.
-- The game speaks the language of the device, or English when it has no translation for it. The flag in the menu opens all of them: English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Czech, Turkish, Chinese, Japanese and Korean.
+- The game speaks the language of the device, or English when it has no translation for it. The flag in the menu opens all of them: English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Czech, Turkish, Russian, Chinese, Japanese and Korean.
 
 ### Skirmish
 
@@ -116,7 +116,7 @@ Scripts in `tools/` generate everything in `maps/` and `assets/`, except the fon
 | Campaign map | `cd tools && uv run python -m mapgen.campaign` | uv, internet the first time |
 | Vehicles, unit icons, key art | `blender -b --python-exit-code 1 -P tools/models/build_vehicles.py -- [id...]` | Blender |
 | Trees, lamps, parked cars | `blender -b --python-exit-code 1 -P tools/props/build_props.py` | Blender |
-| Characters of Chinese, Japanese and Korean, after changing their texts | `cd tools && uv run --with fonttools python fonts/subset_noto.py <folder>` | uv, the fonts named in the script |
+| Characters of Russian, Chinese, Japanese and Korean, after changing their texts | `cd tools && uv run --with fonttools python fonts/subset_noto.py <folder>` | uv, the fonts named in the script |
 | Sounds and music | `cd tools && uv run python audio/synth.py [name...]` | uv, ffmpeg |
 
 To add a language, give it a column in `translations/words.csv`, an entry in `LANGUAGES` in `src/core/words.gd`, a line in `project.godot` and a flag in `assets/icons/flags`. The tests name what is missing.
@@ -173,6 +173,6 @@ The game shows these under About, on the campaign map. New sources belong in `sr
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License. The files in `maps/` are derived from it.
 - District borders on the campaign map: © [BKG](https://www.bkg.bund.de) (2026) [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), VG2500, simplified and merged. Countries, rivers and main roads: [Natural Earth](https://www.naturalearthdata.com), public domain.
 - Elevation: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen, hosted on AWS.
-- Fonts: Barlow Semi Condensed, and Noto Sans for Chinese, Japanese and Korean, SIL Open Font License (`assets/fonts/OFL.txt`).
+- Fonts: Barlow Semi Condensed, and Noto Sans for Russian, Chinese, Japanese and Korean, SIL Open Font License (`assets/fonts/OFL.txt`).
 - Engine: [Godot Engine](https://godotengine.org), MIT licence.
 - Vehicles, props, icons, sounds and music were made for this game.

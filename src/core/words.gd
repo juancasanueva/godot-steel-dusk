@@ -5,7 +5,7 @@ extends RefCounted
 ## Labels and buttons translate their text by themselves. t() is for texts that are put together or drawn by hand.
 
 const LANGUAGES := {"en": "English", "de": "Deutsch", "es": "Español", "fr": "Français", "it": "Italiano",
-	"pt": "Português", "nl": "Nederlands", "pl": "Polski", "cs": "Čeština", "tr": "Türkçe", "zh": "中文", "ja": "日本語", "ko": "한국어"}
+	"pt": "Português", "nl": "Nederlands", "pl": "Polski", "cs": "Čeština", "tr": "Türkçe", "ru": "Русский", "zh": "中文", "ja": "日本語", "ko": "한국어"}
 
 
 static func t(text: String) -> String:

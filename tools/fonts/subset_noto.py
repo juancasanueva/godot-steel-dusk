@@ -1,10 +1,10 @@
-"""Cuts Noto Sans down to the Chinese, Japanese and Korean characters the game shows.
+"""Cuts Noto Sans down to the Russian, Chinese, Japanese and Korean characters the game shows.
 
 Run it again whenever one of these texts changes in translations/words.csv:
 
-    python tools/fonts/subset_noto.py <folder with NotoSansSC.ttf, NotoSansJP.ttf and NotoSansKR.ttf>
+    python tools/fonts/subset_noto.py <folder with NotoSans.ttf, NotoSansSC.ttf, NotoSansJP.ttf and NotoSansKR.ttf>
 
-The variable fonts are at https://github.com/google/fonts/tree/main/ofl (notosanssc, notosansjp, notosanskr).
+The variable fonts are at https://github.com/google/fonts/tree/main/ofl (notosans, notosanssc, notosansjp, notosanskr).
 Needs fonttools.
 """
 
@@ -17,8 +17,9 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parents[2]
-WEIGHT = 600
-FONTS = {"zh": ("NotoSansSC", "中文"), "ja": ("NotoSansJP", "日本語"), "ko": ("NotoSansKR", "한국어")}  # with the name of the language
+LOOK = {"wght": 600, "wdth": 87.5}
+# With the name of the language.
+FONTS = {"ru": ("NotoSans", "Русский"), "zh": ("NotoSansSC", "中文"), "ja": ("NotoSansJP", "日本語"), "ko": ("NotoSansKR", "한국어")}
 
 
 def _take_line_height(font: TTFont) -> None:
@@ -45,7 +46,7 @@ def main(folder: Path) -> None:
         cutter = Subsetter(options)
         cutter.populate(unicodes=wanted)
         cutter.subset(font)
-        font = instantiateVariableFont(font, {"wght": WEIGHT})
+        font = instantiateVariableFont(font, {axis.axisTag: LOOK[axis.axisTag] for axis in font["fvar"].axes})
         _take_line_height(font)
         target = ROOT / f"assets/fonts/{name}.ttf"
         font.save(target)

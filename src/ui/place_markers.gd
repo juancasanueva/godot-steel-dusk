@@ -13,7 +13,7 @@ var _icons := {}  ## Drawing does not hold on to textures, so they are kept here
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for name_: String in ["attack", "flag", "lock"]:
+	for name_: String in ["attack", "flag", "lock", "shield"]:
 		_icons[name_] = UiStyle.icon(name_)
 
 
@@ -32,8 +32,9 @@ func _choose_names() -> void:
 	for place: Dictionary in map.file.meta.places:
 		var open := map.campaign.can_attack(place.id)
 		var mine := map.campaign.holder(place.id) == map.campaign.side
-		_order.append({"id": place.id, "name": place.name, "open": open, "mine": mine, "chosen": place.id == map.chosen,
-			"rank": 0 if place.id == map.chosen else 1 if open else 2 if mine else 3})
+		var threatened: bool = place.id == map.campaign.threat
+		_order.append({"id": place.id, "name": place.name, "open": open, "threatened": threatened, "mine": mine, "chosen": place.id == map.chosen,
+			"rank": 0 if place.id == map.chosen else 1 if open or threatened else 2 if mine else 3})
 	_order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank)
 	var used: Array[Rect2] = []
 	for entry in _order:
@@ -63,18 +64,19 @@ func _draw_place(entry: Dictionary) -> void:
 	var at := map.screen_of(entry.id)
 	var holder := map.campaign.holder(entry.id)
 	var tone: Color = UnitCatalog.FACTION_COLOURS[holder]
-	var radius := 17.0 if entry.open else 14.0 if entry.mine else 12.0
+	var radius := 17.0 if entry.open or entry.threatened else 14.0 if entry.mine else 12.0
 	if entry.chosen:
 		radius += 3.0
-	if entry.open:
-		var beat := fposmod(_clock * 0.8, 1.0)
-		draw_arc(at, radius + 4.0 + beat * 16.0, 0, TAU, 40, Color(UiStyle.AMBER, (1.0 - beat) * 0.85), 3.0, true)
+	if entry.open or entry.threatened:
+		var beat := fposmod(_clock * (1.3 if entry.threatened else 0.8), 1.0)
+		var alarm: Color = UnitCatalog.FACTION_COLOURS[UnitCatalog.opponent(holder)] if entry.threatened else UiStyle.AMBER
+		draw_arc(at, radius + 4.0 + beat * 16.0, 0, TAU, 40, Color(alarm, (1.0 - beat) * 0.85), 3.0, true)
 	draw_circle(at + Vector2(0, 2), radius + 3.0, Color(UiStyle.INK, 0.7), true, -1.0, true)
 	draw_circle(at, radius, UiStyle.AMBER if entry.open else tone.darkened(0.15 if entry.mine else 0.45), true, -1.0, true)
 	if entry.chosen:
 		draw_arc(at, radius + 3.0, 0, TAU, 40, Color.WHITE, 2.5, true)
 	var half := radius * 0.64
-	var picture: Texture2D = _icons["attack" if entry.open else "flag" if entry.mine else "lock"]
+	var picture: Texture2D = _icons["attack" if entry.open else "shield" if entry.threatened else "flag" if entry.mine else "lock"]
 	draw_texture_rect(picture, Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, UiStyle.INK if entry.open else Color(1, 1, 1, 1.0 if entry.mine else 0.75))
 	if entry.shift == Vector2.INF:
 		return

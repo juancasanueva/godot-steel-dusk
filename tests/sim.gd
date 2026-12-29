@@ -1,5 +1,5 @@
 extends Node3D
-## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds [seed [hour weather]]
+## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds [seed [hour weather [defender]]]
 
 
 func _ready() -> void:
@@ -18,7 +18,7 @@ func _ready() -> void:
 	if args.size() > 4:
 		weather = Weather.new(float(args[3]), args[4], args[4] in ["snow", "blizzard"], int(args[2]))
 		weather.changing = false
-	battle.begin(world, "", 1, audio, weather)
+	battle.begin(world, "", 1, audio, weather, {}, {"defender": args[5] if args.size() > 5 else ""})
 	battle.point_changed.connect(func(point: CapturePoint, change: String) -> void: print("%4d s  %s -> %s" % [battle.clock, point.title, change]))
 	battle.ended.connect(func(winner: String) -> void: print("%4d s  winner %s" % [battle.clock, winner]))
 	var built := {}

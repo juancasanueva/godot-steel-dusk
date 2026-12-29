@@ -131,8 +131,8 @@ static func pause(actions: Dictionary, attribution: String) -> Control:
 	return parts[0]
 
 
-## The end of a battle and what it means for the front line.
-static func finished(battle: Battle, winner: String, campaign: Campaign, actions: Dictionary) -> Control:
+## The end of a battle. `report` is what Campaign.settle() returned.
+static func finished(battle: Battle, winner: String, campaign: Campaign, defending: bool, report: Dictionary, actions: Dictionary) -> Control:
 	var won := winner == battle.player
 	var all := won and campaign.won()
 	var parts := modal("GERMANY IS YOURS" if all else "VICTORY" if won else "DEFEAT", UiStyle.AMBER if won else UiStyle.BAD)
@@ -140,15 +140,10 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, actions
 	column.custom_minimum_size.x = 520
 	var mine: SideState = battle.sides[battle.player]
 	var theirs: SideState = battle.sides[UnitCatalog.opponent(battle.player)]
-	var news := "The front line did not move."
-	if all:
-		news = "The last place has fallen. The campaign is won."
-	elif won:
-		news = "The front line moves. %d of %d places taken." % [campaign.taken(), campaign.ids().size()]
-	for text: String in ["%s %s after %s" % [battle.data.meta.name, "is yours" if won else "was lost", UiStyle.clock(battle.clock)], news]:
-		var line := UiStyle.label(text, 21, UiStyle.MUTED)
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		column.add_child(line)
+	var result := "was lost" if not won else "stays yours" if defending else "is yours"
+	_line(column, "%s %s after %s" % [battle.data.meta.name, result, UiStyle.clock(battle.clock)], UiStyle.MUTED)
+	for news in _news(campaign, all, defending, report):
+		_line(column, news[0], news[1])
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 26)
@@ -162,12 +157,40 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, actions
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 			grid.add_child(cell)
+	if not campaign.veterans.is_empty():
+		_line(column, "These veterans join your next battle:", UiStyle.MUTED)
+		column.add_child(VeteransRow.of(campaign.veterans))
 	if won:
 		button(column, "Continue", actions.leave, true)
+	elif defending or campaign.threat != "":
+		button(column, "Campaign map", actions.leave, true)
 	else:
 		button(column, "Try again", actions.restart, true)
 		button(column, "Campaign map", actions.leave)
 	return parts[0]
+
+
+## What the battle means for the front line, each with its colour.
+static func _news(campaign: Campaign, all: bool, defending: bool, report: Dictionary) -> Array[Array]:
+	var enemy: String = UnitCatalog.FACTION_NAMES[UnitCatalog.opponent(campaign.side)]
+	var out: Array[Array] = []
+	if all:
+		out.append(["The last place has fallen. The campaign is won.", UiStyle.MUTED])
+	elif report.taken != "":
+		out.append(["The front line moves. %d of %d places taken." % [campaign.taken(), campaign.ids().size()], UiStyle.MUTED])
+	elif not defending:
+		out.append(["The front line did not move.", UiStyle.MUTED])
+	if report.lost != "" and not defending:
+		out.append(["Nobody defended %s, and it fell to %s." % [campaign.title(report.lost), enemy], UiStyle.BAD])
+	if report.threat != "":
+		out.append(["%s strikes back and marches on %s." % [enemy, campaign.title(report.threat)], UiStyle.BAD])
+	return out
+
+
+static func _line(column: Container, text: String, colour: Color) -> void:
+	var line := UiStyle.label(text, 21, colour)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(line)
 
 
 static func message(title: String, text: String, back: Callable) -> Control:

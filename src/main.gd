@@ -23,6 +23,7 @@ var _curtain: Curtain
 var _modal: Control
 var _dismiss := Callable()  ## What Escape does to the open panel.
 var _waiting := {}  ## The battle that was left and can be resumed, see BattleSave.
+var _kind := "attack"  ## Or "defend": what the present battle is about.
 var _changing := false  ## True from closing the curtain until the next map is ready.
 
 
@@ -105,8 +106,8 @@ func _clear_world() -> void:
 
 # --- Campaign ---------------------------------------------------------------
 
-## Opens the campaign map. `fresh` names a place that has just been taken, so the player sees the front move.
-func _to_menu(fresh := "") -> void:
+## Opens the campaign map. The places in `fresh` have just changed hands, so the player sees the front move.
+func _to_menu(fresh: Array[String] = []) -> void:
 	if not await _cover("Steel Dusk"):
 		return
 	_close_modal()
@@ -144,9 +145,11 @@ func _change_side(side: String) -> void:
 	menu.refresh(_wish(""))
 
 
-## The place to propose: where a battle waits for this side, or else `other`.
+## The place to propose: where a battle waits for this side, where the enemy attacks, or else `other`.
 func _wish(other: String) -> String:
-	return _waiting.map if _waiting and _waiting.side == campaign.side else other
+	if _waiting and _waiting.side == campaign.side:
+		return _waiting.map
+	return campaign.threat if campaign.threat else other
 
 
 func _ask_restart() -> void:
@@ -162,7 +165,7 @@ func _ask_restart() -> void:
 
 
 func _attack(id: String) -> void:
-	if _changing or not campaign.can_attack(id):
+	if _changing or not campaign.can_fight(id):
 		return
 	var map := MapFile.open(id)
 	if map == null:
@@ -171,11 +174,16 @@ func _attack(id: String) -> void:
 	var start := func() -> void:
 		_close_modal()
 		settings.map = id
-		_enter_battle(map)
+		_enter_battle(map, "defend" if id == campaign.threat else "attack")
+	var price := PackedStringArray()
 	if _waiting:
-		_open(Dialogs.confirm("Start a new battle?", "This gives up the battle for %s that you left." % MapFile.open(_waiting.map).meta.name, "Start new battle", start, _close_modal, "Back"), _close_modal)
-	else:
+		price.append("This gives up the battle for %s that you left." % campaign.title(_waiting.map))
+	if not campaign.threat in ["", id]:
+		price.append("%s is marching on %s. It falls if you fight here first." % [UnitCatalog.FACTION_NAMES[UnitCatalog.opponent(campaign.side)], campaign.title(campaign.threat)])
+	if price.is_empty():
 		start.call()
+	else:
+		_open(Dialogs.confirm("Start a new battle?", " ".join(price), "Start new battle", start, _close_modal, "Back"), _close_modal)
 
 
 func _resume_battle() -> void:
@@ -183,11 +191,11 @@ func _resume_battle() -> void:
 		return
 	for key: String in ["map", "side", "difficulty", "window"]:
 		settings.set(key, _waiting[key])
-	await _enter_battle(MapFile.open(_waiting.map), _waiting)
+	await _enter_battle(MapFile.open(_waiting.map), _waiting.kind, _waiting)
 
 
 func _ask_abandon() -> void:
-	_open(Dialogs.confirm("Give up this battle?", "The front line stays where it is. You can attack again from the beginning.", "Give up",
+	_open(Dialogs.confirm("Give up this battle?", "The front line stays where it is. You can fight it again from the beginning.", "Give up",
 		func() -> void:
 			_close_modal()
 			_forget_battle()
@@ -203,9 +211,10 @@ func _forget_battle() -> void:
 
 
 ## With `saved`, from _keep_battle(), an earlier battle goes on. It opens paused.
-func _enter_battle(map: MapFile, saved := {}) -> void:
+func _enter_battle(map: MapFile, kind := "attack", saved := {}) -> void:
 	if not await _cover(map.meta.name):
 		return
+	_kind = kind
 	menu.queue_free()
 	menu = null
 	board.queue_free()
@@ -229,7 +238,8 @@ func _start_battle(saved := {}) -> void:
 		_forget_battle()
 	battle = Battle.new()
 	_stage.add_child(battle)
-	battle.begin(world, settings.side, settings.difficulty, audio, Weather.expected(settings.map, campaign.taken(), settings.window, randi()), saved.get("battle", {}))
+	battle.begin(world, settings.side, settings.difficulty, audio, Weather.expected(settings.map, campaign.taken(), settings.window, randi()), saved.get("battle", {}),
+		{"defender": settings.side if _kind == "defend" else "", "veterans": campaign.veterans})
 	battle.fx.shake = camera.add_shake
 	weather_view = WeatherView.new()
 	_stage.add_child(weather_view)
@@ -263,7 +273,7 @@ func _keep_battle() -> void:
 		return
 	var rig := camera.rig
 	BattleSave.keep({
-		"map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "battle": battle.to_save(),
+		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "battle": battle.to_save(),
 		"camera": {"focus": rig.focus, "yaw": rig.yaw, "distance": rig.distance, "tilt": rig.tilt},
 	})
 
@@ -302,15 +312,17 @@ func _restart() -> void:
 func _on_ended(winner: String) -> void:
 	var finished := battle
 	var won := winner == battle.player
-	if won:
-		campaign.conquer(settings.map)
+	var report := campaign.settle(settings.map, won, Campaign.STRIKES[settings.difficulty])
+	campaign.keep_veterans(battle.survivors(battle.player))
 	_forget_battle()
 	audio.ui("victory" if won else "defeat", -2.0)
 	await get_tree().create_timer(2.6).timeout
 	if battle != finished or _modal or _changing:
 		return
 	hud.visible = false
-	_open(Dialogs.finished(battle, winner, campaign, {"restart": _restart, "leave": _to_menu.bind(settings.map if won else "")}))
+	var fresh: Array[String] = []
+	fresh.assign([report.taken, report.lost].filter(func(id: String) -> bool: return id != ""))
+	_open(Dialogs.finished(battle, winner, campaign, _kind == "defend", report, {"restart": _restart, "leave": _to_menu.bind(fresh)}))
 
 
 # --- Panels -----------------------------------------------------------------

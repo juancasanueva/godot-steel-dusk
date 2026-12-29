@@ -79,6 +79,22 @@ static func roster(faction: String) -> Array[String]:
 	return out
 
 
+## The vehicles a side starts a battle with: id, rank and dealt. Veterans take the place of the same type, or else of the cheapest.
+static func opening_force(faction: String, veterans: Array = []) -> Array[Dictionary]:
+	var team := roster(faction)
+	var ordinary: Array[String] = [team[2], team[2], team[1], team[1], team[0]]
+	var out: Array[Dictionary] = []
+	for veteran: Dictionary in veterans:
+		out.append(veteran)
+		if veteran.id in ordinary:
+			ordinary.erase(veteran.id)
+		else:
+			ordinary.pop_back()
+	for id in ordinary:
+		out.append({"id": id, "rank": 0, "dealt": 0.0})
+	return out
+
+
 ## Missiles for tanks stay on the ground, SAMs only look up, and autocannons do both.
 static func can_target(weapon: Dictionary, airborne: bool) -> bool:
 	match String(weapon.kind):

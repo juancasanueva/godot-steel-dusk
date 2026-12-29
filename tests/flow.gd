@@ -10,6 +10,12 @@ var failures := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	await _open()
+	await _play()
+	print("flow checked, %d failed" % failures)
+	get_tree().quit(mini(failures, 1))
+
+
+func _play() -> void:
 	_expect(not _shows("Fight again"), "no leftovers of the old menu")
 	_expect(main.board.chosen == "cologne", "BLUE is sent to Cologne first")
 
@@ -101,7 +107,7 @@ func _ready() -> void:
 	_expect(_press("RED"), "the side can be changed")
 	_expect(main.campaign.taken() == 0 and main.board.chosen == "berlin", "RED has a campaign of its own and starts in Berlin")
 	_expect(_press("BLUE"), "and changed back")
-	main.board.present(main.campaign, "cologne")
+	main.board.present(main.campaign, ["cologne"] as Array[String])
 	main.board.present(main.campaign)
 	await get_tree().create_timer(3.0).timeout
 	var lines := main.board._front.get_children().filter(func(node: Node) -> bool: return not node is MeshInstance3D)
@@ -132,8 +138,6 @@ func _ready() -> void:
 		if button.text == "Start over":
 			button.pressed.emit()
 	_expect(main.campaign.taken() == 0, "starting over gives everything back")
-	print("flow checked, %d failed" % failures)
-	get_tree().quit(mini(failures, 1))
 
 
 func _open() -> void:

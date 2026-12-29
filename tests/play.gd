@@ -3,7 +3,7 @@ extends Node
 ##   godot --path . res://tests/play.tscn -- "wait 2; shot menu.png; start; tap own; tap 700 300; shot battle.png"
 ## Steps: wait s | shot file | start | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
-##        map id (for start, wherever the front is) | choose id | take id... | win | lose |
+##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
 ##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius |
 ##        weather hour kind [cold] | turn kind | lightning
 
@@ -103,6 +103,13 @@ func _run(step: PackedStringArray) -> void:
 			main.board.present(main.campaign)
 			main.menu.refresh("")
 			await get_tree().create_timer(0.8).timeout
+		"threaten":
+			main.campaign.threat = step[1]
+			main.board.present(main.campaign)
+			main.menu.refresh(step[1])
+		"veterans":
+			main.campaign.keep_veterans(Array(step.slice(1)).map(func(id: String) -> Dictionary: return {"id": id, "rank": 1 + randi() % 3, "dealt": 1000.0}))
+			main.menu.refresh(main.board.chosen)
 		"win", "lose":
 			main.battle.sides["russia" if (step[0] == "win") == (main.settings.side == "nato") else "nato"].tickets = 0.0
 			await get_tree().create_timer(3.4).timeout

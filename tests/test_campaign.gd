@@ -120,3 +120,128 @@ func test_an_unreadable_save_is_kept_beside_the_new_one() -> void:
 	equal(Campaign.new(LAND, "nato", PATH).taken(), 1, "the new campaign")
 	check(not FileAccess.file_exists(PATH + ".new"), "no half-written file stays behind")
 	DirAccess.remove_absolute(kept)
+
+
+# --- Counter-attacks --------------------------------------------------------
+
+func _two_taken() -> Campaign:
+	var campaign := _fresh()
+	campaign.settle("a", true, 0.0)
+	campaign.settle("b", true, 0.0)
+	return campaign
+
+
+func test_the_enemy_strikes_back_at_a_place_on_the_front() -> void:
+	var campaign := _two_taken()
+	var report := campaign.settle("c", false, 1.0)
+	check(campaign.threat in ["a", "b"], "a taken place beside the enemy is threatened: " + campaign.threat)
+	equal(report.threat, campaign.threat, "the report names it")
+	check(campaign.can_fight(campaign.threat), "it can be defended")
+	check(not campaign.can_attack(campaign.threat), "but that is no attack")
+	equal(Campaign.new(LAND, "nato", PATH).threat, campaign.threat, "the threat survives closing the game")
+
+
+func test_the_place_just_fought_over_is_not_threatened() -> void:
+	for i in 20:
+		var campaign := _fresh()
+		campaign.settle("a", true, 0.0)
+		campaign.settle("b", true, 1.0)
+		equal(campaign.threat, "a", "the other place")
+
+
+func test_a_chance_of_nothing_never_brings_a_counter_attack() -> void:
+	equal(_two_taken().threat, "", "threat")
+
+
+func test_the_enemy_leaves_a_small_foothold_alone() -> void:
+	var campaign := _fresh()
+	campaign.settle("a", true, 1.0)
+	campaign.settle("b", false, 1.0)
+	equal(campaign.threat, "", "with one place taken")
+
+
+func test_places_behind_the_front_are_not_threatened() -> void:
+	var campaign := _two_taken()
+	campaign.settle("d", true, 0.0)
+	campaign.settle("c", false, 1.0)
+	equal(campaign.threat, "b", "only b touches the enemy")
+
+
+func test_a_defended_place_stays_and_the_enemy_rests() -> void:
+	var campaign := _two_taken()
+	campaign.settle("c", false, 1.0)
+	var place := campaign.threat
+	var report := campaign.settle(place, true, 1.0)
+	equal(campaign.holder(place), "nato", "the defended place")
+	equal([campaign.threat, report.taken, report.lost], ["", "", ""], "no new threat, nothing taken or lost")
+
+
+func test_a_lost_defence_gives_the_place_back() -> void:
+	var campaign := _two_taken()
+	campaign.settle("c", false, 1.0)
+	var place := campaign.threat
+	var report := campaign.settle(place, false, 1.0)
+	equal(campaign.holder(place), "russia", "the lost place")
+	equal([campaign.threat, report.lost, campaign.taken()], ["", place, 1], "it is reported, and no other attack follows at once")
+	equal(Campaign.new(LAND, "nato", PATH).taken(), 1, "also after closing the game")
+
+
+func test_a_threatened_place_falls_when_the_player_fights_elsewhere() -> void:
+	var campaign := _two_taken()
+	campaign.settle("c", false, 1.0)
+	var place := campaign.threat
+	var report := campaign.settle("c", true, 1.0)
+	equal(campaign.holder(place), "russia", "the abandoned place")
+	equal([report.taken, report.lost], ["c", place], "report")
+
+
+func test_taking_the_last_place_ends_the_war_whatever_is_threatened() -> void:
+	var campaign := _two_taken()
+	campaign.settle("d", true, 0.0)
+	campaign.settle("c", false, 1.0)
+	campaign.settle("c", true, 1.0)
+	check(campaign.won(), "won")
+	equal(campaign.threat, "", "nobody is left to attack")
+
+
+func test_losing_everything_leaves_a_way_back() -> void:
+	var campaign := _two_taken()
+	for i in 6:
+		campaign.settle(campaign.threat if campaign.threat else "c", false, 1.0)
+		check(not campaign.targets().is_empty(), "something can be attacked after defeat %d" % i)
+
+
+# --- Veterans ---------------------------------------------------------------
+
+func test_the_three_best_survivors_with_a_rank_come_along() -> void:
+	var campaign := _fresh()
+	campaign.keep_veterans([{"id": "fennek", "rank": 1, "dealt": 300.0}, {"id": "m1a2", "rank": 0, "dealt": 200.0},
+		{"id": "leopard2a7", "rank": 3, "dealt": 1600.0}, {"id": "bradley", "rank": 1, "dealt": 500.0}, {"id": "ah64", "rank": 2, "dealt": 800.0}])
+	equal(campaign.veterans.map(func(v: Dictionary) -> String: return v.id), ["leopard2a7", "ah64", "bradley"], "veterans")
+	equal(Campaign.new(LAND, "nato", PATH).veterans, campaign.veterans, "after closing the game")
+	equal(Campaign.new(LAND, "russia", PATH).veterans.size(), 0, "the other side has its own")
+	campaign.reset()
+	equal(Campaign.new(LAND, "nato", PATH).veterans.size(), 0, "after starting over")
+
+
+func test_damaged_veterans_are_ignored() -> void:
+	var campaign := _fresh()
+	campaign.conquer("a")
+	var file := ConfigFile.new()
+	file.load(PATH)
+	file.set_value("veterans", "nato", ["x", {"id": "t90m", "rank": 1, "dealt": 300.0}, {"id": "nothing", "rank": 1, "dealt": 1.0}, {"id": "fennek"}, {"id": "m1a2", "rank": 2, "dealt": 900.0}])
+	file.set_value("threat", "nato", "c")
+	file.save(PATH)
+	var again := Campaign.new(LAND, "nato", PATH)
+	equal(again.veterans.map(func(v: Dictionary) -> String: return v.id), ["m1a2"], "only vehicles of this side with a rank")
+	equal(again.threat, "", "a place that is not held cannot be threatened")
+
+
+func test_veterans_take_the_place_of_ordinary_vehicles() -> void:
+	var ordinary := UnitCatalog.opening_force("nato")
+	equal(ordinary.size(), 5, "opening force")
+	var force := UnitCatalog.opening_force("nato", [{"id": "leopard2a7", "rank": 2, "dealt": 800.0}, {"id": "m1a2", "rank": 1, "dealt": 300.0}])
+	equal(force.size(), 5, "the force does not grow")
+	equal(force.map(func(v: Dictionary) -> String: return v.id), ["leopard2a7", "m1a2", "leopard2a7", "bradley", "bradley"], "the same type first, else the cheapest")
+	equal(force[0].rank, 2, "the veteran keeps its rank")
+	equal(force[2].rank, 0, "the others have none")

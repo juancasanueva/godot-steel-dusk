@@ -59,22 +59,28 @@ func setup() -> void:
 	get_viewport().size_changed.connect(func() -> void: _moved = false)
 
 
-## Shows who holds what. With `fresh` the named place changes hands before the player's eyes.
-func present(state: Campaign, fresh := "") -> void:
+## Shows who holds what. The places in `fresh` change hands before the player's eyes.
+func present(state: Campaign, fresh: Array[String] = []) -> void:
 	campaign = state
 	for id: String in file.meta.pieces:
 		_paint(id)
-	if fresh == "":
-		_front.draw_front(self)
-		return
-	var material: ShaderMaterial = _materials[fresh]
-	material.set_shader_parameter("old_tint", _tint(UnitCatalog.opponent(campaign.side)))
-	material.set_shader_parameter("wave", 0.0)
+	_front.threaten(self, campaign.threat)
 	_front.draw_front(self, fresh)
+	if fresh.is_empty():
+		return
+	for id in fresh:
+		_materials[id].set_shader_parameter("old_tint", _tint(UnitCatalog.opponent(campaign.holder(id))))
+	_spread(fresh, 0.0)
 	_front.fade_to(self, 1.1)
-	await create_tween().tween_method(func(r: float) -> void: material.set_shader_parameter("wave", r), 0.0, 130.0, 2.6) \
+	await create_tween().tween_method(func(r: float) -> void: _spread(fresh, r), 0.0, 130.0, 2.6) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).finished
-	material.set_shader_parameter("wave", 1000.0)
+	_spread(fresh, 1000.0)
+
+
+## How far the new colour has run from the middle of these places.
+func _spread(places: Array[String], reach: float) -> void:
+	for id in places:
+		_materials[id].set_shader_parameter("wave", reach)
 
 
 func choose(id: String) -> void:

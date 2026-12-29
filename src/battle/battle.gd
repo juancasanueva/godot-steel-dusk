@@ -14,6 +14,8 @@ const DEPLOY_DELAY := 1.1
 const HQ_RADIUS := 62.0
 const WRECK_TIME := 38.0
 const SEEN_FOR := 1.6
+const DUG_IN := 2  ## Points that a defender holds from the start.
+const ASSAULT_SUPPLY := 300.0  ## What the attacker brings along in return.
 const FLARES_WORK := 0.28  ## Chance that decoys fool a SAM.
 
 var data: MapData
@@ -42,7 +44,8 @@ var _lines := {}
 
 
 ## With `saved`, from to_save(), an earlier battle goes on. Its map must not have been fought over yet.
-func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null, saved := {}) -> void:
+## `plan` can name a `defender`, who holds the points near its base, and the `veterans` of the player.
+func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null, saved := {}, plan := {}) -> void:
 	world = map_world
 	weather = Weather.from_save(saved.weather) if saved else conditions if conditions else Weather.still()
 	weather.turned.connect(func(kind: String) -> void: notice.emit(Weather.KINDS[kind].news, ""))
@@ -85,17 +88,39 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 		_from_save(saved)
 	else:
 		for side: String in ["nato", "russia"]:
-			_opening_force(side)
+			_opening_force(side, plan.get("veterans", []) if side == player else [])
+		if plan.get("defender", "") != "":
+			_dig_in(plan.defender)
 	if player == "":
 		fog.reveal_all()
 
 
-func _opening_force(side: String) -> void:
-	var roster := UnitCatalog.roster(side)
-	var force: Array[String] = [roster[2], roster[2], roster[1], roster[1], roster[0]]
+func _opening_force(side: String, veterans: Array) -> void:
+	var force := UnitCatalog.opening_force(side, veterans)
 	var slots := navigator.formation(bases[side], force.size(), 15.0)
 	for i in force.size():
-		_spawn(force[i], slots[i])
+		var unit := _spawn(force[i].id, slots[i])
+		unit.rank = force[i].rank
+		unit.dealt = force[i].dealt
+
+
+func _dig_in(side: String) -> void:
+	var order := range(points.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return points[a].position.distance_squared_to(bases[side]) < points[b].position.distance_squared_to(bases[side]))
+	for i: int in order.slice(0, DUG_IN):
+		points[i].from_save({"owner": side, "taking": side, "progress": 1.0})
+		_markers[i].show_state(side, side, 1.0)
+	sides[UnitCatalog.opponent(side)].supply += ASSAULT_SUPPLY
+
+
+## The vehicles of a side that are still there, for Campaign.keep_veterans().
+func survivors(side: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for unit in units:
+		if unit.alive and unit.faction == side:
+			out.append({"id": unit.id, "rank": unit.rank, "dealt": unit.dealt})
+	return out
 
 
 ## Everything needed to go on later. Wrecks, smoke and shots that are about to hit are left out.

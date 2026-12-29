@@ -3,7 +3,7 @@ extends RefCounted
 ## The file of one unfinished battle. It is only read back when it is complete and fits this version of the game.
 
 const PATH := "user://battle.sav"
-const VERSION := 1  ## Raise it when what a battle stores changes. Older files are ignored then.
+const VERSION := 2  ## Raise it when what a battle stores changes. Older files are ignored then.
 const DIGEST := 32
 
 

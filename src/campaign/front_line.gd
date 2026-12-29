@@ -14,11 +14,12 @@ var _line: Node3D
 var _old: Node3D  ## The line that is melting away.
 var _fade: Tween
 var _arrow: MeshInstance3D
+var _threat: MeshInstance3D  ## The arrow of the counter-attack.
 var _views: Array[VehicleView] = []
 
 
-## `still` names a place that counts as enemy ground, to show the front as it was before the last victory.
-func draw_front(map: CampaignMap, still := "") -> void:
+## The places in `still` have just changed hands and are drawn as they were before.
+func draw_front(map: CampaignMap, still: Array[String] = []) -> void:
 	_end_fade()
 	if _line:
 		_line.queue_free()
@@ -31,7 +32,7 @@ func fade_to(map: CampaignMap, wait: float) -> void:
 	_end_fade()
 	var old := _line
 	_old = old
-	var next := _build(map, "")
+	var next := _build(map, [])
 	add_child(next)
 	_line = next
 	_show(next, 0.0)
@@ -60,9 +61,9 @@ func _show(line: Node3D, share: float) -> void:
 			child.scale = Vector3.ONE * maxf(share, 0.02)
 
 
-func _build(map: CampaignMap, still: String) -> Node3D:
+func _build(map: CampaignMap, still: Array[String]) -> Node3D:
 	var root := Node3D.new()
-	var holder := func(id: String) -> String: return UnitCatalog.opponent(map.campaign.side) if id == still else map.campaign.holder(id)
+	var holder := func(id: String) -> String: return UnitCatalog.opponent(map.campaign.holder(id)) if id in still else map.campaign.holder(id)
 	var material := ShaderMaterial.new()
 	material.shader = LINE
 	material.set_shader_parameter("nato", UnitCatalog.FACTION_COLOURS.nato)
@@ -182,9 +183,19 @@ func _process(delta: float) -> void:
 func point_at(map: CampaignMap, id: String) -> void:
 	if _arrow:
 		_arrow.queue_free()
-		_arrow = null
+	_arrow = _arrow_to(map, id, UiStyle.AMBER)
+
+
+## The same for the place that the enemy marches on.
+func threaten(map: CampaignMap, id: String) -> void:
+	if _threat:
+		_threat.queue_free()
+	_threat = _arrow_to(map, id, UnitCatalog.FACTION_COLOURS[UnitCatalog.opponent(map.campaign.side)].lightened(0.15))
+
+
+func _arrow_to(map: CampaignMap, id: String, colour: Color) -> MeshInstance3D:
 	if id == "":
-		return
+		return null
 	var goal: Vector3 = map.spots[id]
 	var gate := Vector3.INF
 	var best := INF
@@ -198,21 +209,23 @@ func point_at(map: CampaignMap, id: String) -> void:
 			best = score
 			gate = middle
 	if gate == Vector3.INF:
-		return
+		return null
 	var way := Vector3(goal.x - gate.x, 0, goal.z - gate.z)
 	var from := gate - way.normalized() * 24.0
 	var to := goal - way.normalized() * 7.5
 	from.y = map.height(from.x, from.z) + 1.5
 	to.y = map.height(to.x, to.z) + 1.8
-	_arrow = MeshInstance3D.new()
-	_arrow.mesh = _arrow_mesh(from, to)
-	_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var arrow := MeshInstance3D.new()
+	arrow.mesh = _arrow_mesh(from, to)
+	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := ShaderMaterial.new()
 	material.shader = ARROW
+	material.set_shader_parameter("colour", colour)
 	material.set_shader_parameter("reach", from.distance_to(to))
-	_arrow.material_override = material
-	add_child(_arrow)
-	create_tween().tween_method(func(v: float) -> void: material.set_shader_parameter("shown", v), 0.0, 1.0, 0.35)
+	arrow.material_override = material
+	add_child(arrow)
+	arrow.create_tween().tween_method(func(v: float) -> void: material.set_shader_parameter("shown", v), 0.0, 1.0, 0.35)
+	return arrow
 
 
 ## A band that leaps over the front in an arc and ends in a point.

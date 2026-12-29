@@ -5,8 +5,13 @@ extends RefCounted
 ## The land comes from the campaign map: `places`, `sides` (fixed holders of the lands around Germany) and `neighbours`.
 
 const PATH := "user://campaign.cfg"
+const STRIKES: Array[float] = [0.25, 0.45, 0.65]  ## Chance of a counter-attack after a battle, for each difficulty.
+const FOOTHOLD := 2  ## The enemy leaves a side alone that holds fewer places.
+const VETERANS := 3
 
 var side: String
+var threat := ""  ## A taken place that the enemy marches on. It falls unless the player defends it in the next battle.
+var veterans: Array[Dictionary] = []  ## Vehicles that join the next battle: id, rank and dealt. The best come first.
 
 var _land: Dictionary
 var _path: String
@@ -28,10 +33,23 @@ func _init(land: Dictionary, player_side: String, path := PATH) -> void:
 		for id: Variant in saved:
 			if id is String and id in _ids and not id in _held:
 				_held.append(id)
+	var marked: Variant = file.get_value("threat", side, "")
+	if marked is String and marked in _exposed():
+		threat = marked
+	var kept: Variant = file.get_value("veterans", side, [])
+	if kept is Array:
+		_choose_veterans(kept)
 
 
 func ids() -> Array[String]:
 	return _ids
+
+
+func title(id: String) -> String:
+	for place: Dictionary in _land.places:
+		if place.id == id:
+			return place.name
+	return id
 
 
 ## "nato", "russia", or an empty string for bystanders.
@@ -43,6 +61,10 @@ func holder(id: String) -> String:
 
 func can_attack(id: String) -> bool:
 	return id in _ids and not id in _held and _beside(id).any(func(other: String) -> bool: return holder(other) == side)
+
+
+func can_fight(id: String) -> bool:
+	return can_attack(id) or (threat != "" and id == threat)
 
 
 func targets() -> Array[String]:
@@ -82,6 +104,50 @@ func conquer(id: String) -> void:
 		_store()
 
 
+## What a finished battle at a place changes, and what the enemy does next. `chance` is that of a counter-attack.
+## Returns the place that was taken, the one that was lost and the one that is threatened now, each empty if there is none.
+func settle(id: String, victory: bool, chance: float) -> Dictionary:
+	var before := threat
+	var out := {"taken": "", "lost": "", "threat": ""}
+	threat = ""
+	if victory and can_attack(id):
+		_held.append(id)
+		out.taken = id
+	if before != "" and not won() and not (victory and id == before):
+		_held.erase(before)
+		out.lost = before
+	# The enemy needs a rest after every counter-attack, and strikes more often when an attack on it has failed.
+	if before == "" and taken() >= FOOTHOLD and randf() < chance * (1.0 if victory else 1.5):
+		var open := _exposed()
+		open.erase(id)
+		if not open.is_empty():
+			threat = open.pick_random()
+			out.threat = threat
+	_store()
+	return out
+
+
+## Taken places that touch enemy ground.
+func _exposed() -> Array[String]:
+	return _held.filter(func(id: String) -> bool: return _beside(id).any(func(other: String) -> bool: return holder(other) == UnitCatalog.opponent(side)))
+
+
+## Picks those who come along to the next battle from the vehicles that survived this one.
+func keep_veterans(survivors: Array) -> void:
+	_choose_veterans(survivors)
+	_store()
+
+
+func _choose_veterans(from: Array) -> void:
+	veterans.clear()
+	for entry: Variant in from:
+		if entry is Dictionary and entry.get("id") is String and entry.get("rank") is int and entry.get("dealt") is float and entry.rank > 0 \
+				and UnitCatalog.UNITS.get(entry.id, {}).get("faction") == side:
+			veterans.append({"id": entry.id, "rank": mini(entry.rank, Ballistics.RANK_DAMAGE.size() - 1), "dealt": entry.dealt})
+	veterans.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dealt > b.dealt if a.rank == b.rank else a.rank > b.rank)
+	veterans = veterans.slice(0, VETERANS)
+
+
 func taken() -> int:
 	return _held.size()
 
@@ -92,14 +158,16 @@ func won() -> bool:
 
 func reset() -> void:
 	_held.clear()
+	threat = ""
+	veterans.clear()
 	_store()
 
 
-## The wish itself when it can be attacked, otherwise a sensible next target. Empty once everything is taken.
+## The wish itself when it can be fought over, otherwise a sensible next target. Empty once everything is taken.
 func suggest(wish: String) -> String:
 	var open := targets()
-	if wish in open or open.is_empty():
-		return wish if wish in open else ""
+	if can_fight(wish) or open.is_empty():
+		return wish if can_fight(wish) else ""
 	if _held.is_empty():
 		return open[0]
 	var last := _spot(_held.back())
@@ -125,6 +193,8 @@ func _store() -> void:
 		DirAccess.copy_absolute(_path, _path + ".damaged")
 		file.clear()
 	file.set_value("campaign", side, _held)
+	file.set_value("threat", side, threat)
+	file.set_value("veterans", side, veterans)
 	# Written beside the old file first, so that a crash or a full disk cannot destroy it.
 	var draft := _path + ".new"
 	var result := file.save(draft)

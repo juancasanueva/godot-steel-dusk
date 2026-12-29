@@ -21,6 +21,7 @@ var _markers: PlaceMarkers
 var _progress: Label
 var _pips: HBoxContainer
 var _over: Button
+var _veterans: VBoxContainer
 var _card: PanelContainer
 var _picture: TextureRect
 var _name: Label
@@ -128,6 +129,8 @@ func _build_campaign(column: Container) -> void:
 	_over.add_theme_font_size_override("font_size", 16)
 	_over.pressed.connect(func() -> void: restart_requested.emit())
 	row.add_child(_over)
+	_veterans = VBoxContainer.new()
+	inside.add_child(_veterans)
 
 
 func _build_card(column: Container) -> void:
@@ -238,6 +241,11 @@ func refresh(wish: String) -> void:
 		pip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pip.add_theme_stylebox_override("panel", UiStyle.box(UnitCatalog.FACTION_COLOURS[campaign.side] if i < campaign.taken() else Color(1, 1, 1, 0.14), 3, Color.TRANSPARENT, 0))
 		_pips.add_child(pip)
+	for row in _veterans.get_children():
+		row.queue_free()
+	_veterans.visible = not campaign.veterans.is_empty()
+	if _veterans.visible:
+		_veterans.add_child(VeteransRow.of(campaign.veterans))
 	_over.visible = campaign.taken() > 0
 	_over.text = "New campaign" if campaign.won() else "Start over"
 	choose(wish if wish in campaign.ids() and campaign.won() else campaign.suggest(wish))
@@ -252,23 +260,24 @@ func choose(id: String) -> void:
 	var place: Dictionary = map.file.meta.places.filter(func(p: Dictionary) -> bool: return p.id == id)[0]
 	_name.text = place.name
 	_about.text = place.subtitle
+	_about.add_theme_color_override("font_color", UiStyle.MUTED)
 	_picture.texture = _picture_of(id)
-	var open := campaign.can_attack(id)
+	var open := campaign.can_fight(id)
 	var mine := campaign.holder(id) == campaign.side
 	var resumes := _resumes(id)
 	_enemy.visible = open and not resumes
 	_start.visible = open
-	_start.text = "Resume battle" if resumes else "Attack"
+	_start.text = "Resume battle" if resumes else "Defend" if id == campaign.threat else "Attack"
 	_abandon.visible = resumes
 	_state.visible = resumes or not open
 	if campaign.won():
 		_state.text = "All of Germany is in your hands."
 		_state.add_theme_color_override("font_color", UiStyle.GOOD)
-	elif mine:
+	elif mine and not open:
 		_state.text = "In your hands."
 		_state.add_theme_color_override("font_color", UiStyle.GOOD)
 	elif not open:
-		_state.text = "Behind the front line. Take %s first." % " or ".join(campaign.way_to(id).map(_title))
+		_state.text = "Behind the front line. Take %s first." % " or ".join(campaign.way_to(id).map(campaign.title))
 		_state.add_theme_color_override("font_color", UiStyle.AMBER)
 	elif resumes:
 		settings.map = id
@@ -279,17 +288,13 @@ func choose(id: String) -> void:
 	else:
 		settings.map = id
 		_show_weather()
+		if id == campaign.threat:
+			_about.text = "%s is attacking. If you fight elsewhere first, this place falls." % UnitCatalog.FACTION_NAMES[UnitCatalog.opponent(campaign.side)]
+			_about.add_theme_color_override("font_color", UiStyle.BAD)
 
 
 func _resumes(id: String) -> bool:
-	return not waiting.is_empty() and waiting.map == id and waiting.side == map.campaign.side and map.campaign.can_attack(id)
-
-
-func _title(id: String) -> String:
-	for place: Dictionary in map.file.meta.places:
-		if place.id == id:
-			return place.name
-	return id
+	return not waiting.is_empty() and waiting.map == id and waiting.side == map.campaign.side and map.campaign.can_fight(id)
 
 
 func _picture_of(id: String) -> Texture2D:

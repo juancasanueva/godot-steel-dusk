@@ -27,8 +27,10 @@ void vertex() {
 		damage = state.g;
 		fallen = state.r;
 		if (state.a < 1.0) {
-			// Cut open so that the player can see what stands behind.
-			VERTEX.y = state.b + min(above, 5.0 + 380.0 * state.a * state.a * state.a);
+			// Cut open so that the player can see what stands behind. A trace of the height above the cut stays:
+			// chimneys, roof boxes and towers would otherwise lie in the plane of the roof and flicker.
+			float cut = 5.0 + 380.0 * state.a * state.a * state.a;
+			VERTEX.y = state.b + min(above, cut) + max(above - cut, 0.0) * 0.01;
 			above = VERTEX.y - state.b;
 		}
 		if (fallen > 0.0) {

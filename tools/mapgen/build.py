@@ -174,6 +174,9 @@ def build(config: dict) -> str:
     bbox = (min(c[1] for c in corners), min(c[0] for c in corners), max(c[1] for c in corners), max(c[0] for c in corners))
 
     data = osm.parse(fetch.fetch_osm(map_id, bbox), forward.transform)
+    wanted, central = config.get("objectives", []), places.places(data, 640 / scale)
+    if missing := places.unknown(central, wanted):
+        sys.exit(f"{map_id}: no place in reach is called {', '.join(missing)}. Check the names under objectives in {CONFIG.name}")
     lc = landcover.build_landcover(data, half, play, kind, seed)
     terrain, level = build_terrain(fetch.fetch_elevation(map_id, bbox), back.transform, half, lc.water,
                                    step=8.0 / scale, smooth={"city": 11.0, "town": 8.0, "fields": 5.0}[kind])
@@ -218,7 +221,7 @@ def build(config: dict) -> str:
     cost, ids = raster.nav_costs(nav, lc, footprints, clearance=1.7 / scale, roomy=4 / scale)
     room = places.Room(nav, cost)
     named = places.places(data, play - 20)
-    goals = places.objectives(places.places(data, 640 / scale), room, config.get("objectives", []),
+    goals = places.objectives(central, room, wanted,
                               lambda x, y: float(terrain.height([x], [y])[0]) + terrain.base, scale)
     taken = {g["name"] for g in goals}
     labels = places.spread([p for p in named if p["name"] not in taken], 62 / scale, 80)

@@ -53,3 +53,11 @@ def test_walls_stop_lamp_light():
     lamps = np.array([[0.0, 0.0]])
     light = light_map(raster, lamps, [box(4, -10, 6, 10)])
     assert at(raster, light, -9, 0)[0] > 4 * max(1, int(at(raster, light, 9, 0)[0]))
+
+
+def test_lamps_at_the_rim_light_the_part_that_is_on_the_map():
+    raster = Raster(64, 128)
+    middle = light_map(raster, np.array([[0.0, 0.0]]), [])
+    rim = light_map(raster, np.array([[63.0, 0.0], [-64.0, 64.0]]), [])
+    assert at(raster, rim, 58, 0)[0] == pytest.approx(int(at(raster, middle, -5, 0)[0]), abs=3)
+    assert at(raster, rim, -61, 61)[0] > 0

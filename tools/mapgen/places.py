@@ -155,6 +155,12 @@ def bases(room: Room, goals: list[dict], scale: float = 1.0) -> list[tuple[float
     return [west[0], east[0]]
 
 
+def unknown(named: list[dict], wanted: list) -> list[str]:
+    """The configured landmarks that are not among the named places."""
+    known = {p["name"] for p in named}
+    return [w for w in wanted if isinstance(w, str) and w not in known]
+
+
 def objectives(named: list[dict], room: Room, wanted: list, elevation, scale: float = 1.0) -> list[dict]:
     """Five capture points: the configured landmarks, or the best named places near an even spread.
 

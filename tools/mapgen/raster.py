@@ -85,26 +85,29 @@ def nav_costs(raster: Raster, lc, footprints: dict, clearance: float = 1.7, room
 def light_map(raster: Raster, lamps: np.ndarray, solid_shapes, radius: float = 19.0) -> np.ndarray:
     """RG bytes: warm lamp light with building shadows, and ambient occlusion near walls."""
     solid = raster.fill(solid_shapes).astype(bool)
-    light = np.zeros((raster.size, raster.size), np.float32)
     r = int(math.ceil(radius / raster.cell))
+    # A margin as wide as a lamp reaches, so that lamps at the rim light the part that is on the map.
+    walls = np.pad(solid, r)
+    light = np.zeros(walls.shape, np.float32)
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
     dist = np.hypot(xx, yy) * raster.cell
     blob = np.clip(1 - (dist / radius) ** 2, 0, 1) ** 2 * (1 / (1 + (dist / 6.0) ** 2)) * 1.15
     steps = np.linspace(0.15, 0.92, 6)
     px, py = raster.pixel(lamps[:, 0], lamps[:, 1])
     for cx, cy in zip(px.astype(int), py.astype(int)):
-        if not (r < cx < raster.size - r - 1 and r < cy < raster.size - r - 1):
+        if not (0 <= cx < raster.size and 0 <= cy < raster.size):
             continue
-        window = solid[cy - r:cy + r + 1, cx - r:cx + r + 1]
+        around = slice(cy, cy + 2 * r + 1), slice(cx, cx + 2 * r + 1)
+        window = walls[around]
         patch = blob
         if window.any() and raster.cell < 1.5:
             clear = np.ones_like(blob, bool)
             for t in steps:
                 clear &= ~window[(yy * t).astype(int) + r, (xx * t).astype(int) + r]
             patch = blob * clear
-        area = light[cy - r:cy + r + 1, cx - r:cx + r + 1]
+        area = light[around]
         area += patch * np.clip(1.35 - area, 0.15, 1)
-    light = gaussian_filter(light, 0.8 / raster.cell)
+    light = gaussian_filter(light[r:-r, r:-r], 0.8 / raster.cell)
     shade = gaussian_filter(solid.astype(np.float32), 2.6 / raster.cell)
     ao = np.clip(1 - shade * 1.15, 0.35, 1)
     out = np.zeros((raster.size, raster.size, 3), np.uint8)

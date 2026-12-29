@@ -42,6 +42,7 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - [x] T12 (S9) First set of small towns, balanced and on the campaign map. Route: inline. Commit: `314d5ce`.
 - [x] T13 (S5) Full code review of `main` and fixes for what it found, on `fix/review-findings`. Route: inline. Commits: `a8250dd`, `b13c45d`, `1a21995`, `823e533`, `4025965`, `7af8a53`, `5b116a8`, `ba92119`, `e462658`, and three follow-ups after the second review.
 - [x] T14 (S5, S9) Even out Leer, Frankfurt and Görlitz. Route: inline. Branch: `fix/map-balance`.
+- [x] T15 (S5, S9) No flickering buildings: draw every wall and roof only once. Route: inline. Branch: `fix/doubled-faces`.
 
 ## Log
 
@@ -81,3 +82,5 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L33 (2026-12-29, user, verbatim): "yes" to evening out the three maps. With the starting sides swapped, the lead moved to the other side, so the cause is the place and not the vehicles. One control point changed in each: Leer has Mennonitenkirche instead of Große Kirche, Frankfurt Schauspiel Frankfurt instead of Gallusanlage, Görlitz Klosterplatz instead of Elisabethplatz.
 - L34 Evidence for T14, unattended battles of 420 s. Before, 16 seeds: Leer NATO ahead by 300 tickets, Frankfurt NATO by 254, Görlitz Russia by 196. After, 24 seeds that were not used for the choice: NATO by 49, Russia by 44, NATO by 16. The other twelve maps, 18 seeds each: between Russia by 102 and NATO by 180 (Friedrichstadt), and both sides win on every map. The three rebuilt maps also have the lamp light at the rim (L29).
 - L35 (2026-12-29, user, verbatim): "yes" to merging `fix/map-balance` (T14: `cda16b4`, `4075081`) into `main` and pushing it.
+- L36 (2026-12-29, user, verbatim): "some of the building have flikering textures, like of there are two textured polygons on the same place"
+- L37 Evidence for T15. Two causes: OpenStreetMap maps many buildings twice (a tower and its base both from the ground up, outlines inside outlines, parts shared by two outlines), and the shader pressed everything above the cut of a cut-open building into one plane. Visible doubled surface in the play area of all maps: about 294,000 m² before, 264 m² after. Same camera, moved by a hair, before and after: the jumping areas are gone in Frankfurt and Dresden. Paths for vehicles are unchanged (2 of 262,144 cells differ, in Wismar), so the balance of T14 holds. 62 Godot tests, 116 pipeline tests and the campaign walk pass.

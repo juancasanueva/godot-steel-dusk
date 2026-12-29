@@ -107,7 +107,7 @@ func _topple(tile: int, index: int, kind: String, push: Vector3) -> void:
 	var start := levels[0].get_instance_transform(index)
 	var axis := Vector3.UP.cross(push).normalized() if push.length() > 0.05 else Vector3.RIGHT
 	_falling.append({"levels": levels, "index": index, "start": start, "axis": axis, "time": 0.0, "falls": FALLS.has(kind),
-		"tint": levels[0].get_instance_custom_data(index), "lamp": kind == "lamp" or kind == "mast"})
+		"tint": levels[0].get_instance_custom_data(index), "lamp": kind == "lamp" or kind == "mast", "tree": kind.begins_with("tree")})
 
 
 func _process(delta: float) -> void:
@@ -120,14 +120,18 @@ func _process(delta: float) -> void:
 		if f.falls:
 			now.basis = Basis(f.axis, t * t * 1.5) * start.basis
 			now.origin = start.origin + Vector3.UP * 0.15 * t
+			if f.tree:
+				# The crown breaks on the ground instead of lying there like a barrel.
+				var flat := smoothstep(0.55, 1.0, t)
+				now.basis = Basis.from_scale(Vector3(1.0 + 0.2 * flat, 1.0 - 0.62 * flat, 1.0 + 0.2 * flat)) * now.basis
 		else:
 			now.basis = start.basis.scaled(Vector3(1.0 + 0.12 * t, 1.0 - 0.66 * t, 1.0 + 0.08 * t))
 		for multi: MultiMesh in f.levels:
 			multi.set_instance_transform(f.index, now)
 			if f.lamp:
 				multi.set_instance_custom_data(f.index, Color(1, 1, 1, 1.0 - t))
-			elif not f.falls:
+			elif f.tree or not f.falls:
 				var tint: Color = f.tint
-				multi.set_instance_custom_data(f.index, tint * (1.0 - 0.45 * t))
+				multi.set_instance_custom_data(f.index, tint * (1.0 - (0.3 if f.tree else 0.45) * t))
 		if t >= 1.0:
 			_falling.remove_at(n)

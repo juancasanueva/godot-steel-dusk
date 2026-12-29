@@ -93,7 +93,7 @@ To add a place:
 2. Build it. The output names the five control points that were found. If one does not suit the battle, list better ones under `objectives`, by their name in OpenStreetMap.
 3. Build the campaign map. The place gets its own territory, and the ones around it shrink.
 
-In a town, both bases are placed so that the control points are equally far away for both sides. To check a new battlefield, run a few unattended battles (see Test).
+In a town, both bases are placed so that the control points are equally far away for both sides. To check a new battlefield, run about 20 unattended battles with different seeds (see Test). Fewer say little, because single battles differ a lot.
 Territories are made of real districts, and each district joins the nearest place, so the front line adapts by itself.
 
 Cities are drawn larger than life so that tanks fit the small streets: 1.4 times wider and 1.2 times taller (`CITY_SCALE` in `tools/mapgen/build.py`). Towns have narrower lanes and lower houses: 1.6 and 1.3 (`TOWN_SCALE`). Fields keep their real size.

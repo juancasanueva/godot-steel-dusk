@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import shapely
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point, Polygon, box
 
 from .ground import triangulate
 from .mesh import MeshBuilder
@@ -20,6 +20,7 @@ M_WALL, M_FLAT, M_TILE, M_TRIM, M_SOLAR, M_METAL, M_GLASS = range(7)
 W_NONE, W_HOME, W_OFFICE, W_GLASS, W_INDUSTRIAL, W_CHURCH = range(6)
 SHOP_FLAG = 8
 FLOOR = 3.2
+SAME_PLANE = 0.08  # Surfaces closer than this are one surface; drawing both would flicker.
 
 HOUSES = {"house", "detached", "semidetached_house", "terrace", "bungalow", "farm", "villa", "cabin", "residential"}
 OFFICES = {"office", "commercial", "retail", "hotel", "government", "public", "bank", "supermarket", "university",
@@ -109,6 +110,53 @@ def _levels(tags, use, area, near) -> float:
     return {"house": 2, "home": 4, "office": 3}.get(use, 3 if area > 150 else 2)
 
 
+def _hosts(outlines: list[Feature], owned: dict[int, list[Feature]]) -> dict[int, int]:
+    """Buildings that stand mostly inside a larger one, share a part with it, or are mapped twice: they belong to it."""
+    shapes = np.array([o.geom for o in outlines], object)
+    if not len(shapes):
+        return {}
+    a, b = shapely.STRtree(shapes).query(shapes, predicate="intersects")
+    a, b = a[a != b], b[a != b]
+    size = shapely.area(shapes)
+    larger = (size[b] > size[a]) | ((size[b] == size[a]) & (b < a))
+    a, b = a[larger], b[larger]
+    inside = shapely.area(shapely.intersection(shapes[a], shapes[b])) > 0.5 * size[a]
+    parts = {i: {id(p) for p in hits} for i, hits in owned.items()}
+    inside |= np.array([not parts.get(i, set()).isdisjoint(parts.get(j, ())) for i, j in zip(a.tolist(), b.tolist())], bool)
+    hosts: dict[int, int] = {}
+    for i, j in zip(a[inside].tolist(), b[inside].tolist()):
+        if i not in hosts or size[j] > size[hosts[i]]:
+            hosts[i] = j
+    for i in hosts:
+        while hosts[i] in hosts:
+            hosts[i] = hosts[hosts[i]]
+    return hosts
+
+
+def _tidy(solids: list[Solid]) -> list[Solid]:
+    """Drop solids that another one of the same building hides, and part roofs that would lie in one plane."""
+    shapes = np.array([s.poly for s in solids], object)
+    gone: set[int] = set()
+    if not len(shapes):
+        return solids
+    a, b = shapely.STRtree(shapes).query(shapes, predicate="intersects")
+    a, b = a[a != b], b[a != b]
+    overlap = shapely.area(shapely.intersection(shapes[a], shapes[b])) > 0.5 * shapely.area(shapes[a])
+    a, b = a[overlap], b[overlap]
+    inside = shapely.covers(shapely.buffer(shapes[b], 0.6, join_style="mitre"), shapes[a])
+    for i, j, within in zip(a.tolist(), b.tolist(), inside.tolist()):
+        s, by = solids[i], solids[j]
+        if j in gone or s.ident != by.ident or by.ground + by.low > s.ground + s.low + 0.1:
+            continue
+        top, eave = s.ground + s.eave + s.roof_h, by.ground + by.eave
+        twin = s.poly.area > 0.9 * by.poly.area and eave > s.ground + s.eave - 0.1 and eave + by.roof_h > top - 0.1
+        if within and (twin or top < eave - 0.1):
+            gone.add(i)
+        elif "flat" not in (s.roof, by.roof) and abs(eave + by.roof_h - top) < 0.1 and s.poly.area < by.poly.area:
+            s.eave += 0.15
+    return [s for k, s in enumerate(solids) if k not in gone]
+
+
 def collect(osm: OsmData, terrain: Terrain, map_id: str, half: float, play: float, landmarks: list[dict], seed: int):
     """Return (solids, footprints) where footprints maps a building id to its outline polygon."""
     rng = random.Random(seed)
@@ -140,17 +188,19 @@ def collect(osm: OsmData, terrain: Terrain, map_id: str, half: float, play: floa
     known = np.array([parse_metres(o.tags.get("building:levels")) or 0 for o in outlines])
     solids: list[Solid] = []
     footprints: dict[int, Polygon] = {}
-    next_id = 1
+    next_id, hosts, idents = 1, _hosts(outlines, owned), {}
     palette, tiles = PALETTES.get(map_id, PALETTES["fulda"]), TILES.get(map_id, TILES["fulda"])
     for i, outline in enumerate(outlines):
         near = [known[j] for j in index.query(outline.geom.buffer(45)) if known[j] > 0]
         median = float(np.median(near)) if near else 0
         inside = outline.geom.representative_point()
         in_play = abs(inside.x) < play - 4 and abs(inside.y) < play - 4 and next_id < 65000
-        ident = 0
+        ident, whole = 0, hosts.get(i, i)
         if in_play:
-            ident, next_id = next_id, next_id + 1
-            footprints[ident] = outline.geom
+            if whole not in idents:
+                idents[whole], next_id = next_id, next_id + 1
+            ident = idents[whole]
+            footprints[ident] = shapely.union(footprints[ident], outline.geom) if ident in footprints else outline.geom
         low, mean = _ground_under(terrain, polygons(outline.geom)[0])
         style_seed = rng.randrange(256)
         base_wall = parse_colour(outline.tags.get("building:colour"))
@@ -191,7 +241,7 @@ def collect(osm: OsmData, terrain: Terrain, map_id: str, half: float, play: floa
                 style = _window_style(use, levels, area, eave, min_h, rng, outline.tags)
                 solids.append(Solid(shapely.orient_polygons(poly), ident, min_h, eave, shape, roof_h, use, wall, roof_col,
                                     style, style_seed, min(low, mean) if mean - low > 3 else low, in_play))
-    return solids, footprints
+    return _tidy(solids), footprints
 
 
 def _window_style(use, levels, area, eave, min_h, rng, tags) -> int:
@@ -266,7 +316,7 @@ class Extruder:
         parapet = self._parapet(s)
         party = self._walls(i, mesh, s, g, parapet, c1)
         if s.roof == "flat":
-            self._flat(mesh, s, g + s.eave, parapet, plain, rng)
+            self._flat(i, mesh, s, g + s.eave, parapet, plain, rng)
             return
         z0 = g + s.eave
         rect = _rect(s.poly)
@@ -275,7 +325,7 @@ class Extruder:
         elif s.roof == "pyramidal" and not s.poly.interiors:
             self._fan(mesh, s, z0, plain)
         elif rect is not None and s.roof in {"gabled", "hipped"}:
-            self._ridge(mesh, s, rect, z0, c1, plain, party)
+            self._ridge(i, mesh, s, rect, z0, plain, party)
         else:
             self._mansard(mesh, s, z0, plain)
         if s.play and s.use in {"house", "home", "any"} and s.poly.area > 60:
@@ -309,13 +359,62 @@ class Extruder:
                     if hidden >= top - 0.1:
                         continue
                 low = bottom if hidden <= bottom else hidden - 0.05
+                claims = self._claims(i, a, b)
                 bays = max(1, round(length / (3.4 if s.style & 7 != W_GLASS else 2.4) / self.stretch)) if length > 2.0 else 0
                 v0 = (low - g - s.low) / storey
                 v1 = (top - g - s.low) / storey
                 style = c1 if bays and (hidden <= bottom + 1 or top - low > 6.5) else (c1[0], c1[1], 0, c1[3])
+                if claims:
+                    self._upright(mesh, a, b, box(0, low, length, top), claims, wall, style, bays / length, (g + s.low, storey))
+                    continue
                 mesh.quad((a[0], low, -a[1]), (b[0], low, -b[1]), (b[0], top, -b[1]), (a[0], top, -a[1]),
                           (out[0], 0, -out[1]), [(0, v0), (bays, v0), (bays, v1), (0, v1)], wall, style)
         return party
+
+    def _top(self, i: int) -> float:
+        s = self.solids[i]
+        return s.ground + s.eave + self._parapet(s)
+
+    def _claims(self, i, a, b) -> list[Polygon]:
+        """What taller neighbours already show in the plane of the wall a-b, in metres along the wall and height."""
+        length = float(np.hypot(*(b - a)))
+        along = (b - a) / length
+        out = np.array([along[1], -along[0]])
+        claims = []
+        for j in self.index.query(shapely.linestrings([a, b]), predicate="dwithin", distance=SAME_PLANE):
+            if j == i or (self._top(j), -j) < (self._top(i), -i):
+                continue
+            other = self.solids[j]
+            bottom = other.ground + other.low - (1.2 if other.low < 0.5 else 0)
+            for ring in [other.poly.exterior, *other.poly.interiors]:
+                pts = np.asarray(ring.coords)[:, :2] - a
+                x, y = pts @ along, pts @ out
+                x0, x1, y0, y1 = x[:-1], x[1:], y[:-1], y[1:]
+                start, end = np.maximum(x0, 0), np.minimum(x1, length)
+                for k in np.flatnonzero(end - start > 0.05):  # Only walls that face the same way run in the same direction.
+                    slope = (y1[k] - y0[k]) / (x1[k] - x0[k])
+                    if abs(slope) > 0.05:
+                        continue
+                    lo, hi = start[k], end[k]
+                    if abs(slope) > 1e-4:  # Lines that cross at a small angle share a plane only near the crossing.
+                        near = sorted(x0[k] + (side * SAME_PLANE - y0[k]) / slope for side in (-1, 1))
+                        lo, hi = max(lo, near[0]), min(hi, near[1])
+                    elif abs(y0[k]) > SAME_PLANE:
+                        continue
+                    if hi - lo > 0.05:
+                        claims.append(box(lo, bottom, hi, self._top(j)))
+        return claims
+
+    @staticmethod
+    def _upright(mesh, a, b, face, claims, colour, c1, bays=0.0, storeys=(0.0, 1.0)) -> None:
+        """A standing face on the line a-b without the claimed parts. `face` is in metres along the line and height."""
+        along = (b - a) / float(np.hypot(*(b - a)))
+        for poly in polygons(face.difference(shapely.union_all(claims))):
+            pts, idx = triangulate(poly)
+            if len(idx):
+                at = a + pts[:, :1] * along
+                uv = np.column_stack([pts[:, 0] * bays, (pts[:, 1] - storeys[0]) / storeys[1]])
+                mesh.add(np.column_stack([at[:, 0], pts[:, 1], -at[:, 1]]), (along[1], 0, along[0]), uv, colour, c1, idx.reshape(-1, 3)[:, ::-1])
 
     def _hidden_up_to(self, i, a, b, out, g) -> float:
         best = -1e9
@@ -350,7 +449,7 @@ class Extruder:
         idx = [v for t in range(1, k - 1) for v in (0, t + 1, t)]
         mesh.add(godot, n, uv, colour, c1, idx)
 
-    def _ridge(self, mesh, s: Solid, rect, z0, c1, plain, party) -> None:
+    def _ridge(self, i, mesh, s: Solid, rect, z0, plain, party) -> None:
         c = rect
         l0, l1 = np.hypot(*(c[1] - c[0])), np.hypot(*(c[2] - c[1]))
         along_first = l0 >= l1
@@ -376,7 +475,11 @@ class Extruder:
         inset = min(span / 2, length / 2 - 0.05) if s.roof == "hipped" else -0.2
         r0, r1 = (c[0] + c[3]) / 2 + axis * inset, (c[1] + c[2]) / 2 - axis * inset
         if s.roof == "gabled":
-            e = [e[0] - axis * 0.2, e[1] + axis * 0.2, e[2] + axis * 0.2, e[3] - axis * 0.2]
+            # In a row the next roof starts where this one ends.
+            ends = [float(((p + q) / 2 - c[0]) @ axis) for p, q in party if abs((q - p) @ across) > 0.7 * np.hypot(*(q - p))]
+            back, front = (0.0 if any(abs(x - at) < 0.5 for x in ends) else 0.2 for at in (0, length))
+            e = [e[0] - axis * back, e[1] + axis * front, e[2] + axis * front, e[3] - axis * back]
+            r0, r1 = r0 + axis * (0.2 - back), r1 - axis * (0.2 - front)
         P = lambda q, z: (q[0], q[1], z)  # noqa: E731
         tile = (*s.top, M_TILE)
         ze = z0 - drop
@@ -388,8 +491,11 @@ class Extruder:
         else:
             wall = (*s.wall, M_WALL)
             m0, m1 = (c[0] + c[3]) / 2, (c[1] + c[2]) / 2
-            self._facet(mesh, [P(c[1], z0), P(c[2], z0), P(m1, z1)], wall, plain)
-            self._facet(mesh, [P(c[3], z0), P(c[0], z0), P(m0, z1)], wall, plain)
+            for a, b, m in ((c[1], c[2], m1), (c[3], c[0], m0)):
+                if claims := self._claims(i, a, b):
+                    self._upright(mesh, a, b, Polygon([(0, z0), (span, z0), (span / 2, z1)]), claims, wall, plain)
+                else:
+                    self._facet(mesh, [P(a, z0), P(b, z0), P(m, z1)], wall, plain)
 
     def _mansard(self, mesh, s: Solid, z0, c1) -> None:
         span = 2 * s.poly.area / s.poly.length
@@ -450,14 +556,19 @@ class Extruder:
                       (dy / n, 0, dx / n), (0, 0), colour, c1)
         mesh.quad(*[(p[0], z + h, -p[1]) for p in corner], (0, 1, 0), (0, 0), colour, c1)
 
-    def _flat(self, mesh, s: Solid, z, parapet, c1, rng) -> None:
-        top = (*s.top, M_FLAT)
+    def _flat(self, i, mesh, s: Solid, z, parapet, c1, rng) -> None:
+        top, area = (*s.top, M_FLAT), s.poly
+        for j in self.index.query(s.poly, predicate="intersects"):
+            other = self.solids[j]
+            if j != i and other.roof == "flat" and other.ground + other.eave - z < 1 and (self._top(j), -j) > (self._top(i), -i):
+                area = area.difference(other.poly)
         if parapet == 0:
-            self._cap(mesh, s.poly, z, top, c1)
+            for poly in polygons(area):
+                self._cap(mesh, poly, z, top, c1)
             return
-        inner = s.poly.buffer(-0.45, join_style="mitre", mitre_limit=2)
+        inner = area.buffer(-0.45, join_style="mitre", mitre_limit=2)
         trim = tuple(int(min(250, c * 0.55 + 118)) for c in s.top)
-        for poly in polygons(s.poly.difference(inner)):
+        for poly in polygons(area.difference(inner)):
             self._cap(mesh, poly, z + parapet, (*trim, M_TRIM), c1)
         for poly in polygons(inner):
             self._cap(mesh, poly, z, top, c1)

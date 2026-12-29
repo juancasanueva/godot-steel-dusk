@@ -281,10 +281,15 @@ def build(config: dict) -> str:
 
 
 def main() -> None:
-    wanted = set(sys.argv[1:])
-    configs = [c for c in json.loads(CONFIG.read_text()) if not wanted or c["id"] in wanted]
+    configs = json.loads(CONFIG.read_text())
+    known = [c["id"] for c in configs]
+    wanted = sys.argv[1:] or known
+    unknown = [name for name in wanted if name not in known]
+    if unknown:
+        sys.exit(f"Unknown map: {', '.join(unknown)}. Known maps: {', '.join(known)}")
     for config in configs:
-        print(build(config), flush=True)
+        if config["id"] in wanted:
+            print(build(config), flush=True)
 
 
 if __name__ == "__main__":

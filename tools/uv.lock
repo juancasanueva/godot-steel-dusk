@@ -350,7 +350,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=10" },
     { name = "pyproj", specifier = ">=3.6" },
     { name = "scipy", specifier = ">=1.13" },
-    { name = "shapely", specifier = ">=2.0.6" },
+    { name = "shapely", specifier = ">=2.1" },
     { name = "tifffile", specifier = ">=2024.1" },
     { name = "zstandard", specifier = ">=0.22" },
 ]

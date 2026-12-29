@@ -3,13 +3,28 @@
 from __future__ import annotations
 
 import json
+import os
 import struct
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
 import zstandard
 
 MAGIC = b"SDM1"
+
+
+def write_whole(path: Path, parts: Iterable[bytes]) -> None:
+    """Write a file in one step: whoever reads it finds the old or the new content, never half of it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    draft = path.with_name(f"{path.name}.{os.getpid()}.part")
+    try:
+        with draft.open("wb") as f:
+            for part in parts:
+                f.write(part)
+        os.replace(draft, path)
+    finally:
+        draft.unlink(missing_ok=True)
 
 
 class Pack:
@@ -30,9 +45,5 @@ class Pack:
 
     def write(self, path: Path) -> int:
         header = json.dumps({**self.meta, "toc": self._toc}, ensure_ascii=False, separators=(",", ":")).encode()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("wb") as f:
-            f.write(MAGIC + struct.pack("<I", len(header)) + header)
-            for blob in self._blobs:
-                f.write(blob)
+        write_whole(path, [MAGIC + struct.pack("<I", len(header)) + header, *self._blobs])
         return path.stat().st_size

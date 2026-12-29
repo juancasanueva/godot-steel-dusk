@@ -12,7 +12,6 @@ from __future__ import annotations
 import io
 import json
 import math
-import urllib.parse
 from pathlib import Path
 
 import numpy as np
@@ -75,9 +74,7 @@ def _features(name: str) -> list[dict]:
 
 
 def _towns() -> list[dict]:
-    query = '[out:json][timeout:120];node[place~"^(city|town)$"](45.5,2.5,56.5,19.5);out;'
-    url = fetch.OVERPASS[0] + "?" + urllib.parse.urlencode({"data": query})
-    return json.loads(fetch.fetch_file(url, "campaign/towns.json").read_bytes())["elements"]
+    return fetch.overpass("campaign", '[out:json][timeout:120];node[place~"^(city|town)$"](45.5,2.5,56.5,19.5);out;')
 
 
 def assign(districts: list[tuple[object, str]], places: list[dict]) -> dict[str, list]:

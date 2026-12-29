@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import http.client
 import io
 import json
 import math
@@ -12,6 +14,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+from .pack import write_whole
 
 CACHE = Path(__file__).resolve().parent.parent / ".cache"
 USER_AGENT = "steel-dusk-mapgen/0.1"
@@ -36,31 +40,39 @@ def _get(url: str, data: bytes | None = None, timeout: int = 240) -> bytes:
         return response.read()
 
 
+def overpass(name: str, query: str) -> list[dict]:
+    """The elements that OpenStreetMap has for a query, for the map or part of the game with this name.
+
+    The answer is stored under the query itself, so that a map that moves or grows is downloaded again.
+    """
+    path = CACHE / name / f"osm-{hashlib.sha256(query.encode()).hexdigest()[:12]}.json"
+    if path.exists():
+        return json.loads(path.read_bytes())["elements"]
+    body = urllib.parse.urlencode({"data": query}).encode()
+    problem = ""
+    for attempt in range(6):
+        host = OVERPASS[attempt % len(OVERPASS)]
+        try:
+            raw = _get(host, body)
+            answer = json.loads(raw)
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            problem = f"{host}: {exc}"
+        else:
+            # A server that runs out of time sends what it has so far and says so in a remark.
+            problem = f"{host}: {answer.get('remark') or 'no elements'}"
+            if answer.get("elements") and not answer.get("remark"):
+                write_whole(path, [raw])
+                return answer["elements"]
+        print(f"  overpass retry after {problem}")
+        time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"No map data for {name}. Last answer from {problem}")
+
+
 def fetch_osm(map_id: str, bbox: tuple[float, float, float, float]) -> list[dict]:
     """Return OSM elements with inline geometry. bbox is south, west, north, east."""
-    path = CACHE / map_id / "osm.json"
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        area = ",".join(f"{v:.6f}" for v in bbox)
-        clauses = "".join(f'nwr["{key}"]({area});' for key in FEATURES)
-        query = f"[out:json][timeout:200][maxsize:1073741824];({clauses});out geom;"
-        body = urllib.parse.urlencode({"data": query}).encode()
-        error: Exception | None = None
-        for attempt in range(6):
-            host = OVERPASS[attempt % len(OVERPASS)]
-            try:
-                raw = _get(host, body)
-                if json.loads(raw).get("elements"):
-                    path.write_bytes(raw)
-                    break
-                error = RuntimeError(f"{host} returned no elements")
-            except Exception as exc:  # noqa: BLE001 - try the next mirror
-                error = exc
-            print(f"  overpass retry after: {error}")
-            time.sleep(5 * (attempt + 1))
-        else:
-            raise RuntimeError(f"Overpass failed for {map_id}: {error}")
-    return json.loads(path.read_bytes())["elements"]
+    area = ",".join(f"{v:.6f}" for v in bbox)
+    clauses = "".join(f'nwr["{key}"]({area});' for key in FEATURES)
+    return overpass(map_id, f"[out:json][timeout:200][maxsize:1073741824];({clauses});out geom;")
 
 
 def _tile(lat: float, lon: float, zoom: int) -> tuple[float, float]:
@@ -81,8 +93,7 @@ def fetch_elevation(map_id: str, bbox: tuple[float, float, float, float], zoom: 
         for x in range(x0, x1 + 1):
             path = CACHE / "terrain" / f"{zoom}_{x}_{y}.png"
             if not path.exists():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(_get(TERRAIN_URL.format(z=zoom, x=x, y=y)))
+                write_whole(path, [_get(TERRAIN_URL.format(z=zoom, x=x, y=y))])
             rgb = np.asarray(Image.open(io.BytesIO(path.read_bytes())).convert("RGB"), dtype=np.float64)
             row.append(rgb[..., 0] * 256.0 + rgb[..., 1] + rgb[..., 2] / 256.0 - 32768.0)
         rows.append(np.hstack(row))
@@ -103,6 +114,5 @@ def fetch_file(url: str, name: str) -> Path:
     """Download once and return the cached file."""
     path = CACHE / name
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(_get(url))
+        write_whole(path, [_get(url)])
     return path

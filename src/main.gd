@@ -350,9 +350,15 @@ func _on_ended(winner: String) -> void:
 	if battle != finished or _modal or _changing:
 		return
 	hud.visible = false
+	_show_result(winner, report, earned)
+
+
+func _show_result(winner: String, report: Dictionary, earned: Array[Dictionary]) -> void:
 	var fresh: Array[String] = []
 	fresh.assign([report.taken, report.lost].filter(func(id: String) -> bool: return id != ""))
-	_open(Dialogs.finished(battle, winner, campaign, _kind, report, earned, {"restart": _restart, "leave": _to_menu.bind(fresh)}))
+	var back := _show_result.bind(winner, report, earned)
+	_open(Dialogs.finished(battle, winner, campaign, _kind, report, earned, {"restart": _restart, "leave": _to_menu.bind(fresh),
+		"report": func() -> void: _open(LedgerView.page(battle, back), back)}))
 
 
 # --- Panels -----------------------------------------------------------------

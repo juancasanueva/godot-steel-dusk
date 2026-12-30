@@ -140,6 +140,7 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 	var parts := modal("GERMANY IS YOURS" if all else "VICTORY" if won else "DEFEAT", UiStyle.AMBER if won else UiStyle.BAD)
 	var column: VBoxContainer = parts[1]
 	column.custom_minimum_size.x = 520
+	column.add_theme_constant_override("separation", 9)
 	var mine: SideState = battle.sides[battle.player]
 	var theirs: SideState = battle.sides[UnitCatalog.opponent(battle.player)]
 	var result := Words.t("%s is yours after %s")
@@ -158,8 +159,8 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 	grid.add_theme_constant_override("h_separation", 26)
 	grid.add_theme_constant_override("v_separation", 4)
 	column.add_child(grid)
-	for row: Array in [["", "You", "Enemy"], ["Vehicles destroyed", mine.kills, theirs.kills], ["Damage dealt", int(mine.damage_dealt), int(theirs.damage_dealt)],
-			["Tickets left", int(mine.tickets), int(theirs.tickets)]]:
+	for row: Array in [["", "You", "Enemy"], ["Vehicles destroyed", mine.kills, theirs.kills], ["Supply spent", int(mine.ledger.total("paid")), int(theirs.ledger.total("paid"))],
+			["Damage dealt", int(mine.ledger.total("dealt")), int(theirs.ledger.total("dealt"))], ["Tickets left", int(mine.tickets), int(theirs.tickets)]]:
 		for i in 3:
 			var cell := UiStyle.label(str(row[i]), 21, UiStyle.TEXT if i == 0 else UnitCatalog.FACTION_COLOURS[battle.player if i == 1 else UnitCatalog.opponent(battle.player)].lightened(0.35),
 				UiStyle.SEMIBOLD if i == 0 else UiStyle.BOLD)
@@ -171,16 +172,16 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 		column.add_child(VeteransRow.of(campaign.veterans))
 	if not medals.is_empty():
 		column.add_child(MedalsView.news(medals))
-	if skirmish:
-		button(column, "Fight again", actions.restart, true)
-		button(column, "Campaign map", actions.leave)
-	elif won:
-		button(column, "Continue", actions.leave, true)
-	elif defending or campaign.threat != "":
-		button(column, "Campaign map", actions.leave, true)
-	else:
-		button(column, "Try again", actions.restart, true)
-		button(column, "Campaign map", actions.leave)
+	var again := skirmish or not (won or defending or campaign.threat != "")
+	if again:
+		button(column, "Fight again" if skirmish else "Try again", actions.restart, true)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	column.add_child(row)
+	button(row, "Battle report", actions.report)
+	button(row, "Campaign map" if again or not won else "Continue", actions.leave, not again)
+	for each: Button in row.get_children():
+		each.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return parts[0]
 
 

@@ -75,8 +75,19 @@ func _play() -> void:
 	main.battle.sides.nato.aces = 1
 	main.battle.sides.nato.helicopters = 3
 	main.battle.sides.nato.kills = 30
+	for side: String in main.battle.sides:
+		for id: String in UnitCatalog.roster(side) + UnitCatalog.defences(side) + UnitCatalog.SUPPORTS.keys():
+			main.battle.sides[side].ledger.buy(id, 1240.0)
+			main.battle.sides[side].ledger.deal(id, 2360.0)
+			main.battle.sides[side].ledger.lose(id)
 	await _finish(true)
 	await _measure("victory")
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		_expect(_press("Battle report"), "the report opens")
+		await _measure(language + ": report")
+		_press("Done")
+		await get_tree().process_frame
 
 
 ## The tools for setting up and the names on the cards, in every language.

@@ -6,7 +6,7 @@ extends Node
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
 ##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
 ##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius |
-##        weather hour kind [cold] | turn kind | lightning | own point [side] | supply side n | card id | hover x y
+##        weather hour kind [cold] | turn kind | lightning | own point [side] | supply side n | card id | hover x y | autopilot
 
 var main: Main
 
@@ -174,6 +174,8 @@ func _run(step: PackedStringArray) -> void:
 			motion.global_position = motion.position
 			Input.parse_input_event(motion)
 			await get_tree().create_timer(0.3).timeout
+		"autopilot":
+			main.battle.commanders.append(Commander.new(main.battle, main.settings.side, 1))
 		"supply":
 			main.battle.sides[step[1]].supply = float(step[2])
 		"tickets":

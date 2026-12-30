@@ -44,6 +44,16 @@ During the battle you can build them around the flags you hold:
 - A gun or a nest takes 15 seconds, sandbags and tank traps take 5. Until then they are weak and of no use, and nothing is refunded.
 - The enemy digs in at its flags too. Flank its guns or shell them.
 
+### After the battle
+
+![The battle report: what both sides bought, and the damage it did](docs/report.jpg)
+
+**Battle report** shows for both sides what everything cost beside the damage that it did, how many there were and how many were lost.
+
+- Damage counts at the price of what it hits. Half the health of a tank for 280 supplies is worth 140.
+- Sandbags count the damage that they keep off your vehicles. Air defence counts the strike when it shoots down the jet.
+- Veterans show a price of 0, because they come for free.
+
 ### Campaign
 
 - BLUE attacks from the west, RED from the east. Each side has its own campaign, and progress is saved after every victory.

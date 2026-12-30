@@ -34,6 +34,7 @@ func _play() -> void:
 	main.battle.sides.nato.tickets = 0.0
 	await _until(func() -> bool: return main._modal != null, "the battle ends")
 	_expect(_shows("VICTORY") and not _shows_part("front line") and not _shows_part("veterans"), "the panel does not speak of the campaign")
+	await _read_the_report()
 	_expect(_press("Fight again"), "the same battle can be fought again")
 	await _until(func() -> bool: return main.battle != null and not main.battle.over and main._modal == null, "it starts again")
 	_expect(main.battle.weather.kind == "blizzard", "in the same weather")
@@ -53,3 +54,30 @@ func _play() -> void:
 	await get_tree().process_frame
 	await _open()
 	_expect(main.settings.skirmish and _shows_part("Battle in progress"), "also after closing the game")
+
+
+## What both sides bought and what it was worth.
+func _read_the_report() -> void:
+	var mine: Ledger = main.battle.sides.russia.ledger
+	var theirs: Ledger = main.battle.sides.nato.ledger
+	_expect(mine.total("paid") > 500.0 and theirs.total("paid") > 500.0, "both sides have paid for their force: %d, %d" % [mine.total("paid"), theirs.total("paid")])
+	_expect(_shows("Supply spent") and _shows("%d" % mine.total("paid")), "the panel tells how much")
+	mine.lose("gun_russia")
+	mine.deal("gun_russia", 200.0)
+	_press("Battle report")
+	await get_tree().process_frame
+	_expect(_shows("Battle report") and not _shows("VICTORY"), "the report opens")
+	var cards: Array = main.find_children("*", "LedgerCard", true, false)
+	var ids: Array = cards.map(func(card: LedgerCard) -> String: return card.id)
+	for side: String in ["nato", "russia"]:
+		_expect((UnitCatalog.roster(side) + UnitCatalog.defences(side)).all(func(id: String) -> bool: return ids.count(id) == 1), "it has every vehicle and defence of %s" % side)
+	_expect(ids.count("barrage") == 2, "and the strikes of both")
+	_expect(cards.all(func(card: LedgerCard) -> bool: return card.entry.paid <= card.top and card.entry.dealt <= card.top), "no bar is too long")
+	_expect(_shows("%d" % mine.total("paid")) and _shows("%d" % theirs.total("dealt")), "it adds everything up")
+	_expect(cards.any(func(card: LedgerCard) -> bool: return card.id == "gun_russia" and card.tooltip_text.begins_with("Anti-tank gun") and card.tooltip_text.contains("1 lost")), "a card tells its name and the losses")
+	_expect(_press("Done") and _shows("VICTORY"), "and leads back")
+	await get_tree().process_frame
+	_press("Battle report")
+	_escape()
+	_expect(_shows("VICTORY"), "Escape as well")
+	await get_tree().process_frame

@@ -146,3 +146,23 @@ func test_battles_saved_before_there_were_missiles_go_on() -> void:
 	battle.supports.tick(0.05)
 	equal(battle.supports._zones.size(), 2, "rings, the old one and the loaded one")
 	finish_strikes(battle)
+
+
+func test_everybody_sees_it_land_but_not_every_bomb() -> void:
+	var battle := make_battle_with_strikes()
+	battle.bases.nato = Vector3(-400, 0, 0)
+	check(not battle._visible_spot(TARGET), "nobody of the player's side sees the spot")
+	battle.burst(TARGET, Supports.BOMB, null, "russia")
+	equal(battle.fx._smoulders.size(), 0, "smoke of a bomb that nobody sees")
+	battle.burst(TARGET, Supports.WARHEAD, null, "russia")
+	equal(battle.fx._smoulders.size(), 1, "smoke of a missile that nobody sees")
+	finish_strikes(battle)
+
+
+func test_explosions_in_the_open_leave_the_houses_alone() -> void:
+	var battle := make_battle_with_strikes()
+	for weapon: Dictionary in [Supports.BOMB, Supports.WARHEAD]:
+		battle.burst(TARGET, weapon, null, "nato")
+	check(battle.world.damage.collapsed.is_empty(), "no house falls")
+	check(battle.world.damage._health.is_empty(), "no house is hit")
+	finish_strikes(battle)

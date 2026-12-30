@@ -32,3 +32,4 @@ What the user agreed to, from the list of open ideas: "Heavier explosions: jets 
 - Checks (2026-12-30): 187 unit tests, 116 pipeline tests, 22 of 22 models, scene tests field, setup, flow, war, skirmish, medals, resume (leer, berlin) and languages in four parts: 0 failed. Air strikes against SAMs as before (18 and 17 of 20 stopped). Exports for Linux, Windows and macOS ran without errors.
 - Risk: none of the high-risk items. The shared explosion and building damage of the other strikes keep their numbers.
 - Next: the user tries it. Merge and push are their decision. Then offer to even out Frankfurt.
+- 2026-12-30: the user chose "Review this change" for 092d865. Native review (resilience and reliability): approved and acknowledged, no blocking finding, two suggestions. Both were gaps in the tests, not bugs: `BuildingDamage.hit` already ignores a spot without a house. Two tests added; each fails when the rule it guards is taken out. Unit tests: 189 passed.

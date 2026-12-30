@@ -118,6 +118,11 @@ func fights() -> bool:
 	return not fixed and not cargo
 
 
+## Whether the enemy gains anything by shooting at it: no obstacle and no truck that has arrived.
+func is_worth_a_shot() -> bool:
+	return not inert and not delivered
+
+
 ## Puts it somewhere else at once, while the battle is being set up.
 func stand(at: Vector3, facing: float) -> void:
 	heading = facing
@@ -185,7 +190,7 @@ func to_save(numbers: Dictionary) -> Dictionary:
 			tasks.append({"order": task.order, "goal": task.goal, "enemy": enemy})
 	return {"id": id, "at": position, "heading": heading, "speed": speed, "health": health, "dealt": dealt, "rank": rank, "hurt_at": _hurt_at,
 		"seen_until": seen_until.duplicate(), "reload": _reload.duplicate(), "turret": view.turret_yaw, "gun": view.gun_pitch,
-		"tasks": tasks, "flight": flight.to_save() if airborne else {}, "revealed": revealed, "building": building}
+		"tasks": tasks, "flight": flight.to_save() if airborne else {}, "revealed": revealed, "building": building, "delivered": delivered}
 
 
 ## Everything but the orders, which may point at units that are not there yet.
@@ -198,6 +203,7 @@ func from_save(saved: Dictionary) -> void:
 	seen_until = saved.seen_until.duplicate()
 	revealed = saved.get("revealed", false)
 	building = saved.get("building", 0.0)
+	delivered = saved.get("delivered", false)
 	if fixed:
 		_show_work()
 	_reload.assign(saved.reload)

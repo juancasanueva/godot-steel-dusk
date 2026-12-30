@@ -300,7 +300,7 @@ func _hunt(unit: Unit) -> void:
 	var best: Unit = null
 	var best_score := 0.0
 	for enemy in _battle.units:
-		if enemy.faction == side or enemy.airborne or enemy.inert or enemy.delivered or not _battle.sees(side, enemy):
+		if enemy.faction == side or enemy.airborne or not enemy.is_worth_a_shot() or not _battle.sees(side, enemy):
 			continue
 		var score: float = _prize(enemy) / (120.0 + unit.position.distance_to(enemy.position))
 		for guard in _battle.units:
@@ -354,7 +354,7 @@ func _choose_point(unit: Unit, load_: Dictionary) -> int:
 func _threat(at: Vector3) -> int:
 	var total := 0
 	for enemy in _battle.units:
-		if enemy.faction != side and not enemy.inert and _battle.sees(side, enemy) and enemy.position.distance_to(at) < 130.0:
+		if enemy.faction != side and enemy.is_worth_a_shot() and _battle.sees(side, enemy) and enemy.position.distance_to(at) < 130.0:
 			total += 1
 	return total
 
@@ -366,11 +366,11 @@ func _missile_target() -> Unit:
 	var best: Unit = null
 	var most := WORTH_A_MISSILE
 	for enemy in _battle.units:
-		if enemy.faction == side or enemy.inert or not _battle.sees(side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(side, "missile", enemy.position) or _ours_near(enemy.position):
+		if enemy.faction == side or not enemy.is_worth_a_shot() or not _battle.sees(side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(side, "missile", enemy.position) or _ours_near(enemy.position):
 			continue
 		var worth := 0.0
 		for other in _battle.units:
-			if other.faction != side and _battle.sees(side, other):
+			if other.faction != side and not other.delivered and _battle.sees(side, other):
 				var gap := other.position.distance_to(enemy.position)
 				var hit := Ballistics.splash(Supports.WARHEAD.damage, gap, Supports.WARHEAD.splash)
 				worth += other.def.cost * minf(hit / other.health, 1.0) * (1.0 if other.fixed else MAY_LEAVE)
@@ -384,11 +384,11 @@ func _support() -> void:
 	var best: Unit = null
 	var crowd := 1
 	for enemy in _battle.units:
-		if enemy.faction == side or enemy.inert or not _battle.sees(side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(side, "airstrike", enemy.position):
+		if enemy.faction == side or not enemy.is_worth_a_shot() or not _battle.sees(side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(side, "airstrike", enemy.position):
 			continue
 		var near := 0
 		for other in _battle.units:
-			if not other.inert and other.position.distance_to(enemy.position) < 34.0:
+			if other.is_worth_a_shot() and other.position.distance_to(enemy.position) < 34.0:
 				near += 1 if other.faction != side else -2
 		if near > crowd:
 			crowd = near

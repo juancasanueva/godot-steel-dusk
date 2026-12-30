@@ -64,7 +64,7 @@ func _remember() -> void:
 	_group = _group.filter(_is_there)
 	_wave = _wave.filter(_is_there)
 	for enemy in _battle.units:
-		if enemy.faction != side and enemy.alive and not enemy.inert and not enemy.delivered and not enemy.airborne and _battle.sees(side, enemy):
+		if enemy.faction != side and enemy.alive and enemy.is_worth_a_shot() and not enemy.airborne and _battle.sees(side, enemy):
 			_known[enemy] = {"at": enemy.position, "time": _battle.clock}
 	for enemy: Variant in _known.keys():
 		if not _is_there(enemy) or (not enemy.fixed and _battle.clock - _known[enemy].time > REMEMBERS):

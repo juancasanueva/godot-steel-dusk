@@ -119,9 +119,7 @@ static func stored(battle: Battle, saved: Dictionary) -> ConvoyMission:
 	out.leaves = saved.leaves
 	out.will = saved.will
 	for unit in battle.units:
-		if unit.cargo and _gap(unit, out.goal.position) < ARRIVED:
-			unit.delivered = true
-		elif unit.cargo:
+		if unit.cargo and not unit.delivered:
 			unit.held = true
 			out.trucks.append(unit)
 			if out.leaves <= 0.0:

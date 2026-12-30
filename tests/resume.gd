@@ -45,7 +45,8 @@ func _ready() -> void:
 	_compare(second.to_save(), before, "battle")
 	_expect(second.world.damage.collapsed == down, "the same buildings are down")
 	_expect(_standing(second) == standing, "the same trees and cars are standing")
-	_expect(second.units.all(func(u: Unit) -> bool: return not u.fixed or second.data.cost_at(u.position) >= Navigator.POSITION), "vehicles still drive around the defences")
+	_expect(second.units.all(func(u: Unit) -> bool: return not u.fixed or (u.building > 0.0 and u.def.has("holds")) or second.data.cost_at(u.position) >= Navigator.POSITION),
+		"vehicles still drive around the defences, but not around tank traps in the making")
 	var dealt: float = second.sides.nato.damage_dealt + second.sides.russia.damage_dealt
 	await _run(second, 120.0)  # a quiet minute happens in any battle
 	_expect(second.over or second.sides.nato.damage_dealt + second.sides.russia.damage_dealt > dealt, "the fight goes on")

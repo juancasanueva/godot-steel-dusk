@@ -339,6 +339,8 @@ func test_a_convoy_goes_on_where_it_stopped() -> void:
 	mission.press()
 	_pass(battle, 0.5)
 	equal([mission.arrived, mission.lost, mission.trucks.size()], [1, 1, 4])
+	var safe: Unit = battle.units.filter(func(unit: Unit) -> bool: return unit.delivered)[0]
+	safe.stand(mission.goal.position + Vector3(0, 0, ConvoyMission.ARRIVED + 15.0), 0.0)
 	var numbers := {}
 	for i in battle.units.size():
 		numbers[battle.units[i]] = i
@@ -359,7 +361,7 @@ func test_a_convoy_goes_on_where_it_stopped() -> void:
 	equal([again.arrived, again.lost, again.trucks.size(), again.state(), again.strength], [1, 1, 4, "halted", 1.3])
 	equal(again.road, mission.road)
 	near(again.left, mission.left, 0.001)
-	equal(other.units.filter(func(unit: Unit) -> bool: return unit.delivered).size(), 1, "the one at the goal is still safe")
+	equal(other.units.filter(func(unit: Unit) -> bool: return unit.delivered).size(), 1, "the one that has arrived is still safe, wherever it was pushed")
 	again.press()
 	var winners := _winners(other)
 	_pass(other, 100.0)
@@ -475,3 +477,31 @@ func test_auto_sets_up_an_attack_for_the_convoy() -> void:
 			check(battle.count(side) >= 5, "%s sets up %d vehicles in %s" % [side, battle.count(side), id])
 			equal(battle.deployment.defences(side), 0, "nobody digs in")
 			finish(battle)
+
+
+func test_nobody_wastes_a_strike_on_trucks_that_have_arrived() -> void:
+	for kind in 2:
+		var battle := _begin("nato", true)
+		var mission := _convoy(battle)
+		for truck: Unit in mission.trucks.slice(0, 5):
+			truck.stand(mission.goal.position, 0.0)
+		_pass(battle, 15.0)
+		equal(mission.arrived, 5)
+		battle.bases.russia = Vector3(400, 0, 0)
+		var tank := battle.spawn("m1a2", mission.goal.position + Vector3(0, 0, 12), 0.0)
+		var trucks := battle.units.filter(func(unit: Unit) -> bool: return unit.delivered)
+		for unit in battle.units:
+			unit.seen_until.russia = Battle.FOR_GOOD if unit.delivered or unit == tank else 0.0
+		battle.sides.russia.supply = 5000.0
+		var commander := _commanders(battle, "russia")[kind]
+		commander._support()
+		equal(battle.supports._zones.size(), 0, "commander %d calls no strike" % kind)
+		equal(commander._missile_target(), null, "and no missile")
+		equal(commander._threat(mission.goal.position), 1, "and is only afraid of the tank next to them")
+		for truck: Unit in trucks:
+			truck.delivered = false
+		equal(commander._threat(mission.goal.position), 6, "unlike others")
+		check(commander._missile_target() != null, "which are worth a missile")
+		commander._support()
+		check(battle.supports._zones.size() > 0, "and a strike")
+		finish_strikes(battle)

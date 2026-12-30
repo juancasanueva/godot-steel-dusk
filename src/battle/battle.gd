@@ -487,7 +487,7 @@ func pick_target(unit: Unit) -> Unit:
 	var best: Unit = null
 	var best_score := INF
 	for enemy in units:
-		if enemy.faction == unit.faction or not enemy.alive or enemy.inert or enemy.delivered or not sees(unit.faction, enemy):
+		if enemy.faction == unit.faction or not enemy.alive or not enemy.is_worth_a_shot() or not sees(unit.faction, enemy):
 			continue
 		var weapon := unit.weapon_for(enemy)
 		if weapon.is_empty():

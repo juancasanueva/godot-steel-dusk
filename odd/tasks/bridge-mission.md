@@ -24,7 +24,7 @@ What the user agreed to: "**Hold the bridge:** keep one crossing until help arri
 - [x] T2 (S4, S9) Commanders and balance. Route: inline. Same commit.
 - [x] T3 (S5) Display and briefing. Route: inline. Commit `feat(ui): show the bridge mission`.
 - [x] T4 (S6, S7) Menu, campaign map, result, medals. Route: inline. Same commit.
-- [ ] T5 (S8) Languages, README, pictures, all tests, exports. Route: inline.
+- [x] T5 (S8) Languages, README, pictures, all tests, exports. Route: inline. Commit `docs: describe the bridge mission`.
 
 ## Log
 
@@ -35,3 +35,5 @@ What the user agreed to: "**Hold the bridge:** keep one crossing until help arri
 - T3, T4 (2026-12-30): goal, countdown and red dots for the waves in place of the tickets, which turn into the time left to take the bridge back; amber ring around the badge in the world, the row of flags and the small map; briefing. A white badge with a bridge marks the places on the campaign map. The card says what the mission is in place of the subtitle, and a skirmish has a second button, because one more row made the menu 710 high (665 is the limit). `tests/bridge.gd` plays all of it.
 - Checks (2026-12-30): 208 unit tests, scene tests bridge, field, setup, flow, war, skirmish, medals, resume (leer, berlin) and languages in five parts: 0 failed.
 - Risk: none of the high-risk items. What a stored battle holds only grows by an optional entry, and battles stored before go on as ordinary ones.
+- T5 (2026-12-30): 16 texts in 13 languages, README section with a picture, Linux, Windows and macOS exported without errors. `tests/bridge.gd` also resumes a battle whose file knows nothing about missions. Native assessment of both commits: medium, `under_budget`, so no review is due.
+- Next: the user tries it (Dresden in the campaign, or **Mission** in a skirmish). Merge and push are their decision.

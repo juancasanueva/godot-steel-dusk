@@ -89,12 +89,28 @@ func _end(victory: bool) -> void:
 func _defend() -> void:
 	main.campaign.settle("leer", true, 0.0)
 	main.campaign.threat = "friedrichstadt"
+	main.campaign._store()
 	main.menu.refresh("friedrichstadt")
 	_expect(main.menu._start.text == "Defend" and not _shows_part("until help arrives"), "defending it is no mission")
 	_press("Defend")
 	await _battle("Friedrichstadt")
 	await _until(func() -> bool: return not main._changing, "the battle opens")
 	_expect(main.battle.mission == null and main._modal == null, "and has no briefing")
+	main._pause()
+	_press("Campaign map")
+	await _menu()
+	# Battles that were stored before there were missions know nothing about them.
+	var old := BattleSave.waiting()
+	old.erase("mission")
+	old.battle.erase("mission")
+	BattleSave.keep(old)
+	main.queue_free()
+	await get_tree().process_frame
+	await _open()
+	_expect(_shows_part("Battle in progress") and _press("Resume battle"), "an older battle can be resumed")
+	await _battle("Friedrichstadt")
+	await _until(func() -> bool: return main._modal != null, "it opens paused")
+	_expect(main.battle.mission == null and _press("Resume"), "and stays an ordinary battle")
 	main._pause()
 	_press("Campaign map")
 	await _menu()

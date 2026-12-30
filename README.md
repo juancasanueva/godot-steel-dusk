@@ -83,6 +83,8 @@ The round buttons call in help from outside the map. Choose a strike, then a pla
 
 ### Missions
 
+![The bridge of Friedrichstadt under attack, with the countdown at the top](docs/mission.jpg)
+
 A small bridge on the campaign map marks a place where the attack is a mission. So far there are two: Friedrichstadt and Dresden.
 
 **Hold the bridge.** Your spearhead has already taken the bridge in the middle of the map. Set up around it and hold it for six minutes until help arrives.

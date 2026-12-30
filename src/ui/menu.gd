@@ -34,6 +34,7 @@ var _about: Label
 var _state: Label
 var _enemy: VBoxContainer
 var _start: Button
+var _mission: Button  ## The other way to fight at a place with a mission, for skirmishes.
 var _abandon: Button
 var _hours: Array[Button] = []
 var _skies: HBoxContainer
@@ -176,12 +177,21 @@ func _build_card(column: Container) -> void:
 	_build_hours()
 	_enemy.add_child(UiStyle.label("Enemy commander", 16, UiStyle.MUTED))
 	Dialogs.choice(_enemy, Settings.DIFFICULTY_NAMES, settings.difficulty, func(i: int) -> void: settings.difficulty = i)
-	_start = Dialogs.button(inside, "Attack", func() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	inside.add_child(row)
+	_start = Dialogs.button(row, "Attack", func() -> void:
 		if _resumes(map.chosen):
 			resume_requested.emit()
 		else:
+			settings.mission = false
 			attack_requested.emit(map.chosen), true)
-	_start.custom_minimum_size.y = 60
+	_mission = Dialogs.button(row, "Mission", func() -> void:
+		settings.mission = true
+		attack_requested.emit(map.chosen), true)
+	for button: Button in [_start, _mission]:
+		button.custom_minimum_size.y = 60
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_abandon = Dialogs.button(inside, "Give up", func() -> void: abandon_requested.emit())
 
 
@@ -306,7 +316,10 @@ func choose(id: String) -> void:
 	var resumes := _resumes(id)
 	_enemy.visible = open and not resumes
 	_start.visible = open
-	_start.text = "Resume battle" if resumes else "Fight" if settings.skirmish else "Defend" if id == campaign.threat else "Attack"
+	var mission := Mission.at(id) != "" and open and not resumes
+	_mission.visible = mission and settings.skirmish
+	mission = mission and not settings.skirmish and id != campaign.threat
+	_start.text = "Resume battle" if resumes else "Fight" if settings.skirmish else "Defend" if id == campaign.threat else "Start mission" if mission else "Attack"
 	_abandon.visible = resumes
 	_state.visible = resumes or not open
 	if campaign.won() and not settings.skirmish:
@@ -318,6 +331,10 @@ func choose(id: String) -> void:
 	elif not open:
 		_state.text = Words.t("Behind the front line. Take %s first.") % Words.t(" or ").join(campaign.way_to(id).map(campaign.title))
 		_state.add_theme_color_override("font_color", UiStyle.AMBER)
+	elif resumes and waiting.battle.get("mission", {}):
+		settings.map = id
+		_state.text = Words.t("Mission in progress. Help arrives in %s.") % UiStyle.clock(ceilf(waiting.battle.mission.left))
+		_state.add_theme_color_override("font_color", UiStyle.AMBER)
 	elif resumes:
 		settings.map = id
 		var sides: Dictionary = waiting.battle.sides
@@ -327,6 +344,9 @@ func choose(id: String) -> void:
 	else:
 		settings.map = id
 		_show_weather()
+		if mission:
+			_about.text = Words.t("Mission: hold %s until help arrives.") % _bridge(id)
+			_about.add_theme_color_override("font_color", UiStyle.AMBER)
 		if id == campaign.threat and not settings.skirmish:
 			_about.text = Words.t("%s is attacking. If you fight elsewhere first, this place falls.") % UnitCatalog.side_name(UnitCatalog.opponent(campaign.side))
 			_about.add_theme_color_override("font_color", UiStyle.BAD)
@@ -336,6 +356,15 @@ func _resumes(id: String) -> bool:
 	if waiting.is_empty() or waiting.map != id or waiting.side != map.campaign.side or (waiting.kind == "skirmish") != settings.skirmish:
 		return false
 	return settings.skirmish or map.campaign.can_fight(id)
+
+
+func _bridge(id: String) -> String:
+	var battlefield := MapFile.open(id)
+	if battlefield:
+		for point: Dictionary in battlefield.meta.objectives:
+			if point.id == Mission.at(id):
+				return point.name
+	return ""
 
 
 ## Null when the map cannot be read.

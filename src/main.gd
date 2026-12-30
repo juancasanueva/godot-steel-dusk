@@ -226,6 +226,7 @@ func _resume_battle() -> void:
 		return
 	for key: String in ["map", "side", "difficulty", "window", "sky"]:
 		settings.set(key, _waiting[key])
+	settings.mission = _waiting.get("mission", false)
 	await _enter_battle(map, _waiting.kind, _waiting)
 
 
@@ -261,6 +262,13 @@ func _enter_battle(map: MapFile, kind := "attack", saved := {}) -> void:
 	_uncover()
 	if saved:
 		_pause()
+	elif battle.mission:
+		_open(Dialogs.briefing(battle, _close_modal), _close_modal)
+
+
+## Attacking some places is a mission, and in a skirmish the player can choose it there.
+func _has_mission() -> bool:
+	return Mission.at(settings.map) != "" and (_kind == "attack" or (_kind == "skirmish" and settings.mission))
 
 
 # --- Battles ----------------------------------------------------------------
@@ -273,8 +281,9 @@ func _start_battle(saved := {}) -> void:
 	_stage.add_child(battle)
 	var skirmish := _kind == "skirmish"
 	var weather := Weather.chosen(settings.sky, settings.window, randi()) if skirmish else Weather.expected(settings.map, campaign.taken(), settings.window, randi())
+	var mission := _has_mission()
 	battle.begin(world, settings.side, settings.difficulty, audio, weather, saved.get("battle", {}),
-		{"defender": settings.side if _kind == "defend" else "", "veterans": [] if skirmish else campaign.veterans})
+		{"defender": settings.side if _kind == "defend" or mission else "", "mission": mission, "veterans": [] if skirmish else campaign.veterans})
 	battle.fx.shake = camera.add_shake
 	weather_view = WeatherView.new()
 	_stage.add_child(weather_view)
@@ -315,7 +324,7 @@ func _keep_battle() -> void:
 		return
 	var rig := camera.rig
 	BattleSave.keep({
-		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "sky": settings.sky, "battle": battle.to_save(), "plan": _plan,
+		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "sky": settings.sky, "mission": settings.mission, "battle": battle.to_save(), "plan": _plan,
 		"camera": {"focus": rig.focus, "yaw": rig.yaw, "distance": rig.distance, "tilt": rig.tilt},
 	})
 

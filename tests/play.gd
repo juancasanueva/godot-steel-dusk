@@ -5,7 +5,7 @@ extends Node
 ## Steps: wait s | shot file | start [kind] | setup [kind] (without starting) | place id place [degrees] | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
 ##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
-##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius |
+##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | left s (of a mission) | crush radius |
 ##        weather hour kind [cold] | turn kind | lightning | own point [side] | supply side n | card id | hover x y | autopilot |
 ##        blast metres place (an explosion with this splash) | frames s (how long they take, with --disable-vsync)
 
@@ -121,7 +121,7 @@ func _run(step: PackedStringArray) -> void:
 			main.campaign.keep_veterans(Array(step.slice(1)).map(func(id: String) -> Dictionary: return {"id": id, "rank": 1 + randi() % 3, "dealt": 1000.0}))
 			main.menu.refresh(main.board.chosen)
 		"win", "lose":
-			main.battle.sides["russia" if (step[0] == "win") == (main.settings.side == "nato") else "nato"].tickets = 0.0
+			main.battle.finish(main.settings.side if step[0] == "win" else UnitCatalog.opponent(main.settings.side))
 			await get_tree().create_timer(3.4).timeout
 		"set":
 			main.settings.set(step[1], str_to_var(step[2]))
@@ -191,6 +191,8 @@ func _run(step: PackedStringArray) -> void:
 			main.battle.commanders.append(Commander.new(main.battle, main.settings.side, 1))
 		"supply":
 			main.battle.sides[step[1]].supply = float(step[2])
+		"left":
+			main.battle.mission.left = float(step[1])
 		"tickets":
 			main.battle.sides[step[1]].tickets = float(step[2])
 		"lens":

@@ -86,6 +86,7 @@ func setup(running: Battle, player: PlayerControl, file: MapFile, camera: RtsCam
 		if unit.faction == control.side and not unit.inert:
 			notify(Words.t("%s ready") % UnitCatalog.title(unit.id), control.side))
 	battle.point_changed.connect(_tell_about_flags)
+	battle.point_changed.connect(_tell_about_the_bridge)
 	battle.started.connect(_start_lessons)
 	if battle.preparing:
 		_show_phase()
@@ -153,6 +154,11 @@ func _tell_about_flags(_point: CapturePoint, change: String) -> void:
 	settings.told_flags = true
 	settings.store()
 	toast("Tap the circle of a flag you hold to build defences there" if DisplayServer.is_touchscreen_available() else "Click the circle of a flag you hold to build defences there", 8.0)
+
+
+func _tell_about_the_bridge(point: CapturePoint, change: String) -> void:
+	if battle.mission and point == battle.mission.goal and change == UnitCatalog.opponent(control.side):
+		toast(Words.t("Take the bridge back within %d seconds!") % roundi(battle.mission.grace), 6.0)
 
 
 func _layout() -> void:

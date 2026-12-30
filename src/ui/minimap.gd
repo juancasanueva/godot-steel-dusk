@@ -60,6 +60,8 @@ func _draw() -> void:
 		var colour: Color = UnitCatalog.FACTION_COLOURS.get(point.owner, Color(0.85, 0.80, 0.95))
 		var at := _place(point.position)
 		draw_circle(at, 9.0, Color(UiStyle.INK, 0.8), true, -1.0, true)
+		if battle.mission and point == battle.mission.goal:
+			draw_arc(at, 10.5, 0, TAU, 28, UiStyle.AMBER, 2.0, true)
 		draw_circle(at, 7.5, colour.darkened(0.1), true, -1.0, true)
 		draw_string(UiStyle.BOLD, at + Vector2(-4, 5), point.id, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 	for unit in battle.units:

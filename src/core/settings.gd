@@ -19,6 +19,7 @@ var map := "berlin"
 var window := Weather.DUSK  ## Time of the attack, one of Weather.WINDOWS.
 var language := ""  ## One of Words.LANGUAGES. Empty until the player chooses one, the device decides then.
 var skirmish := false  ## The menu shows single battles instead of the campaign.
+var mission := false  ## A skirmish at a place with a mission is that mission.
 var sky := "clear"  ## Weather of a skirmish, one of Weather.KINDS.
 var lightning := true  ## Flashes in a thunderstorm.
 
@@ -55,7 +56,7 @@ func store(path := PATH) -> void:
 
 
 func _keys() -> Array[String]:
-	return ["music", "effects", "quality", "edge_scroll", "places", "taught", "told_flags", "side", "difficulty", "map", "window", "skirmish", "sky", "lightning", "language"]
+	return ["music", "effects", "quality", "edge_scroll", "places", "taught", "told_flags", "side", "difficulty", "map", "window", "skirmish", "mission", "sky", "lightning", "language"]
 
 
 func apply(viewport: Viewport, dusk: Dusk) -> void:

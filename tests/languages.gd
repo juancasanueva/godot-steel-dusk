@@ -45,6 +45,10 @@ func _play() -> void:
 		main.settings.skirmish = true
 		main.menu.mode_changed.emit()
 		await _check_height()
+		_pick("dresden")
+		await get_tree().process_frame
+		var buttons: float = (main.menu._start.get_parent() as Control).get_combined_minimum_size().x
+		_expect(main.menu._mission.is_visible_in_tree() and buttons <= MainMenu.WIDTH - 24.0, "both buttons of a place with a mission fit: %d" % buttons)
 		main.settings.skirmish = false
 		main.menu.mode_changed.emit()
 		for ask: Callable in [func() -> void: main._attack("leer"), main._ask_restart, main._ask_abandon, main._open_about, func() -> void: main.menu.medals_requested.emit()]:
@@ -54,6 +58,7 @@ func _play() -> void:
 			await get_tree().process_frame
 	if not wanted.is_empty() and not wanted.has("Français"):
 		return
+	await _brief()
 	_pick("fulda")
 	_press("Defend")
 	await _battle("Trouée de Fulda")
@@ -88,6 +93,32 @@ func _play() -> void:
 		await _measure(language + ": report")
 		_press("Done")
 		await get_tree().process_frame
+
+
+## Everything a mission says, in every language.
+func _brief() -> void:
+	_pick("dresden")
+	_press("Start mission")
+	_press("Start new battle")
+	await _battle("Dresde")
+	await _until(func() -> bool: return main._modal != null, "the briefing opens")
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		main._open(Dialogs.briefing(main.battle, main._close_modal), main._close_modal)
+		await _measure(language + ": briefing")
+	Words.apply("fr")
+	main._close_modal()
+	main.battle.start()
+	var score: ScoreBar = main.hud.find_children("*", "ScoreBar", true, false)[0]
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		for text: String in ["Take the bridge back", "The bridge is under attack", "Hold the bridge until help arrives"]:
+			_expect(score.fitting(Words.t(text)) >= 14, "\"%s\" is easy to read" % Words.t(text))
+	Words.apply("fr")
+	main._pause()
+	_press("Campaign map")
+	await _menu()
+	main._forget_battle()
 
 
 ## The tools for setting up and the names on the cards, in every language.

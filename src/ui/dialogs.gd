@@ -151,6 +151,8 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 	elif defending:
 		result = Words.t("%s stays yours after %s")
 	_line(column, result % [battle.data.meta.name, UiStyle.clock(battle.clock)], UiStyle.MUTED)
+	if battle.mission:
+		_line(column, "The bridge is safe. Help has arrived." if won else Words.t("%s has taken the bridge.") % UnitCatalog.side_name(winner), UiStyle.MUTED)
 	if not skirmish:
 		for news in _news(campaign, all, defending, report):
 			_line(column, news[0], news[1])
@@ -159,8 +161,11 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 	grid.add_theme_constant_override("h_separation", 26)
 	grid.add_theme_constant_override("v_separation", 4)
 	column.add_child(grid)
-	for row: Array in [["", "You", "Enemy"], ["Vehicles destroyed", mine.kills, theirs.kills], ["Supply spent", int(mine.ledger.total("paid")), int(theirs.ledger.total("paid"))],
-			["Damage dealt", int(mine.ledger.total("dealt")), int(theirs.ledger.total("dealt"))], ["Tickets left", int(mine.tickets), int(theirs.tickets)]]:
+	var rows: Array[Array] = [["", "You", "Enemy"], ["Vehicles destroyed", mine.kills, theirs.kills], ["Supply spent", int(mine.ledger.total("paid")), int(theirs.ledger.total("paid"))],
+			["Damage dealt", int(mine.ledger.total("dealt")), int(theirs.ledger.total("dealt"))]]
+	if not battle.mission:
+		rows.append(["Tickets left", int(mine.tickets), int(theirs.tickets)])
+	for row in rows:
 		for i in 3:
 			var cell := UiStyle.label(str(row[i]), 21, UiStyle.TEXT if i == 0 else UnitCatalog.FACTION_COLOURS[battle.player if i == 1 else UnitCatalog.opponent(battle.player)].lightened(0.35),
 				UiStyle.SEMIBOLD if i == 0 else UiStyle.BOLD)
@@ -208,6 +213,16 @@ static func _line(column: Container, text: String, colour: Color) -> void:
 	column.add_child(line)
 
 
+## What a mission is about, before the player sets up.
+static func briefing(battle: Battle, act: Callable) -> Control:
+	var enemy: String = UnitCatalog.side_name(UnitCatalog.opponent(battle.mission.side))
+	var parts := modal("Hold the bridge")
+	_note(parts[1], Words.t("Your spearhead has taken %s. Hold it for %d minutes until help arrives.") % [battle.mission.goal.title, roundi(Mission.TIME / 60.0)], UiStyle.TEXT)
+	_note(parts[1], Words.t("%s attacks in waves. If it keeps the bridge for %d seconds, the battle is lost. Other flags bring supply, but only the bridge counts.") % [enemy, roundi(Mission.GRACE)])
+	button(parts[1], "Set up your force", act, true)
+	return parts[0]
+
+
 static func message(title: String, text: String, act: Callable, label := "Back") -> Control:
 	var parts := modal(title)
 	_note(parts[1], text)
@@ -215,8 +230,8 @@ static func message(title: String, text: String, act: Callable, label := "Back")
 	return parts[0]
 
 
-static func _note(column: Container, text: String) -> void:
-	var line := UiStyle.label(text, 21, UiStyle.MUTED)
+static func _note(column: Container, text: String, colour := UiStyle.MUTED) -> void:
+	var line := UiStyle.label(text, 21, colour)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(line)

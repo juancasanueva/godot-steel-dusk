@@ -151,12 +151,15 @@ func _draw_points() -> void:
 			continue
 		var neutral := Color(0.62, 0.56, 0.74)
 		var colour: Color = UnitCatalog.FACTION_COLOURS.get(point.owner, neutral)
-		draw_circle(at + Vector2(0, 2), 25.0, Color(UiStyle.INK, 0.6), true, -1.0, true)
+		var wanted := battle.mission != null and point == battle.mission.goal
+		draw_circle(at + Vector2(0, 2), 30.0 if wanted else 25.0, Color(UiStyle.INK, 0.6), true, -1.0, true)
+		if wanted:
+			draw_arc(at, 27.5, 0, TAU, 40, UiStyle.AMBER, 3.0, true)
 		draw_circle(at, 21.0, colour.darkened(0.18), true, -1.0, true)
 		if point.taking != "" and point.progress > 0.0:
 			draw_arc(at, 22.5, -PI / 2, -PI / 2 + TAU * point.progress, 40, UnitCatalog.FACTION_COLOURS[point.taking].lightened(0.25), 4.0, true)
 		if point.contested:
-			draw_arc(at, 27.5, 0, TAU, 40, Color(UiStyle.AMBER, 0.5 + 0.5 * sin(battle.clock * 7.0)), 2.5, true)
+			draw_arc(at, 33.0 if wanted else 27.5, 0, TAU, 40, Color(UiStyle.AMBER, 0.5 + 0.5 * sin(battle.clock * 7.0)), 2.5, true)
 		_centred(at + Vector2(0, 9), point.id, 26, Color.WHITE, UiStyle.BOLD)
 		if control and point.belongs_to(control.side) and not point.contested and not battle.preparing:
 			_plus(at + Vector2(18, -17), control.site == point)

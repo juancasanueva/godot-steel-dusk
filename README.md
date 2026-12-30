@@ -81,9 +81,21 @@ The round buttons call in help from outside the map. Choose a strike, then a pla
 - Drag the map to move it, and pinch or scroll to zoom.
 - The game speaks the language of the device, or English when it has no translation for it. The flag in the menu opens all of them: English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Czech, Turkish, Russian, Chinese, Japanese and Korean.
 
+### Missions
+
+A small bridge on the campaign map marks a place where the attack is a mission. So far there are two: Friedrichstadt and Dresden.
+
+**Hold the bridge.** Your spearhead has already taken the bridge in the middle of the map. Set up around it and hold it for six minutes until help arrives.
+
+- Tickets do not count. Other flags bring supply, but only the bridge decides.
+- The enemy comes in waves. Red dots on the countdown show when it gets reinforcements.
+- When the bridge falls you have 45 seconds to take it back. When you do, the 45 seconds start anew.
+- If the time is up while the bridge is not yours, help cannot cross: take it back to win.
+- A counter-attack on one of these places is an ordinary battle.
+
 ### Skirmish
 
-**Skirmish** at the top of the menu opens every place. Choose side, hour, weather and enemy commander. The campaign and the veterans stay as they are.
+**Skirmish** at the top of the menu opens every place. Choose side, hour, weather and enemy commander. At a place with a mission you choose between an ordinary battle (**Fight**) and the **Mission**. The campaign and the veterans stay as they are.
 
 ### Medals
 
@@ -204,6 +216,7 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/setup.tscn     
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/field.tscn           # building at a flag during the battle
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/war.tscn             # counter-attacks and veterans
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/skirmish.tscn        # skirmishes
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/bridge.tscn          # the bridge mission
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/medals.tscn          # medals
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/languages.tscn       # every panel in every language on a phone
 godot --headless --path . res://tests/resume.tscn -- berlin                         # stores a battle and compares it after loading: map
@@ -212,6 +225,7 @@ python3 tools/models/check_vehicles.py                                          
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7       # unattended battle: map, seconds, seed
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7 0 fog # the same at midnight in fog
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 900 7 19.5 clear nato # the same, defended by BLUE
+godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- dresden 520 7 19 clear nato 1 # the mission, held by BLUE, against an average enemy
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```
 

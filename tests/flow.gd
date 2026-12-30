@@ -285,7 +285,10 @@ func _escape() -> void:
 
 
 func _finish(victory: bool) -> void:
-	main.battle.sides["russia" if victory else "nato"].tickets = 0.0
+	if main.battle.mission:
+		main.battle.finish("nato" if victory else "russia")
+	else:
+		main.battle.sides["russia" if victory else "nato"].tickets = 0.0
 	await _until(func() -> bool: return main._modal != null, "the battle ends")
 
 

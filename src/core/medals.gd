@@ -73,7 +73,7 @@ func earned() -> int:
 static func facts(battle: Battle, winner: String, kind: String, settings: Settings, campaign: Campaign, report: Dictionary) -> Dictionary:
 	var mine: SideState = battle.sides[battle.player]
 	return {"victory": winner == battle.player, "kind": kind, "place": settings.map, "side": battle.player, "difficulty": settings.difficulty,
-		"clock": battle.clock, "tickets": mine.tickets, "points": battle.held_points()[battle.player], "kills": mine.kills, "losses": mine.losses,
+		"clock": battle.clock, "tickets": SideState.START_TICKETS if battle.mission else mine.tickets, "points": battle.held_points()[battle.player], "kills": mine.kills, "losses": mine.losses,
 		"helicopters": mine.helicopters, "aces": mine.aces, "taken": report.taken != "", "won": report.taken != "" and campaign.won(),
 		"night": battle.weather.darkness() > 0.5, "gale": battle.weather.kind in ["storm", "blizzard"]}
 

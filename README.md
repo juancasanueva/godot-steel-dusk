@@ -60,6 +60,20 @@ The round buttons call in help from outside the map. Choose a strike, then a pla
 - Both sides see where a missile will land, and an inner ring closes as it comes down. Drive out of the circle in time. Guns cannot.
 - The enemy saves its missiles for guns and parked groups, so spread out what you leave behind.
 
+### The enemy commander
+
+| Commander | Supply | Plays like this |
+|-----------|--------|-----------------|
+| Recruit | 3/4 of yours | Attacks everywhere at once, never repairs and does not see missiles coming |
+| Veteran | as much as you | The same, but saves its damaged vehicles and strikes more often |
+| Ace | 1.6 times yours | Plans every attack |
+
+Guns at your flags alone do not stop **Ace**. It gathers a group out of their reach, looks with a drone, and lets howitzers and strikes wear them down before everything attacks at once. To beat it:
+
+- Shoot down its drones. Howitzers hit nothing that nobody sees, so keep a SAM near your guns.
+- Hunt the howitzers behind the group with helicopters or an air strike.
+- Hit the group while it gathers, before it comes for you.
+
 ### After the battle
 
 ![The battle report: what both sides bought, and the damage it did](docs/report.jpg)
@@ -228,6 +242,7 @@ godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7   
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7 0 fog # the same at midnight in fog
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 900 7 19.5 clear nato # the same, defended by BLUE
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- dresden 520 7 19 clear nato 1 # the mission, held by BLUE, against an average enemy
+godot --headless --fixed-fps 20 --path . res://tests/duel.tscn -- fulda 7 nato 2     # a player who digs in at three flags against Ace: map, seed, side of the player, level
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```
 

@@ -22,7 +22,7 @@ func _ready() -> void:
 	battle.begin(world, "", 1, audio, weather, {}, {"defender": args[5] if args.size() > 5 else "", "mission": args.size() > 6})
 	if args.size() > 6:
 		var enemy := UnitCatalog.opponent(args[5])
-		battle.commanders[0 if enemy == "nato" else 1] = Commander.new(battle, enemy, int(args[6]))
+		battle.commanders[0 if enemy == "nato" else 1] = battle.commander(enemy, int(args[6]))
 		if args.size() > 7:
 			battle.mission.strength = float(args[7])
 	battle.point_changed.connect(func(point: CapturePoint, change: String) -> void: print("%4d s  %s -> %s" % [battle.clock, point.title, change]))

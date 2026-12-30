@@ -3,6 +3,7 @@ extends Node3D
 ## Off-map help: recon drone, artillery barrage, air strike and missile.
 
 const DRONE_TIME := 25.0
+const DRONE_SPEED := 95.0
 const JET_SPEED := 250.0
 const JET_HEIGHT := 62.0
 const SAFE_RADIUS := 130.0  ## Bombs and shells may not be called this close to the enemy headquarters.
@@ -264,7 +265,7 @@ func _patrol(drone: Flyer, delta: float) -> bool:
 	var view := drone.view
 	var post := drone.goal + Vector3(cos(drone.angle) * 34.0, 46.0, sin(drone.angle) * 34.0)
 	var before := view.position
-	view.position = view.position.move_toward(post, delta * 95.0)
+	view.position = view.position.move_toward(post, delta * DRONE_SPEED)
 	var way: Vector3 = view.position - before
 	if Vector2(way.x, way.z).length() > 0.01:
 		view.rotation.y = lerp_angle(view.rotation.y, atan2(-way.x, -way.z), delta * 4.0)

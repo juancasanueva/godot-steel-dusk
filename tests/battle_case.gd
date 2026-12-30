@@ -52,11 +52,12 @@ func _battle_on(data: MapData, west: Vector3, east: Vector3, spots: Array) -> Ba
 	return battle
 
 
-## A battle that can call in strikes, without anything to see or hear.
-func make_battle_with_strikes() -> Battle:
-	var battle := make_battle()
+## A battle that can call in strikes, without anything to see or hear. On a map of the game when it gets the name of one.
+func make_battle_with_strikes(map := "") -> Battle:
+	var battle := make_battle() if map == "" else make_battle_at(map)
 	battle.start()
-	battle.bases.russia = Vector3(400, 0, 0)
+	if map == "":
+		battle.bases.russia = Vector3(400, 0, 0)
 	battle.sound = AudioBank.new()
 	battle.fx = Fx.new()
 	battle.fx.data = battle.data

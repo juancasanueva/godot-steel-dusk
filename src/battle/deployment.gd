@@ -419,6 +419,12 @@ func knows_road(side: String, flag: CapturePoint) -> bool:
 	return _routes.has(key)
 
 
+## The road of a side to a flag, seen from the flag, or nothing as long as the search for it goes on.
+func road(side: String, flag: CapturePoint) -> PackedVector3Array:
+	var rival := UnitCatalog.opponent(side)
+	return _way_to(rival, flag) if knows_road(rival, flag) else PackedVector3Array()
+
+
 ## Builds something around a flag during the battle. The search for a good place takes a few frames, see tick().
 func dig_in(id: String, side: String, flag: CapturePoint) -> void:
 	if UnitCatalog.UNITS[id].get("inert", false):

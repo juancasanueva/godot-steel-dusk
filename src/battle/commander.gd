@@ -1,12 +1,13 @@
 class_name Commander
 extends RefCounted
 ## Plays one side: buys vehicles, sends groups to points, digs in at its flags, calls support and pulls damaged vehicles back.
+## The highest level is played by Ace, which attacks in another way.
 
 ## `supports` and `missiles` are the chances that it uses a target for a strike when it thinks. It even saves up for missiles.
 const LEVELS := [
 	{"think": 4.0, "income": 0.75, "retreat": false, "supports": 0.15, "missiles": 0.02, "digs": 0.1},
 	{"think": 2.4, "income": 1.0, "retreat": true, "supports": 0.5, "missiles": 0.25, "digs": 0.2},
-	{"think": 1.4, "income": 1.3, "retreat": true, "supports": 1.0, "missiles": 0.9, "digs": 0.3},
+	{"think": 1.4, "income": 1.6, "retreat": true, "supports": 1.0, "missiles": 0.9, "digs": 0.45},
 ]
 const MIX := {"scout": 1.0, "ifv": 3.0, "mbt": 5.0, "heavy": 2.6, "artillery": 1.6, "sam": 0.35, "helicopter": 1.8}
 const WORKS := ["gun", "gun", "gun", "nest", "traps"]  ## One of these at random when it digs in.
@@ -102,16 +103,20 @@ func _next_purchase() -> String:
 	var best_need := -INF
 	for id in UnitCatalog.roster(side):
 		var role: String = UnitCatalog.UNITS[id].role
-		var want: float = MIX[role]
-		if role == "sam":
-			want += rivals.get("helicopter", 0) * 2.4
-		elif role == "helicopter":
-			want /= 1.0 + rivals.get("sam", 0) * 1.3
-		var need: float = want / (have.get(role, 0) + 0.7) * randf_range(0.7, 1.3)
+		var need: float = _want(role, rivals) / (have.get(role, 0) + 0.7) * randf_range(0.7, 1.3)
 		if need > best_need:
 			best_need = need
 			best = id
 	return best
+
+
+## How much it wants vehicles of this kind, compared with the others. `rivals` counts what the enemy has.
+func _want(role: String, rivals: Dictionary) -> float:
+	if role == "sam":
+		return MIX.sam + rivals.get("helicopter", 0) * 2.4
+	if role == "helicopter":
+		return MIX.helicopter / (1.0 + rivals.get("sam", 0) * 1.3)
+	return MIX[role]
 
 
 ## Returns false as long as it has to wait for supply or for a look at the map.
@@ -125,17 +130,26 @@ func _dig_in(id: String) -> bool:
 	return true
 
 
+## Its defences at a flag.
+func _works(flag: CapturePoint) -> Array[Unit]:
+	return _battle.units.filter(func(unit: Unit) -> bool: return unit.fixed and unit.faction == side and unit.position.distance_to(flag.position) < Deployment.FIELD + 10.0)
+
+
+## Vehicles that it wants to have before it digs in.
+func _enough() -> int:
+	return ENOUGH_VEHICLES
+
+
 ## The held flag closest to the enemy that is quiet and has few defences, or null.
 func _flag_to_hold() -> CapturePoint:
-	if _battle.count(side) < ENOUGH_VEHICLES:
+	if _battle.count(side) < _enough():
 		return null
 	var best: CapturePoint = null
 	var rival: Vector3 = _battle.bases[UnitCatalog.opponent(side)]
 	for flag in _battle.points:
 		if _battle.deployment.closed(side, flag) != "" or _threat(flag.position) > 0:
 			continue
-		var works := _battle.units.filter(func(unit: Unit) -> bool: return unit.fixed and unit.faction == side and unit.position.distance_to(flag.position) < Deployment.FIELD + 10.0)
-		if works.size() < WORKS_AT_A_FLAG and (best == null or flag.position.distance_squared_to(rival) < best.position.distance_squared_to(rival)):
+		if _works(flag).size() < WORKS_AT_A_FLAG and (best == null or flag.position.distance_squared_to(rival) < best.position.distance_squared_to(rival)):
 			best = flag
 	return best
 
@@ -147,11 +161,7 @@ func _command() -> void:
 		if unit.faction != side or unit.fixed:
 			continue
 		var key := unit.get_instance_id()
-		if _level.retreat and unit.health < unit.max_health * (0.45 if unit.airborne else 0.28) and not _battle.is_friendly_ground(unit):
-			_missions.erase(key)
-			unit.command_move(_battle.navigator.formation(_battle.bases[side], 9, 13.0)[randi() % 9])
-			continue
-		if unit.health < unit.max_health * 0.7 and _battle.is_friendly_ground(unit) and unit.target == null and _level.retreat:
+		if _rests(unit):
 			continue
 		if unit.airborne:
 			_hunt(unit)
@@ -169,12 +179,28 @@ func _command() -> void:
 		if _missions.get(at, -1) == pick and unit.position.distance_to(_battle.points[pick].position) < CapturePoint.RADIUS:
 			continue
 		_missions[at] = pick
-		var goal := _battle.points[pick].position
-		if unit.def.role in ["artillery", "sam"]:
-			var behind := 210.0 if unit.def.role == "artillery" else 75.0
-			goal = goal.lerp(_battle.bases[side], clampf(behind / maxf(goal.distance_to(_battle.bases[side]), 1.0), 0.0, 1.0))
-		var slots := _battle.navigator.formation(goal, 8, 12.0)
+		var slots := _battle.navigator.formation(_post(unit, _battle.points[pick].position), 8, 12.0)
 		unit.command_move(slots[load_[pick] % slots.size()], unit.def.role != "scout")
+
+
+## Sends a damaged vehicle back, and leaves it alone while it is repaired.
+func _rests(unit: Unit) -> bool:
+	if not _level.retreat:
+		return false
+	var safe := _battle.is_friendly_ground(unit)
+	if unit.health < unit.max_health * (0.45 if unit.airborne else 0.28) and not safe:
+		_missions.erase(unit.get_instance_id())
+		unit.command_move(_battle.navigator.formation(_battle.bases[side], 9, 13.0)[randi() % 9])
+		return true
+	return unit.health < unit.max_health * 0.7 and safe and unit.target == null
+
+
+## Where a vehicle fights for a place. Howitzers and air defences stay behind.
+func _post(unit: Unit, at: Vector3) -> Vector3:
+	if not unit.def.role in ["artillery", "sam"]:
+		return at
+	var behind := 210.0 if unit.def.role == "artillery" else 75.0
+	return at.lerp(_battle.bases[side], clampf(behind / maxf(at.distance_to(_battle.bases[side]), 1.0), 0.0, 1.0))
 
 
 ## Whether a missile of either side is about to hit this place.

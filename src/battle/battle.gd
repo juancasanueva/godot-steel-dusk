@@ -96,7 +96,7 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 		_markers.append(marker)
 	for side: String in ["nato", "russia"]:
 		if side != player:
-			commanders.append(Commander.new(self, side, difficulty))
+			commanders.append(commander(side, difficulty))
 	deployment = Deployment.new(self)
 	if saved:
 		_from_save(saved)
@@ -115,6 +115,10 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 			_welcome(plan.get("veterans", []))
 	if player == "":
 		fog.reveal_all()
+
+
+func commander(side: String, level: int) -> Commander:
+	return Ace.new(self, side) if level == 2 else Commander.new(self, side, level)
 
 
 func _welcome(veterans: Array) -> void:

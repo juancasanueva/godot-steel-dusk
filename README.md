@@ -44,6 +44,22 @@ During the battle you can build them around the flags you hold:
 - A gun or a nest takes 15 seconds, sandbags and tank traps take 5. Until then they are weak and of no use, and nothing is refunded.
 - The enemy digs in at its flags too. Flank its guns or shell them.
 
+### Strikes
+
+![A missile hits the guns on Hill 360 in the Fulda Gap](docs/missile.jpg)
+
+The round buttons call in help from outside the map. Choose a strike, then a place.
+
+| Strike | Supply | Wait | Use |
+|--------|--------|------|-----|
+| Recon drone | 60 | 25 s | Shows an area for 25 seconds |
+| Artillery barrage | 170 | 50 s | Ten heavy shells spread over a wide circle |
+| Air strike | 260 | 80 s | A jet drops a line of bombs within seconds, unless a SAM shoots it down |
+| Missile strike | 320 | 120 s | One huge warhead after seven seconds. Nothing can stop it |
+
+- Both sides see where a missile will land, and an inner ring closes as it comes down. Drive out of the circle in time. Guns cannot.
+- The enemy saves its missiles for guns and parked groups, so spread out what you leave behind.
+
 ### After the battle
 
 ![The battle report: what both sides bought, and the damage it did](docs/report.jpg)
@@ -121,10 +137,10 @@ Shots give a position away in any weather, and radar sees aircraft through all o
 ### Worth knowing
 
 - Side and rear armour is thin: flank heavy tanks and anti-tank guns.
-- Howitzers and air strikes clear defences from afar.
+- Howitzers, air strikes and missiles clear defences from afar.
 - Tank guns and howitzers cannot hit aircraft. Autocannons and mobile SAMs can.
 - Without a SAM nearby an air strike always gets through. With one it is usually shot down first.
-- Air strikes and barrages cannot be called on the enemy headquarters.
+- No strike can hit the enemy headquarters. Only drones may look at it.
 
 ![Magdeburg Börde](docs/boerde.jpg)
 

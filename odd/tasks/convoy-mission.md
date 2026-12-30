@@ -46,3 +46,9 @@ What the user agreed to: "**Next, I'd build the convoy mission:** trucks have to
   - `resume.tscn` failed once in 45 runs, probably because tank traps in the making block nothing yet. The test allows for that now, and 10 runs passed.
   - Open: against Ace, "Break through" is the best answer. An average commander who always presses it wins 9 of 24 battles instead of 1 of 24. On normal it makes no difference (16 and 14 of 24). Left as it is until the user has tried it.
 - After these fixes (2026-12-30): 246 unit tests, all scene tests, languages and map tools pass again. 60 more convoys: 80, 65 and 5 % on easy, normal and Ace. Linux, Windows and macOS exported.
+- Native review (2026-12-30, the user agreed to both parts; the whole branch is too big for one): the truck model (c0e9ea7) and the convoy in the battle (a584ee0) are approved and acknowledged. Its remarks, none of them blocking:
+  - Arrival was not stored with the truck: already fixed in eadca37.
+  - The convoy button had no guard of its own against a press before the battle begins. Nobody could reach it, because the display is hidden then. Guarded in 2061c2c, RED: `test_the_button_does_nothing_before_the_trucks_are_there`.
+  - No unit test for the clock of a mission in the medals: `tests/convoy.gd` covers it in a whole battle.
+  - `build_vehicles.py --icons truck` makes no icon and does not say so. Left as it is.
+- After 2061c2c: 247 unit tests, all scene tests, languages and map tools pass, exported again for Linux, Windows and macOS.

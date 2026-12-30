@@ -9,14 +9,35 @@ Runs on iPhone, iPad, Linux, macOS and Windows, in 14 languages. Built with Godo
 
 1. Install [Godot 4.8](https://godotengine.org/download) and run `godot --path .` in this folder.
 2. Choose a side, then a place beside the front line, and press **Attack**.
-3. Hold more control points than the enemy. Every point you hold more, and every vehicle you destroy, costs the enemy tickets. The side that runs out of tickets loses.
+3. Place your vehicles behind the dashed line and press **Start battle**. **Auto** places them for you.
+4. Hold more control points than the enemy. Every point you hold more, and every vehicle you destroy, costs the enemy tickets. The side that runs out of tickets loses.
+
+### Setting up
+
+![Setting up a defence in Leer: guns, a nest and tank traps around point B](docs/setup.jpg)
+
+Before a battle you have 1400 supplies to spend, and all the time you want. What you do not spend, you keep for reinforcements. The enemy has the same and sets up when the battle starts.
+
+- Choose a card below, then a place behind the line. Select a vehicle to move it, turn it or take it back for its full price.
+- Attackers set up near their headquarters. Defenders reach beyond the two points they hold.
+- Veterans cost nothing, but take the place of ordinary vehicles in your budget.
+- When you fight the same battle again, your last plan is already in place.
+
+Defences can only be bought now. They cost no tickets when they fall, but hold no control points either. A side can have twelve.
+
+| Defence | Use |
+|---------|-----|
+| Sandbags | Vehicles parked behind them take far less damage from the front |
+| Tank traps | Hold up every vehicle until it has broken through |
+| Machine gun nest | Stops light vehicles and helicopters, but no tanks |
+| Anti-tank gun | Stops tanks and is hard to see until it fires. Weak from the side |
 
 ### Campaign
 
 - BLUE attacks from the west, RED from the east. Each side has its own campaign, and progress is saved after every victory.
 - Only places that touch your own ground can be attacked. A victory takes the place and moves the front line. After a defeat the line stays where it was.
 - The enemy strikes back. After a battle it may march on one of your places at the front, more often under a better commander and after a failed attack. **Defend** the place in your next battle, where you start with the two points near your base, or it falls.
-- Your three best surviving vehicles with a rank are veterans. They join the opening force of your next battle and keep their rank for as long as they survive.
+- Your three best surviving vehicles with a rank are veterans. They wait at your headquarters before your next battle and keep their rank for as long as they survive.
 - You can leave a battle at any time, or close the game. The place then offers **Resume battle**, which opens it paused. Only one battle waits; attacking elsewhere gives it up, after a question.
 - The campaign is won when all of Germany is yours. **Start over** gives everything back.
 - Drag the map to move it, and pinch or scroll to zoom.
@@ -68,13 +89,15 @@ Shots give a position away in any weather, and radar sees aircraft through all o
 | Select all of one type | Double tap | Double click |
 | Move | Tap the ground | Click the ground |
 | Attack | Tap an enemy | Click an enemy |
+| Before the battle: turn, take back | Buttons beside the minimap | R or Shift+R, Delete |
 | Attack-move, stop | Buttons beside the minimap | F, X |
 | Select all, centre on selection | Button beside the minimap | C, Space |
 | Groups | – | Ctrl+1 to 9, then 1 to 9 |
 
 ### Worth knowing
 
-- Side and rear armour is thin: flank heavy tanks.
+- Side and rear armour is thin: flank heavy tanks and anti-tank guns.
+- Howitzers and air strikes clear defences from afar.
 - Tank guns and howitzers cannot hit aircraft. Autocannons and mobile SAMs can.
 - Without a SAM nearby an air strike always gets through. With one it is usually shot down first.
 - Air strikes and barrages cannot be called on the enemy headquarters.
@@ -114,7 +137,7 @@ Scripts in `tools/` generate everything in `maps/` and `assets/`, except the fon
 |------|---------|-------|
 | Maps | `cd tools && uv run python -m mapgen.build [id...]` | uv, internet the first time |
 | Campaign map | `cd tools && uv run python -m mapgen.campaign` | uv, internet the first time |
-| Vehicles, unit icons, key art | `blender -b --python-exit-code 1 -P tools/models/build_vehicles.py -- [id...]` | Blender |
+| Vehicles, defences, unit icons, key art | `blender -b --python-exit-code 1 -P tools/models/build_vehicles.py -- [id...]` | Blender |
 | Trees, lamps, parked cars | `blender -b --python-exit-code 1 -P tools/props/build_props.py` | Blender |
 | Characters of Russian, Chinese, Japanese and Korean, after changing their texts | `cd tools && uv run --with fonttools python fonts/subset_noto.py <folder>` | uv, the fonts named in the script |
 | Sounds and music | `cd tools && uv run python audio/synth.py [name...]` | uv, ffmpeg |
@@ -137,6 +160,7 @@ Cities are drawn larger than life so that tanks fit the small streets: 1.4 times
 ```bash
 godot --headless --path . -s tests/run_tests.gd                                     # game rules, camera, touch
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # campaign: attack, win, lose, resume, start over
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/setup.tscn           # setting up before a battle
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/war.tscn             # counter-attacks and veterans
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/skirmish.tscn        # skirmishes
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/medals.tscn          # medals
@@ -150,6 +174,8 @@ godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 900 7 19.5
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```
 
+The language test is the slowest. With names of languages, such as `-- Deutsch Español`, it only looks at their menus, so several runs can share the work. The one with `Français` includes the battle.
+
 On macOS, set `HOME` instead of `XDG_DATA_HOME`, or the tests change your own saves.
 
 `tests/play.gd` plays the real game with injected touches, clicks and keys. Its header lists the steps it understands.
@@ -161,7 +187,7 @@ On macOS, set `HOME` instead of `XDG_DATA_HOME`, or the tests change your own sa
 | `src/core` | Rules without scenes: units, damage, capture, economy, weather, campaign, medals, settings, languages |
 | `src/map` | Loads a map file and builds terrain, buildings, trees, navigation. `dusk.gd` lights it by hour and weather |
 | `src/campaign` | Campaign map, front line |
-| `src/battle` | Units, weapons, helicopters, support strikes, enemy commander |
+| `src/battle` | Setting up, units, weapons, defences, helicopters, support strikes, enemy commander |
 | `src/camera`, `src/control` | Camera, touch gestures, orders |
 | `src/ui`, `src/fx`, `src/audio` | Menu, HUD, effects, sound |
 | `translations` | `words.csv`: every text in every language. English is written in the code |

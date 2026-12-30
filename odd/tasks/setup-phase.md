@@ -41,3 +41,4 @@ S1 to S3 quote the proposal the user accepted (L2, L3).
 - Risk: none. The stored battle only gained optional entries (`preparing`, `plan`, `revealed`), checked with a battle from 1.0.0 (L11).
 - L13 Next: the user tries it, then decides about pushing and merging. Offered and open: heavier explosions, a missile strike, a result screen with what each side bought and lost.
 - L14 Review: the models (12a8197) were assessed high and reviewed with the user's consent, without findings. The other commits were assessed medium or passive and need none.
+- L15 (2026-12-30) The user approved merging `feat/setup-phase` into `main` and pushing, see L12 of `field-defences.md`.

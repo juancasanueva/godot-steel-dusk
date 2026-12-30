@@ -100,6 +100,10 @@ def main():
         if icons:
             still(ASSETS / "icons/units" / f"{vehicle_id}.png", *(ICON_VIEWS.get(vehicle_id, (38, 20))), 384, 256, 128,
                   crop_rotors=vehicle_id in helicopters.BUILDERS)
+            if vehicle_id in defences.BUILDERS:  # One model for both sides, but a picture for each.
+                studio.preview_material(finish.vehicle_material(), "russia", glow=3.0)
+                still(ASSETS / "icons/units" / f"{vehicle_id}_russia.png", *ICON_VIEWS[vehicle_id], 384, 256, 128)
+                studio.preview_material(finish.vehicle_material(), vehicle.team, glow=3.0)
         if options.preview:
             for view in options.views:
                 still(options.preview / f"{vehicle_id}_{view}.png", *PREVIEWS[view], 640, 430, 12)

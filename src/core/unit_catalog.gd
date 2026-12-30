@@ -135,7 +135,7 @@ static func defences(faction: String) -> Array[String]:
 	return out
 
 
-## Name of the model and the portrait.
+## Name of the model.
 static func model_of(id: String) -> String:
 	return UNITS[id].get("model", id) if UNITS.has(id) else id
 

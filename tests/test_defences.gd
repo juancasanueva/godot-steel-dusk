@@ -8,6 +8,21 @@ func _place(battle: Battle, id: String, at: Vector3, heading := INF) -> Unit:
 	return unit
 
 
+func test_pictures_show_the_colour_of_the_side() -> void:
+	for role: String in UnitCatalog.DEFENCE_HINTS:
+		var tones := {}
+		for side: String in ["nato", "russia"]:
+			var image := UiStyle.portrait("%s_%s" % [role, side]).get_image()
+			image.decompress()
+			var tone := Vector2.ZERO
+			for y in image.get_height():
+				for x in image.get_width():
+					var c := image.get_pixel(x, y)
+					tone += Vector2(float(c.a > 0.5 and c.b > c.r * 1.6 and c.b > 0.3), float(c.a > 0.5 and c.r > c.g * 2.2 and c.r > 0.3))
+			tones[side] = tone
+		check(tones.nato.x > tones.russia.x * 3.0 and tones.russia.y > tones.nato.y * 3.0, "%s: blue and red pixels %s" % [role, tones])
+
+
 func test_guns_never_leave_their_place() -> void:
 	var battle := make_battle()
 	var gun := _place(battle, "gun_nato", Vector3(-60, 0, 0))

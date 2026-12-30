@@ -43,10 +43,11 @@ HELICOPTERS = {
     "ah64": (15.4, 10.6, 4.7),
     "ka52": (15.5, 12.6, 5.0),
 }
-# Defences without a weapon are one mesh, the others turn like a turret. The length leaves out the gun.
+# Defences without a weapon and fuel stores are one mesh, the others turn like a turret. The length leaves out the gun.
 WALLS = {
     "sandbags": (1.9, 8.0, 1.05),
     "traps": (3.4, 8.7, 1.6),
+    "fuel_store": (6.0, 6.6, 4.7),
 }
 EMPLACEMENTS = {
     "nest": (3.4, 4.0, 2.5),

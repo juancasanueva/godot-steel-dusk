@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True
 
 import air      # noqa: E402
 import defences  # noqa: E402
+import depots   # noqa: E402
 import finish   # noqa: E402
 import helicopters  # noqa: E402
 import kit      # noqa: E402
@@ -29,16 +30,16 @@ import studio   # noqa: E402
 import trucks   # noqa: E402
 
 ASSETS = HERE.parents[1] / "assets"
-BUILDERS = {**nato.BUILDERS, **russia.BUILDERS, **air.BUILDERS, **helicopters.BUILDERS, **defences.BUILDERS, **trucks.BUILDERS}
+BUILDERS = {**nato.BUILDERS, **russia.BUILDERS, **air.BUILDERS, **helicopters.BUILDERS, **defences.BUILDERS, **trucks.BUILDERS, **depots.BUILDERS}
 TEAMS = {**{k: "nato" for k in nato.BUILDERS}, **{k: "russia" for k in russia.BUILDERS},
          "f35": "nato", "drone": "nato", "missile": "nato", "ah64": "nato", "su34": "russia", "ka52": "russia",
-         **{k: "nato" for k in (*defences.BUILDERS, *trucks.BUILDERS)}}
+         **{k: "nato" for k in (*defences.BUILDERS, *trucks.BUILDERS, *depots.BUILDERS)}}
 PREVIEWS = {"front": (38, 24), "rear": (215, 30), "side": (90, 3), "top": (0, 88), "rts": (60, 48), "low": (62, 9), "nose": (12, 12)}
 
 
 def model(vehicle_id):
     flies = vehicle_id in air.BUILDERS or vehicle_id in helicopters.BUILDERS
-    vehicle = kit.Vehicle(vehicle_id, TEAMS[vehicle_id], air=flies, budget=4950 if flies or vehicle_id in defences.BUILDERS else 8950)
+    vehicle = kit.Vehicle(vehicle_id, TEAMS[vehicle_id], air=flies, budget=4950 if flies or vehicle_id in defences.BUILDERS or vehicle_id in depots.BUILDERS else 8950)
     BUILDERS[vehicle_id](vehicle)
     return vehicle
 
@@ -98,7 +99,7 @@ def main():
         studio.preview_material(finish.vehicle_material(), vehicle.team, glow=3.0)
         if vehicle_id in SHOWN_ELEVATION:
             bpy.data.objects["Gun"].rotation_euler.x = math.radians(SHOWN_ELEVATION[vehicle_id])
-        if icons and vehicle_id not in trucks.BUILDERS:  # Nobody can buy a truck.
+        if icons and vehicle_id not in trucks.BUILDERS and vehicle_id not in depots.BUILDERS:  # Nobody can buy these.
             still(ASSETS / "icons/units" / f"{vehicle_id}.png", *(ICON_VIEWS.get(vehicle_id, (38, 20))), 384, 256, 128,
                   crop_rotors=vehicle_id in helicopters.BUILDERS)
             if vehicle_id in defences.BUILDERS:  # One model for both sides, but a picture for each.

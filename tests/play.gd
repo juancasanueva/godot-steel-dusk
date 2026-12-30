@@ -7,7 +7,7 @@ extends Node
 ##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
 ##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | left s (of a mission) | crush radius |
 ##        weather hour kind [cold] | turn kind | lightning | own point [side] | supply side n | card id | hover x y | autopilot |
-##        blast metres place (an explosion with this splash) | frames s (how long they take, with --disable-vsync)
+##        alarm | wreck n (both of a raid) | blast metres place (an explosion with this splash) | frames s (how long they take, with --disable-vsync)
 
 var main: Main
 
@@ -78,11 +78,15 @@ func _find(who: String, number := 0) -> Vector2:
 	return main.camera.unproject_position(unit.aim_point())
 
 
-## A place by control point number, by the side whose base it is, or by coordinates such as 120,-45.
+## A place by control point number, by the side whose base it is, by coordinates such as 120,-45, or "store" and "out" of a raid.
 func _place(name_or_number: String) -> Vector3:
 	if name_or_number.contains(","):
 		var at := name_or_number.split_floats(",")
 		return main.battle.data.on_ground(Vector3(at[0], 0, at[1]))
+	if name_or_number == "store":
+		return main.battle.mission.stores.front().position
+	if name_or_number == "out":
+		return main.battle.mission.way_out
 	return main.battle.points[int(name_or_number)].position if name_or_number.is_valid_int() else main.battle.bases[name_or_number]
 
 
@@ -191,6 +195,12 @@ func _run(step: PackedStringArray) -> void:
 			main.battle.commanders.append(Commander.new(main.battle, main.settings.side, 1))
 		"supply":
 			main.battle.sides[step[1]].supply = float(step[2])
+		"alarm":
+			main.battle.mission.raise_alarm()
+		"wreck":  # Destroys the first stores of a raid.
+			for store: Unit in main.battle.mission.stores.slice(0, int(step[1])):
+				store.suffer(9999.0, null)
+			await get_tree().create_timer(0.8).timeout
 		"left":
 			main.battle.mission.left = float(step[1])
 		"tickets":

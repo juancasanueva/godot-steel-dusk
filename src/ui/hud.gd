@@ -64,6 +64,8 @@ func setup(running: Battle, player: PlayerControl, file: MapFile, camera: RtsCam
 		if unit.faction == control.side:
 			notify(Words.t("%s promoted") % UnitCatalog.title(unit.id), control.side))
 	battle.unit_lost.connect(func(unit: Unit, killer: Unit) -> void:
+		if unit.def.role == "store":  # The mission tells how many are left.
+			return
 		if unit.faction == control.side:
 			notify(Words.t("%s lost") % UnitCatalog.title(unit.id), UnitCatalog.opponent(control.side))
 		elif killer and killer.faction == control.side:
@@ -144,12 +146,14 @@ func _advice() -> String:
 		return "Tap the map to move it" if touch else "Click the map to move it, R turns it"
 	if battle.count(control.side) > 0:
 		return "Tap a vehicle to move or turn it" if touch else "Click a vehicle to move or turn it"
+	if _is_alone():
+		return "Choose your vehicles below and place them behind the line, or let Auto do it"
 	return "Choose vehicles and defences below and place them behind the line, or let Auto do it"
 
 
 ## The first flag a player captures is the moment to learn what else it is good for.
 func _tell_about_flags(_point: CapturePoint, change: String) -> void:
-	if change != control.side or settings.told_flags:
+	if change != control.side or settings.told_flags or _is_alone():
 		return
 	settings.told_flags = true
 	settings.store()
@@ -304,11 +308,16 @@ func _show_commands() -> void:
 
 
 func _build_right(area: Control) -> void:
-	_card_row(area, UnitCatalog.roster(control.side))
+	var vehicles := _card_row(area, UnitCatalog.roster(control.side))
+	if _is_alone():
+		_preparing.append(vehicles)
 	var defences := _card_row(area, UnitCatalog.defences(control.side))
 	defences.offset_top -= 112
 	defences.offset_bottom -= 112
-	_digging.append(defences)
+	if _is_alone():
+		defences.hide()
+	else:
+		_digging.append(defences)
 	var strikes := HBoxContainer.new()
 	strikes.add_theme_constant_override("separation", 10)
 	strikes.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -318,9 +327,15 @@ func _build_right(area: Control) -> void:
 		button.setup(id, battle, control)
 		strikes.add_child(button)
 	_pin(strikes, Control.PRESET_BOTTOM_RIGHT)
-	strikes.offset_top -= 116
-	strikes.offset_bottom -= 116
+	if not _is_alone():
+		strikes.offset_top -= 116
+		strikes.offset_bottom -= 116
 	_fighting.append(strikes)
+
+
+## Whether the player gets neither supply nor vehicles during the battle.
+func _is_alone() -> bool:
+	return battle.mission is RaidMission and battle.mission.side == control.side
 
 
 func _card_row(area: Control, ids: Array[String]) -> HBoxContainer:
@@ -351,7 +366,7 @@ func _build_hint(area: Control) -> void:
 func _process(delta: float) -> void:
 	var state: SideState = battle.sides[control.side]
 	_supply.text = "%d" % state.supply
-	_income.visible = not battle.preparing
+	_income.visible = not battle.preparing and not _is_alone()
 	_income.text = "+%.1f /s" % state.income(battle.held_points()[control.side])
 	_count.text = Words.t("%d / %d units") % [battle.count(control.side), SideState.UNIT_LIMIT]
 	_sky_wait -= delta
@@ -410,6 +425,8 @@ func _lesson_text() -> String:
 
 
 func _next_lesson(index: int) -> void:
+	if _is_alone() and index < LESSONS.size() and LESSONS[index][0] == "deploy":
+		index += 1
 	_lesson = index
 	if _lesson >= LESSONS.size():
 		settings.taught = true

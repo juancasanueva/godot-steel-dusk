@@ -18,6 +18,7 @@ var _places: Array[Dictionary] = []
 var _floats: Array[Dictionary] = []
 var _wait := 0.0
 var _badges := {}
+var _exit := UiStyle.icon("exit")
 
 
 func _init() -> void:
@@ -41,7 +42,7 @@ func setup(map: MapData, view: RtsCamera) -> void:
 		_places.append({"name": entry.name, "at": at, "icon": UiStyle.icon(entry.kind), "colour": UiStyle.KIND_COLOURS[entry.kind],
 			"alpha": 0.0, "wanted": 0.0, "width": UiStyle.SEMIBOLD.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x})
 	for id: String in UnitCatalog.UNITS:
-		_badges[id] = UiStyle.icon("helicopter" if UnitCatalog.UNITS[id].get("air", false) else "truck" if UnitCatalog.UNITS[id].has("cargo") else "shield" if UnitCatalog.UNITS[id].get("fixed", false) else "tank")
+		_badges[id] = UiStyle.icon("helicopter" if UnitCatalog.UNITS[id].get("air", false) else "truck" if UnitCatalog.UNITS[id].has("cargo") else "fuel" if UnitCatalog.UNITS[id].role == "store" else "shield" if UnitCatalog.UNITS[id].get("fixed", false) else "tank")
 
 
 func join(running: Battle, player: PlayerControl) -> void:
@@ -108,6 +109,8 @@ func _draw() -> void:
 		return
 	if battle.mission is ConvoyMission:
 		_draw_road(battle.mission)
+	elif battle.mission is RaidMission:
+		_draw_raid(battle.mission)
 	_draw_orders()
 	_draw_points()
 	_draw_units()
@@ -168,6 +171,42 @@ func _draw_road(mission: ConvoyMission) -> void:
 		draw_polyline(PackedVector2Array([left, tip, right]), Color(UiStyle.AMBER, 0.45 + 0.5 * light), 3.2, true)
 
 
+## Where the raiders have to leave, and how far the enemies that they know of can see as long as the raid is a secret.
+func _draw_raid(mission: RaidMission) -> void:
+	if not mission.alarm:
+		for unit in battle.units:
+			if unit.alive and unit.spotted and unit.faction != mission.side and unit.def.vision > 0.0:
+				_circle(unit.position, unit.def.vision * battle.weather.sight(data.lamp_at(unit.position)), Color(UiStyle.BAD, 0.75), 2.0, true)
+	var leaving := mission.stage() == RaidMission.Stage.LEAVE
+	var beat := 0.5 + 0.5 * sin(battle.clock * 4.0) if leaving else 0.0
+	var colour := UiStyle.GOOD if leaving else UiStyle.AMBER
+	_circle(mission.way_out, RaidMission.OUT, Color(colour, 0.95 if leaving else 0.6), 3.0 + beat * 2.0)
+	var at := _screen(mission.way_out + Vector3.UP * BADGE_HEIGHT)
+	if at == Vector2.INF:
+		return
+	if leaving:
+		draw_arc(at, 24.0 + beat * 8.0, 0, TAU, 40, Color(colour, 1.0 - beat * 0.7), 3.0, true)
+	_disc(at, 21.0, colour.darkened(0.35), _exit)
+	_centred(at + Vector2(0, 43), Words.t("Way out"), 18, UiStyle.TEXT)
+
+
+## Raiders cannot build at flags.
+func _is_raider() -> bool:
+	return battle.mission != null and battle.mission.forbids_building(control.side) != ""
+
+
+## A circle on the ground.
+func _circle(centre: Vector3, radius: float, colour: Color, width: float, dashed := false) -> void:
+	var parts := clampi(int(radius * 0.4), 24, 72)
+	var previous := Vector2.INF
+	for i in parts + 1:
+		var a := TAU * i / parts
+		var at := _screen(data.on_ground(centre + Vector3(cos(a), 0, sin(a)) * radius) + Vector3.UP * 0.6)
+		if at != Vector2.INF and previous != Vector2.INF and (i % 2 == 0 or not dashed):
+			draw_line(previous, at, colour, width, true)
+		previous = at
+
+
 func _draw_points() -> void:
 	for point in battle.points:
 		var at := _screen(point.position + Vector3.UP * BADGE_HEIGHT)
@@ -185,7 +224,7 @@ func _draw_points() -> void:
 		if point.contested:
 			draw_arc(at, 33.0 if wanted else 27.5, 0, TAU, 40, Color(UiStyle.AMBER, 0.5 + 0.5 * sin(battle.clock * 7.0)), 2.5, true)
 		_centred(at + Vector2(0, 9), point.id, 26, Color.WHITE, UiStyle.BOLD)
-		if control and point.belongs_to(control.side) and not point.contested and not battle.preparing:
+		if control and point.belongs_to(control.side) and not point.contested and not battle.preparing and not _is_raider():
 			_plus(at + Vector2(18, -17), control.site == point)
 		_centred(at + Vector2(0, 43), point.title, 18, UiStyle.TEXT)
 
@@ -218,7 +257,10 @@ func _draw_units() -> void:
 		var mine := control and unit.faction == control.side
 		if unit.inert and not unit.selected and unit.health >= unit.max_health:
 			continue
-		if far > 0.0 and not unit.inert:
+		if unit.def.role == "store":
+			_disc(at + Vector2(0, -20 * bars), 15.0, colour.darkened(0.12), _badges[unit.id])
+			draw_arc(at + Vector2(0, -20 * bars), 18.0, 0, TAU, 32, UiStyle.AMBER, 2.5, true)
+		elif far > 0.0 and not unit.inert:
 			_disc(at + Vector2(0, -20 * bars), 13.0, colour.darkened(0.12), _badges[unit.id], far)
 			if unit.selected:
 				draw_arc(at + Vector2(0, -20 * bars), 16.5, 0, TAU, 28, Color(1, 1, 1, far), 2.0, true)

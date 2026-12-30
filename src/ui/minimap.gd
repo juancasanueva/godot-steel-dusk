@@ -10,6 +10,7 @@ var _picture: Texture2D
 var _play := 768.0
 var _pings: Array[Dictionary] = []
 var _dragging := false
+var _exit := UiStyle.icon("exit")
 
 
 func setup(file: MapFile, running: Battle, view: RtsCamera, player: PlayerControl) -> void:
@@ -58,6 +59,8 @@ func _draw() -> void:
 	draw_texture_rect(_picture, Rect2(Vector2.ZERO, size), false, Color(0.92, 0.88, 1.0))
 	if battle.mission is ConvoyMission:
 		_draw_road(battle.mission)
+	elif battle.mission is RaidMission:
+		_draw_raid(battle.mission)
 	for point in battle.points:
 		var colour: Color = UnitCatalog.FACTION_COLOURS.get(point.owner, Color(0.85, 0.80, 0.95))
 		var at := _place(point.position)
@@ -71,6 +74,11 @@ func _draw() -> void:
 			continue
 		var at := _place(unit.position)
 		var colour: Color = UnitCatalog.FACTION_COLOURS[unit.faction]
+		if unit.def.role == "store":
+			draw_circle(at, 6.5, UiStyle.INK, true, -1.0, true)
+			draw_circle(at, 5.2, UiStyle.AMBER, true, -1.0, true)
+			draw_circle(at, 3.0, colour, true, -1.0, true)
+			continue
 		if unit.fixed:
 			var half := Vector2.ONE * (1.5 if unit.inert else 2.4)
 			draw_rect(Rect2(at - half, half * 2.0).grow(1.0), Color(UiStyle.INK, 0.9))
@@ -95,6 +103,25 @@ func _draw() -> void:
 		draw_dashed_line(_place(Vector3(line[0].x, 0, line[0].y)), _place(Vector3(line[1].x, 0, line[1].y)), UnitCatalog.FACTION_COLOURS[control.side].lightened(0.4), 2.0, 6.0)
 	_draw_view()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.25), false, 2.0)
+
+
+## The way out, and what the known enemies can see before the alarm.
+func _draw_raid(mission: RaidMission) -> void:
+	if not mission.alarm:
+		for unit in battle.units:
+			if unit.alive and unit.spotted and unit.faction != mission.side and unit.def.vision > 0.0:
+				var reach: float = unit.def.vision * battle.weather.sight(battle.data.lamp_at(unit.position)) / (_play * 2.0) * size.x
+				draw_circle(_place(unit.position), reach, Color(UiStyle.BAD, 0.10), true, -1.0, true)
+				draw_arc(_place(unit.position), reach, 0, TAU, 48, Color(UiStyle.BAD, 0.7), 1.2, true)
+	var leaving := mission.stage() == RaidMission.Stage.LEAVE
+	var at := _place(mission.way_out).clamp(Vector2.ONE * 11.0, size - Vector2.ONE * 11.0)
+	var colour := UiStyle.GOOD if leaving else UiStyle.AMBER
+	if leaving:
+		var beat := fmod(battle.clock * 0.9, 1.0)
+		draw_arc(at, 9.0 + beat * 12.0, 0, TAU, 28, Color(colour, 1.0 - beat), 2.5, true)
+	draw_circle(at, 9.0, UiStyle.INK, true, -1.0, true)
+	draw_circle(at, 7.6, colour, true, -1.0, true)
+	draw_texture_rect(_exit, Rect2(at - Vector2.ONE * 5.0, Vector2.ONE * 10.0), false, UiStyle.INK)
 
 
 ## What the convoy still has before it.

@@ -2,6 +2,8 @@ class_name PlaceMarkers
 extends Control
 ## Badges and names of the battlefields on the campaign map.
 
+const SIGNS := {"bridge": "bridge", "convoy": "truck", "raid": "fuel"}  ## The icon of every kind of mission.
+
 var map: CampaignMap
 
 var _order: Array[Dictionary] = []
@@ -13,7 +15,7 @@ var _icons := {}  ## Drawing does not hold on to textures, so they are kept here
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for name_: String in ["attack", "flag", "lock", "shield", "bridge", "truck"]:
+	for name_: String in ["attack", "flag", "lock", "shield", "bridge", "truck", "fuel"]:
 		_icons[name_] = UiStyle.icon(name_)
 
 
@@ -91,7 +93,7 @@ func _draw_place(entry: Dictionary) -> void:
 		var spot := at + Vector2(radius, -radius) * 0.9
 		draw_circle(spot, 13.0, UiStyle.INK, true, -1.0, true)
 		draw_circle(spot, 11.5, Color.WHITE if entry.open else Color(0.8, 0.77, 0.88), true, -1.0, true)
-		draw_texture_rect(_icons["truck" if entry.mission == "convoy" else entry.mission], Rect2(spot - Vector2.ONE * 9.0, Vector2.ONE * 18.0), false, UiStyle.INK)
+		draw_texture_rect(_icons[SIGNS[entry.mission]], Rect2(spot - Vector2.ONE * 9.0, Vector2.ONE * 18.0), false, UiStyle.INK)
 	if entry.shift == Vector2.INF:
 		return
 	var width := UiStyle.BOLD.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, entry.size).x

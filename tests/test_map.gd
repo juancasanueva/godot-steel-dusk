@@ -85,3 +85,31 @@ func test_formation_slots_are_open_and_apart() -> void:
 		check(data.cost_at(slots[i]) > 0, "slot %d is blocked" % i)
 		for j in i:
 			check(slots[i].distance_to(slots[j]) > 5.0, "slots %d and %d overlap" % [i, j])
+
+
+## Somebody who asks for a way and may be gone when it is found.
+class Traveller extends Node:
+	var ways := []
+
+	func ask(navigator: Navigator) -> void:
+		navigator.request(Vector3(-20, 0, -30), Vector3(20, 0, -30), func(path: PackedVector3Array) -> void: ways.append(path))
+
+
+func test_a_way_for_somebody_who_is_gone_is_dropped() -> void:
+	var navigator := Navigator.new(world())
+	var gone := Traveller.new()
+	var here := Traveller.new()
+	gone.ask(navigator)
+	here.ask(navigator)
+	gone.free()
+	var others := range(50).map(func(_i: int) -> Node: return Node.new())  # These may get the memory of the one who is gone.
+	for wait in 2000:
+		navigator.tick()
+		if not here.ways.is_empty():
+			break
+		OS.delay_usec(500)
+	equal(here.ways.size(), 1, "ways for the one who is still there")
+	here.free()
+	for other: Node in others:
+		other.free()
+	navigator.finish()

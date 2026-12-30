@@ -41,7 +41,7 @@ func _init(data: MapData) -> void:
 
 ## Queue a search. `done` receives a PackedVector3Array, empty when there is no way.
 func request(from: Vector3, to: Vector3, done: Callable) -> void:
-	_queue.append({"from": from, "to": to, "done": done})
+	_queue.append({"from": from, "to": to, "done": done, "who": done.get_object_id()})
 
 
 func tick() -> void:
@@ -51,7 +51,8 @@ func tick() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		var done: Callable = _current.done
-		if done.is_valid():
+		# Whoever asked may be gone by now. The callable cannot tell: it looks at memory that something else may use already.
+		if is_instance_id_valid(_current.who):
 			done.call(_current.path)
 	for change in _changes:
 		change.call()

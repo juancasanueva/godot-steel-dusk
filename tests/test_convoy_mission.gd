@@ -505,3 +505,19 @@ func test_nobody_wastes_a_strike_on_trucks_that_have_arrived() -> void:
 		commander._support()
 		check(battle.supports._zones.size() > 0, "and a strike")
 		finish_strikes(battle)
+
+
+func test_the_button_does_nothing_before_the_trucks_are_there() -> void:
+	var battle := make_battle_with_strikes()
+	battle.bases.russia = EAST
+	for i in 3:
+		battle.points[i].id = "ABC"[i]
+	battle.mission = ConvoyMission.new(battle, "nato", "ABC")
+	_hand_over(battle, "ABC", "nato")
+	battle.mission.press()
+	battle.mission.start()
+	equal(_convoy(battle).state(), "gathers", "the convoy still waits")
+	battle.mission.press()
+	_pass(battle, 2.0)
+	check(_convoy(battle).trucks[0].is_moving(), "and sets off when it is told to")
+	finish_strikes(battle)

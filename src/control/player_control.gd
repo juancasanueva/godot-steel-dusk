@@ -196,7 +196,7 @@ func _key(event: InputEventKey) -> void:
 			take_back()
 		KEY_F when not battle.preparing:
 			set_mode("" if mode == "attack" else "attack")
-		KEY_T when not battle.preparing and battle.mission is ConvoyMission:
+		KEY_T when battle.mission is ConvoyMission:
 			battle.mission.press()
 		KEY_X:
 			stop()

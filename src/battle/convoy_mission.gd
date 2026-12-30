@@ -216,6 +216,8 @@ func _count() -> void:
 
 ## Halts the convoy, lets it go on, or sends it through in spite of the enemy ahead.
 func press() -> void:
+	if trucks.is_empty():
+		return
 	if leaves > 0.0:
 		_set_off()
 		return

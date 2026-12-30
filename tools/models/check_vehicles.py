@@ -28,6 +28,10 @@ GROUND = {
     "iris_t": (10.3, 2.6, 3.7),
     "pantsir": (10.4, 3.2, 4.5),
 }
+# Trucks of a convoy have wheels but no weapon.
+TRUCKS = {
+    "truck": (8.5, 2.86, 3.3),
+}
 AIR = {
     "f35": (15.7, 10.7, 4.0),
     "su34": (23.3, 14.7, 4.9),
@@ -50,13 +54,14 @@ EMPLACEMENTS = {
 }
 MAIN_ROTOR_RADIUS = 7.25
 TOLERANCE = 0.1
-SIZES = GROUND | AIR | HELICOPTERS | WALLS | EMPLACEMENTS
-WHEELED = {"fennek", "brdm2", "iris_t", "pantsir"}
+SIZES = GROUND | TRUCKS | AIR | HELICOPTERS | WALLS | EMPLACEMENTS
+WHEELED = {"fennek", "brdm2", "iris_t", "pantsir", "truck"}
 TREE = {"Hull": None, "TrackL": None, "TrackR": None, "Turret": None,
         "Gun": "Turret", "Muzzle": "Gun", "Exhaust": None}
 MESHES = {"Hull", "TrackL", "TrackR", "Turret", "Gun"}
 WEAPON_TREE = {"Turret": None, "Gun": "Turret", "Muzzle": "Gun"}
 WALL_TREE = {"Hull": None}
+TRUCK_TREE = {"Hull": None, "TrackL": None, "TrackR": None}
 EMPLACEMENT_TREE = {**WALL_TREE, **WEAPON_TREE}
 AIR_TREE = {"Hull": None, "EngineL": None, "EngineR": None}
 HELICOPTER_TREE = {**AIR_TREE, **WEAPON_TREE, "Rotor": None, "HardpointL": None, "HardpointR": None}
@@ -102,7 +107,8 @@ def check(vehicle_id):
         return ["file is missing"], 0
     glb = Glb(path)
     doc, nodes = glb.doc, glb.nodes
-    ground, helicopter = vehicle_id in GROUND, vehicle_id in HELICOPTERS
+    truck = vehicle_id in TRUCKS
+    ground, helicopter = vehicle_id in GROUND or truck, vehicle_id in HELICOPTERS
 
     # Hierarchy.
     parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
@@ -111,7 +117,7 @@ def check(vehicle_id):
     names = {n["name"]: i for i, n in enumerate(nodes)}
     expect(len(names) == len(nodes), "duplicate node names")
     defence = vehicle_id in WALLS or vehicle_id in EMPLACEMENTS
-    tree = (TREE if ground else {**HELICOPTER_TREE, EXTRA_ROTOR[vehicle_id]: None} if helicopter else WALL_TREE if vehicle_id in WALLS
+    tree = (TRUCK_TREE if truck else TREE if ground else {**HELICOPTER_TREE, EXTRA_ROTOR[vehicle_id]: None} if helicopter else WALL_TREE if vehicle_id in WALLS
             else EMPLACEMENT_TREE if defence else AIR_TREE)
     expect(set(names) == set(tree) | {vehicle_id}, f"unexpected node set {sorted(names)}")
     if problems:
@@ -124,7 +130,7 @@ def check(vehicle_id):
         expect("matrix" not in node, f"{node['name']} uses a matrix")
         expect(math.dist(rotation, [0, 0, 0, 1]) < 1e-5, f"{node['name']} is rotated")
         expect(math.dist(scale, [1, 1, 1]) < 1e-5, f"{node['name']} is scaled")
-    meshes = MESHES if ground else {n for n in tree if n in ("Hull", "Turret", "Gun") or n.startswith("Rotor")}
+    meshes = MESHES & set(tree) if ground else {n for n in tree if n in ("Hull", "Turret", "Gun") or n.startswith("Rotor")}
     for name, index in names.items():
         expect(("mesh" in nodes[index]) == (name in meshes), f"{name} mesh presence is wrong")
 

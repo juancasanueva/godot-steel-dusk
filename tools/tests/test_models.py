@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-ROSTER = {"nato": ["leopard2a7"], "russia": ["t90m"], "air": ["drone"], "helicopters": ["ah64"], "defences": ["nest"]}
+ROSTER = {"nato": ["leopard2a7"], "russia": ["t90m"], "air": ["drone"], "helicopters": ["ah64"], "defences": ["nest"], "trucks": ["truck"]}
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def plan(script):
     return lambda **given: script.plan(argparse.Namespace(**{"ids": [], "icons": False, "art": False, "preview": None, **given}))
 
 
-ALL = ["leopard2a7", "t90m", "drone", "ah64", "nest"]
+ALL = ["leopard2a7", "t90m", "drone", "ah64", "nest", "truck"]
 
 
 @pytest.mark.parametrize("given, expected", [

@@ -26,12 +26,13 @@ import kit      # noqa: E402
 import nato     # noqa: E402
 import russia   # noqa: E402
 import studio   # noqa: E402
+import trucks   # noqa: E402
 
 ASSETS = HERE.parents[1] / "assets"
-BUILDERS = {**nato.BUILDERS, **russia.BUILDERS, **air.BUILDERS, **helicopters.BUILDERS, **defences.BUILDERS}
+BUILDERS = {**nato.BUILDERS, **russia.BUILDERS, **air.BUILDERS, **helicopters.BUILDERS, **defences.BUILDERS, **trucks.BUILDERS}
 TEAMS = {**{k: "nato" for k in nato.BUILDERS}, **{k: "russia" for k in russia.BUILDERS},
          "f35": "nato", "drone": "nato", "missile": "nato", "ah64": "nato", "su34": "russia", "ka52": "russia",
-         **{k: "nato" for k in defences.BUILDERS}}
+         **{k: "nato" for k in (*defences.BUILDERS, *trucks.BUILDERS)}}
 PREVIEWS = {"front": (38, 24), "rear": (215, 30), "side": (90, 3), "top": (0, 88), "rts": (60, 48), "low": (62, 9), "nose": (12, 12)}
 
 
@@ -97,7 +98,7 @@ def main():
         studio.preview_material(finish.vehicle_material(), vehicle.team, glow=3.0)
         if vehicle_id in SHOWN_ELEVATION:
             bpy.data.objects["Gun"].rotation_euler.x = math.radians(SHOWN_ELEVATION[vehicle_id])
-        if icons:
+        if icons and vehicle_id not in trucks.BUILDERS:  # Nobody can buy a truck.
             still(ASSETS / "icons/units" / f"{vehicle_id}.png", *(ICON_VIEWS.get(vehicle_id, (38, 20))), 384, 256, 128,
                   crop_rotors=vehicle_id in helicopters.BUILDERS)
             if vehicle_id in defences.BUILDERS:  # One model for both sides, but a picture for each.

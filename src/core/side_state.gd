@@ -17,6 +17,7 @@ var cooldowns := {}
 var kills := 0
 var losses := 0
 var damage_dealt := 0.0
+var ledger := Ledger.new()
 var helicopters := 0  ## Destroyed ones of the enemy.
 var aces := 0  ## Own vehicles that have reached the highest rank in this battle.
 
@@ -51,7 +52,7 @@ func lose_unit(cost: float) -> void:
 
 func to_save() -> Dictionary:
 	return {"supply": supply, "tickets": tickets, "cooldowns": cooldowns.duplicate(), "kills": kills, "losses": losses, "damage_dealt": damage_dealt,
-		"helicopters": helicopters, "aces": aces}
+		"helicopters": helicopters, "aces": aces, "ledger": ledger.to_save()}
 
 
 func from_save(saved: Dictionary) -> void:
@@ -63,6 +64,7 @@ func from_save(saved: Dictionary) -> void:
 	damage_dealt = saved.damage_dealt
 	helicopters = saved.helicopters
 	aces = saved.aces
+	ledger.from_save(saved.get("ledger", {}))
 
 
 static func bleed(first: SideState, second: SideState, first_points: int, second_points: int, delta: float) -> void:

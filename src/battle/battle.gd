@@ -128,12 +128,25 @@ func start() -> void:
 		deployment.auto(commander.side)
 	for unit in units:
 		_block(unit, true)
+		_book(unit, unit.rank > 0)
 	started.emit()
+
+
+## Writes down what a new vehicle or defence has cost. Veterans come for free.
+func _book(unit: Unit, veteran := false) -> void:
+	sides[unit.faction].ledger.buy(unit.id, 0.0 if veteran else float(unit.def.cost))
+
+
+## Battles stored before there was a ledger only know what is still there.
+func take_stock() -> void:
+	for unit in units:
+		_book(unit)
 
 
 ## Work on a defence begins while the battle goes on.
 func build(unit: Unit) -> void:
 	unit.start_building()
+	_book(unit)
 	_block(unit, true)
 	_make_way(unit)
 
@@ -233,6 +246,8 @@ func _from_save(saved: Dictionary) -> void:
 	if not preparing:
 		for unit in units:
 			_block(unit, true)
+		if not saved.sides.nato.has("ledger"):
+			take_stock()
 
 
 ## Vehicles that burn where they were destroyed.
@@ -390,7 +405,9 @@ func deploy(id: String) -> Unit:
 		if free:
 			at = slot
 			break
-	return spawn(id, at)
+	var unit := spawn(id, at)
+	_book(unit)
+	return unit
 
 
 # --- Seeing -----------------------------------------------------------------
@@ -506,7 +523,7 @@ func intercept(victim: Object, weapon: Dictionary, shooter: Unit, at: Vector3, t
 	elif victim is Flyer:
 		fx.explosion(at, 1.1, false)
 		sound.at("explosion", at, 1.0)
-		supports.shot_at(victim, weapon.damage)
+		supports.shot_at(victim, weapon.damage, shooter)
 
 
 ## A shot gives the position away to anyone reasonably close.
@@ -524,8 +541,11 @@ func strike(unit: Unit, weapon: Dictionary, shooter: Unit, _side: String, travel
 	var side := Ballistics.facing(unit.forward(), travel)
 	var penetration: float = weapon.penetration if weapon.kind == "missile" else Ballistics.penetration_at(weapon.penetration, distance, weapon.range)
 	var amount := Ballistics.damage(weapon.damage, penetration, Ballistics.plate(unit.def.armour, side))
-	var cover := _cover(unit, travel)
-	amount *= cover
+	var wall := _shelter(unit, travel)
+	if wall:
+		var bare := minf(amount, unit.health)
+		amount *= wall.def.cover
+		sides[wall.faction].ledger.deal(wall.id, _worth(unit, bare - minf(amount, unit.health)))
 	var big: bool = weapon.kind != "autocannon"
 	if unit.spotted:
 		if amount <= 0.0:
@@ -539,20 +559,25 @@ func strike(unit: Unit, weapon: Dictionary, shooter: Unit, _side: String, travel
 				fx.explosion(at, 0.75, false)
 				sound.at("hit", at, 0.0)
 				if _concerns_player(unit, shooter):
-					var why := "COVER" if cover < 1.0 else "FLANK" if side != Ballistics.Facing.FRONT and not unit.inert else ""
+					var why := "COVER" if wall else "FLANK" if side != Ballistics.Facing.FRONT and not unit.inert else ""
 					floated.emit(at, "-%d%s" % [int(amount), "  " + Words.t(why) if why else ""],
 						Color(1.0, 0.78, 0.35) if unit.faction != player else Color(1.0, 0.45, 0.4))
 	_wound(unit, amount, shooter)
 
 
-## Share of the damage that gets through to a vehicle standing behind sandbags.
-func _cover(unit: Unit, travel: Vector3) -> float:
+## The sandbags that a vehicle stands behind, or null.
+func _shelter(unit: Unit, travel: Vector3) -> Unit:
 	if unit.inert or unit.airborne or absf(unit.speed) > 0.5:
-		return 1.0
+		return null
 	for wall in units:
 		if wall.alive and wall.def.has("cover") and wall.building <= 0.0 and wall.stops(unit.position, -travel, BEHIND):
-			return wall.def.cover
-	return 1.0
+			return wall
+	return null
+
+
+## Damage as a share of the price.
+func _worth(unit: Unit, damage: float) -> float:
+	return damage / unit.max_health * unit.def.cost
 
 
 ## Vehicles flatten the sandbags of the enemy, and its tank traps while they are being built. Those that are ready hold up either side.
@@ -573,16 +598,19 @@ func _concerns_player(unit: Unit, shooter: Unit) -> bool:
 	return player != "" and (unit.faction == player or (is_instance_valid(shooter) and shooter.faction == player))
 
 
-func _wound(unit: Unit, amount: float, shooter: Unit) -> void:
+## Returns the health that it takes.
+func _wound(unit: Unit, amount: float, shooter: Unit) -> float:
 	if amount <= 0.0 or not unit.alive:
-		return
+		return 0.0
 	var real := minf(amount, unit.health)
 	unit.suffer(amount, shooter)
 	if is_instance_valid(shooter) and shooter.faction != unit.faction and not unit.inert:
 		shooter.credit(real)
 		sides[shooter.faction].damage_dealt += real
+		sides[shooter.faction].ledger.deal(shooter.id, _worth(unit, real))
 	if not unit.alive:
 		unit.set_meta("killer", shooter if is_instance_valid(shooter) else null)
+	return real
 
 
 func burst(at: Vector3, weapon: Dictionary, shooter: Unit, side: String) -> void:
@@ -597,7 +625,9 @@ func burst(at: Vector3, weapon: Dictionary, shooter: Unit, side: String) -> void
 		var gap := maxf(unit.position.distance_to(at) - unit.radius * 0.6, 0.0)
 		var amount := Ballistics.splash(weapon.damage, gap, radius)
 		if amount > 0.0:
-			_wound(unit, Ballistics.damage(amount, weapon.penetration, unit.def.armour.rear), shooter)
+			var real := _wound(unit, Ballistics.damage(amount, weapon.penetration, unit.def.armour.rear), shooter)
+			if weapon.has("strike") and unit.faction != side and not unit.inert:
+				sides[side].ledger.deal(weapon.strike, _worth(unit, real))
 	world.props.crush(at, radius * 0.7, Vector3.ZERO)
 	for n in 5:
 		var a := TAU * n / 5.0
@@ -704,6 +734,7 @@ func bury_the_dead() -> void:
 			continue
 		units.remove_at(i)
 		_block(unit, false)
+		sides[unit.faction].ledger.lose(unit.id)
 		if unit.inert:
 			_break_up(unit)
 			continue

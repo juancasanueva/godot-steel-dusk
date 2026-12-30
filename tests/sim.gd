@@ -44,6 +44,10 @@ func _ready() -> void:
 	for side: String in battle.sides:
 		var s: SideState = battle.sides[side]
 		print("%s units %d tickets %d supply %d kills %d losses %d damage %d" % [side, battle.count(side), s.tickets, s.supply, s.kills, s.losses, s.damage_dealt])
+		for id: String in UnitCatalog.roster(side) + UnitCatalog.defences(side) + UnitCatalog.SUPPORTS.keys():
+			var entry := s.ledger.of(id)
+			if entry.used > 0:
+				print("  %s: %d for %d, did %d, lost %d" % [id, entry.used, entry.paid, entry.dealt, entry.lost])
 	print("built ", built)
 	print("lost ", lost)
 	print("buildings down %d, frame avg %.2f ms, worst %.1f ms, units moving %d" % [world.damage.collapsed.size(), total / 1000.0 / frames, worst / 1000.0,

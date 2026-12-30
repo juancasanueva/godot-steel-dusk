@@ -7,8 +7,9 @@ const JET_SPEED := 250.0
 const JET_HEIGHT := 62.0
 const SAFE_RADIUS := 130.0  ## Bombs and shells may not be called this close to the enemy headquarters.
 const CRASH := {"kind": "howitzer", "damage": 260, "penetration": 300, "splash": 14.0}
-const SHELL := {"kind": "howitzer", "damage": 300, "penetration": 480, "splash": 15.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
-const BOMB := {"kind": "howitzer", "damage": 620, "penetration": 900, "splash": 21.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
+const HEALTH := {"drone": 60.0, "jet": 200.0}
+const SHELL := {"strike": "barrage", "kind": "howitzer", "damage": 300, "penetration": 480, "splash": 15.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
+const BOMB := {"strike": "airstrike", "kind": "howitzer", "damage": 620, "penetration": 900, "splash": 21.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
 
 var battle: Battle
 
@@ -40,6 +41,7 @@ func call_in(side: String, id: String, at: Vector3) -> bool:
 		return false
 	var def: Dictionary = UnitCatalog.SUPPORTS[id]
 	battle.sides[side].spend(def.cost)
+	battle.sides[side].ledger.buy(id, def.cost)
 	battle.sides[side].cooldowns[id] = def.cooldown
 	at = battle.data.on_ground(at)
 	match id:
@@ -74,7 +76,7 @@ func _model(id: String, side: String, factor: float) -> VehicleView:
 
 
 func _launch_drone(side: String, at: Vector3) -> void:
-	var drone := _flyer("drone", side, 60.0)
+	var drone := _flyer("drone", side, HEALTH.drone)
 	drone.view.position = battle.bases[side] + Vector3.UP * 60.0
 	drone.goal = at
 	drone.time = DRONE_TIME
@@ -85,7 +87,7 @@ func _launch_jet(side: String, at: Vector3) -> void:
 	var way: Vector3 = (at - battle.bases[side])
 	way.y = 0.0
 	way = way.normalized() if way.length() > 1.0 else Vector3.RIGHT
-	var jet := _flyer("jet", side, 200.0)
+	var jet := _flyer("jet", side, HEALTH.jet)
 	jet.view.rotation.y = atan2(-way.x, -way.z)
 	jet.goal = at
 	jet.way = way
@@ -147,7 +149,10 @@ func nearest_flyer(side: String, from: Vector3, reach: float) -> Flyer:
 	return best
 
 
-func shot_at(flyer: Flyer, damage: float) -> void:
+func shot_at(flyer: Flyer, damage: float, shooter: Unit) -> void:
+	if is_instance_valid(shooter) and flyer.alive:
+		var strike: Dictionary = UnitCatalog.SUPPORTS["airstrike" if flyer.kind == "jet" else "drone"]
+		battle.sides[shooter.faction].ledger.deal(shooter.id, minf(damage, flyer.health) / HEALTH[flyer.kind] * strike.cost)
 	if not flyer.suffer(damage):
 		return
 	flyer.velocity = flyer.way * JET_SPEED * 0.55

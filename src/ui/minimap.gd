@@ -56,11 +56,13 @@ func _draw() -> void:
 	if _picture == null:
 		return
 	draw_texture_rect(_picture, Rect2(Vector2.ZERO, size), false, Color(0.92, 0.88, 1.0))
+	if battle.mission is ConvoyMission:
+		_draw_road(battle.mission)
 	for point in battle.points:
 		var colour: Color = UnitCatalog.FACTION_COLOURS.get(point.owner, Color(0.85, 0.80, 0.95))
 		var at := _place(point.position)
 		draw_circle(at, 9.0, Color(UiStyle.INK, 0.8), true, -1.0, true)
-		if battle.mission and point == battle.mission.goal:
+		if battle.mission and battle.mission.wants(point):
 			draw_arc(at, 10.5, 0, TAU, 28, UiStyle.AMBER, 2.0, true)
 		draw_circle(at, 7.5, colour.darkened(0.1), true, -1.0, true)
 		draw_string(UiStyle.BOLD, at + Vector2(-4, 5), point.id, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
@@ -76,6 +78,10 @@ func _draw() -> void:
 			continue
 		draw_circle(at, 4.6 if unit.selected else 3.8, Color(UiStyle.INK, 0.9), true, -1.0, true)
 		draw_circle(at, 3.4 if unit.selected else 2.7, Color.WHITE if unit.selected else colour, true, -1.0, true)
+	if battle.mission is ConvoyMission:
+		for truck: Unit in battle.mission.trucks:
+			draw_circle(_place(truck.position), 5.0, UiStyle.INK, true, -1.0, true)
+			draw_circle(_place(truck.position), 3.8, UiStyle.AMBER, true, -1.0, true)
 	for flyer in battle.supports.flyers:
 		draw_circle(_place(flyer.view.position), 2.6, UnitCatalog.FACTION_COLOURS[flyer.side].lightened(0.4), true, -1.0, true)
 	for at in battle.supports.missiles():
@@ -89,6 +95,16 @@ func _draw() -> void:
 		draw_dashed_line(_place(Vector3(line[0].x, 0, line[0].y)), _place(Vector3(line[1].x, 0, line[1].y)), UnitCatalog.FACTION_COLOURS[control.side].lightened(0.4), 2.0, 6.0)
 	_draw_view()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.25), false, 2.0)
+
+
+## What the convoy still has before it.
+func _draw_road(mission: ConvoyMission) -> void:
+	var way := PackedVector2Array()
+	for at in mission.ahead():
+		way.append(_place(at))
+	if way.size() > 1:
+		draw_polyline(way, Color(UiStyle.INK, 0.8), 4.5, true)
+		draw_polyline(way, UiStyle.AMBER, 2.2, true)
 
 
 func _draw_view() -> void:

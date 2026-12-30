@@ -13,7 +13,7 @@ func _play() -> void:
 	_expect(_shows_part("M1A2 Abrams"), "and lists the veterans")
 	await _check_height()
 
-	_pick("leer")
+	_pick("tuebingen")
 	_expect(_press("Attack") and _shows_part("RED is marching on Fulda Gap"), "attacking elsewhere warns first")
 	_expect(_press("Back") and main.battle == null, "and can be called off")
 	await get_tree().process_frame
@@ -51,29 +51,29 @@ func _play() -> void:
 
 	main.campaign.threat = "frankfurt"
 	main.board.present(main.campaign)
-	_pick("leer")
+	_pick("tuebingen")
 	_press("Attack")
 	_expect(_press("Start new battle"), "the threat can be ignored")
-	await _battle("Leer")
+	await _battle("Tübingen")
 	_expect(main.battle.held_points() == {"nato": 0, "russia": 0}, "an attack starts without points")
 	await _set_up()
 	await _finish(true)
 	_expect(_shows_part("Nobody defended Frankfurt, and it fell to RED."), "but the place falls")
 	_press("Continue")
 	await _menu()
-	_expect(main.campaign.holder("frankfurt") == "russia" and main.campaign.holder("leer") == "nato", "the map shows both changes")
+	_expect(main.campaign.holder("frankfurt") == "russia" and main.campaign.holder("tuebingen") == "nato", "the map shows both changes")
 
-	main.campaign.threat = "leer"
+	main.campaign.threat = "tuebingen"
 	main.campaign._store()
 	await _reopen()
 	_expect(_press("Defend"), "a new threat")
-	await _battle("Leer")
+	await _battle("Tübingen")
 	await _set_up()
 	await _finish(false)
 	_expect(_shows_part("was lost") and not _press("Try again"), "a lost defence cannot be tried again")
 	_press("Campaign map")
 	await _menu()
-	_expect(main.campaign.holder("leer") == "russia" and main.campaign.can_attack("leer"), "but the place can be taken back")
+	_expect(main.campaign.holder("tuebingen") == "russia" and main.campaign.can_attack("tuebingen"), "but the place can be taken back")
 
 
 func _reopen() -> void:

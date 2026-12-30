@@ -5,6 +5,7 @@ extends Control
 const LABEL_REACH := 760.0
 const BADGE_HEIGHT := 25.0  ## Metres above the ground at which a point shows its letter.
 const BADGE_SIZE := 27.0
+const CHEVRONS := 3  ## Every so many places of its road, the way of a convoy is marked.
 const FAR_ICONS := 300.0  ## Camera distance from which vehicles get a badge.
 
 var battle: Battle  ## Null until the battle starts.
@@ -40,7 +41,7 @@ func setup(map: MapData, view: RtsCamera) -> void:
 		_places.append({"name": entry.name, "at": at, "icon": UiStyle.icon(entry.kind), "colour": UiStyle.KIND_COLOURS[entry.kind],
 			"alpha": 0.0, "wanted": 0.0, "width": UiStyle.SEMIBOLD.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x})
 	for id: String in UnitCatalog.UNITS:
-		_badges[id] = UiStyle.icon("helicopter" if UnitCatalog.UNITS[id].get("air", false) else "shield" if UnitCatalog.UNITS[id].get("fixed", false) else "tank")
+		_badges[id] = UiStyle.icon("helicopter" if UnitCatalog.UNITS[id].get("air", false) else "truck" if UnitCatalog.UNITS[id].has("cargo") else "shield" if UnitCatalog.UNITS[id].get("fixed", false) else "tank")
 
 
 func join(running: Battle, player: PlayerControl) -> void:
@@ -105,6 +106,8 @@ func _draw() -> void:
 	_draw_places()
 	if battle == null:
 		return
+	if battle.mission is ConvoyMission:
+		_draw_road(battle.mission)
 	_draw_orders()
 	_draw_points()
 	_draw_units()
@@ -144,6 +147,27 @@ func _draw_places() -> void:
 		_text(at + Vector2(21, 6), place.name, 17, Color(place.colour.lerp(Color.WHITE, 0.62), place.alpha))
 
 
+## Chevrons on the ground show the way that the convoy still has to go. They light up one after the other in its direction.
+func _draw_road(mission: ConvoyMission) -> void:
+	var way := mission.ahead()
+	var far := clampf(camera.distance() / 260.0, 1.0, 2.2)
+	var view := Rect2(Vector2.ZERO, size).grow(20)
+	var start := mission.road.size() - way.size()
+	for i in range(1, way.size() - 1):
+		if (start + i) % CHEVRONS != 0:
+			continue
+		var on := (way[i + 1] - way[i - 1]).normalized() * far
+		var aside := on.cross(Vector3.UP)
+		var tip := _screen(way[i] + on * 1.6 + Vector3.UP * 0.4)
+		var left := _screen(way[i] - on * 1.2 - aside * 2.4 + Vector3.UP * 0.4)
+		var right := _screen(way[i] - on * 1.2 + aside * 2.4 + Vector3.UP * 0.4)
+		if tip == Vector2.INF or left == Vector2.INF or right == Vector2.INF or not view.has_point(tip):
+			continue
+		var light := 0.5 + 0.5 * sin((start + i) * 0.35 - battle.clock * 4.0)
+		draw_polyline(PackedVector2Array([left, tip, right]), Color(UiStyle.INK, 0.45), 6.0, true)
+		draw_polyline(PackedVector2Array([left, tip, right]), Color(UiStyle.AMBER, 0.45 + 0.5 * light), 3.2, true)
+
+
 func _draw_points() -> void:
 	for point in battle.points:
 		var at := _screen(point.position + Vector3.UP * BADGE_HEIGHT)
@@ -151,7 +175,7 @@ func _draw_points() -> void:
 			continue
 		var neutral := Color(0.62, 0.56, 0.74)
 		var colour: Color = UnitCatalog.FACTION_COLOURS.get(point.owner, neutral)
-		var wanted := battle.mission != null and point == battle.mission.goal
+		var wanted := battle.mission != null and battle.mission.wants(point)
 		draw_circle(at + Vector2(0, 2), 30.0 if wanted else 25.0, Color(UiStyle.INK, 0.6), true, -1.0, true)
 		if wanted:
 			draw_arc(at, 27.5, 0, TAU, 40, UiStyle.AMBER, 3.0, true)

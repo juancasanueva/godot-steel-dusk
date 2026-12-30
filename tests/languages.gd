@@ -38,7 +38,7 @@ func _play() -> void:
 		_press("Settings")
 		await _measure(language + ": settings")
 		main._close_modal()
-		_pick("leer")
+		_pick("tuebingen")
 		await get_tree().process_frame
 		_expect(main.menu._start.atr(main.menu._start.text) == ATTACK[language], "the menu speaks " + language)
 		await _check_height()
@@ -59,6 +59,7 @@ func _play() -> void:
 	if not wanted.is_empty() and not wanted.has("Français"):
 		return
 	await _brief()
+	await _brief_the_convoy()
 	_pick("fulda")
 	_press("Defend")
 	await _battle("Trouée de Fulda")
@@ -114,6 +115,40 @@ func _brief() -> void:
 		Words.apply(language)
 		for text: String in ["Take the bridge back", "The bridge is under attack", "Hold the bridge until help arrives"]:
 			_expect(score.fitting(Words.t(text)) >= 14, "\"%s\" is easy to read" % Words.t(text))
+	Words.apply("fr")
+	main._pause()
+	_press("Campaign map")
+	await _menu()
+	main._forget_battle()
+
+
+func _brief_the_convoy() -> void:
+	_pick("leer")
+	_press("Start mission")
+	_press("Start new battle")
+	await _battle("Leer")
+	await _until(func() -> bool: return main._modal != null, "the briefing opens")
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		main._open(Dialogs.briefing(main.battle, main._close_modal), main._close_modal)
+		await _measure(language + ": briefing")
+	Words.apply("fr")
+	main._close_modal()
+	var tools: Control = main.hud.find_children("*", "SetupPanel", true, false)[0]
+	main.battle.start()
+	var score: ScoreBar = main.hud.find_children("*", "ScoreBar", true, false)[0]
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		await get_tree().process_frame
+		_expect(tools.get_combined_minimum_size().x < 640.0, "the task fits in %s: %d" % [language, tools.get_combined_minimum_size().x])
+		for text: String in ScoreBar.CONVOY.values() + ["The convoy breaks through"]:
+			var line := Words.t(text)
+			if line.contains("%s"):
+				line = line % "Dr.-vom-Bruch-Brücke"
+			_expect(score.fitting(line) >= 13, "\"%s\" is easy to read" % line)
+		for text: String in ConvoyButton.TEXTS.values():
+			var width := UiStyle.SEMIBOLD.get_string_size(Words.t(text), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			_expect(width <= ConvoyButton.SIZE.x - 12.0, "\"%s\" fits on the button: %d" % [Words.t(text), width])
 	Words.apply("fr")
 	main._pause()
 	_press("Campaign map")

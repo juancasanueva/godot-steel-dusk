@@ -10,7 +10,7 @@ func _play() -> void:
 	_expect(not _shows_part("until help arrives") and _shows_part("Behind the front line"), "a mission out of reach can wait")
 	_pick("friedrichstadt")
 	_expect(_shows("Mission: hold Große Brücke until help arrives."), "the card tells what the mission is")
-	_expect(_marked() == ["dresden", "friedrichstadt"], "the map marks both missions: %s" % [_marked()])
+	_expect(_marked() == ["dresden", "friedrichstadt", "leer", "wismar"], "the map marks all missions: %s" % [_marked()])
 	await _check_height()
 	_expect(_press("Start mission"), "it can be started")
 	await _battle("Friedrichstadt")
@@ -20,9 +20,9 @@ func _play() -> void:
 	_expect(main._modal == null and main.battle.preparing, "Escape closes it, and nothing has begun")
 	var mission := main.battle.mission
 	_expect(mission.side == "nato" and mission.goal.title == "Große Brücke" and mission.goal.belongs_to("nato"), "BLUE has the bridge")
-	_expect(mission.strength == Mission.BRIDGES.friedrichstadt.nato, "the waves are as strong as this place needs")
+	_expect(mission.strength == BridgeMission.PLACES.friedrichstadt.nato, "the waves are as strong as this place needs")
 	await _set_up()
-	await _until(func() -> bool: return mission.left < Mission.TIME, "the countdown runs")
+	await _until(func() -> bool: return mission.left < BridgeMission.TIME, "the countdown runs")
 	await _lose_the_bridge()
 	await _leave_and_come_back()
 	await _end(false)
@@ -30,7 +30,7 @@ func _play() -> void:
 	_expect(not _shows("Tickets left") and _shows("Vehicles destroyed"), "and does not speak of tickets")
 	_expect(_press("Try again"), "it can be tried again")
 	await _until(func() -> bool: return main.battle != null and not main.battle.over and main._modal == null and not main._changing, "it starts again")
-	_expect(main.battle.mission != null and main.battle.mission.left == Mission.TIME and main.battle.preparing, "from the beginning, without another briefing")
+	_expect(main.battle.mission != null and main.battle.mission.left == BridgeMission.TIME and main.battle.preparing, "from the beginning, without another briefing")
 	_press("Start battle")
 	main.battle.sides.nato.tickets = 10.0
 	await _end(true)
@@ -39,13 +39,15 @@ func _play() -> void:
 	_expect(main.campaign.holder("friedrichstadt") == "nato", "Friedrichstadt belongs to BLUE")
 	_press("Continue")
 	await _menu()
-	_expect(_marked() == ["dresden"], "the mission is off the map: %s" % [_marked()])
+	_expect(_marked() == ["dresden", "leer", "wismar"], "the mission is off the map: %s" % [_marked()])
 	await _defend()
 	await _skirmish()
 
 
 func _marked() -> Array:
-	return main.menu._markers.missions()
+	var out := main.menu._markers.missions()
+	out.sort()
+	return out
 
 
 func _lose_the_bridge() -> void:
@@ -53,7 +55,7 @@ func _lose_the_bridge() -> void:
 	goal.from_save({"owner": "russia", "taking": "russia", "progress": 1.0})
 	main.battle.point_changed.emit(goal, "russia")
 	_expect(_shows_part("Take the bridge back within 45 seconds"), "the player hears that the bridge is lost")
-	await _until(func() -> bool: return main.battle.mission.grace < Mission.GRACE - 0.5, "the enemy is about to win")
+	await _until(func() -> bool: return main.battle.mission.grace < BridgeMission.GRACE - 0.5, "the enemy is about to win")
 
 
 func _leave_and_come_back() -> void:
@@ -71,7 +73,7 @@ func _leave_and_come_back() -> void:
 	_expect(not _shows("Hold the bridge"), "without a briefing")
 	_press("Resume")
 	var mission := main.battle.mission
-	_expect(mission != null and mission.left > 98.0 and mission.left <= 100.0 and mission.grace < Mission.GRACE - 0.4, "where it stopped: %s" % [mission.to_save() if mission else {}])
+	_expect(mission != null and mission.left > 98.0 and mission.left <= 100.0 and mission.grace < BridgeMission.GRACE - 0.4, "where it stopped: %s" % [mission.to_save() if mission else {}])
 	_expect(mission.goal.owner == "russia", "with the bridge in the hands of RED")
 
 
@@ -121,7 +123,7 @@ func _skirmish() -> void:
 	_pick("berlin")
 	_expect(not main.menu._mission.visible, "Berlin has no mission")
 	_pick("dresden")
-	_expect(main.menu._mission.is_visible_in_tree() and _marked() == ["dresden", "friedrichstadt"], "a skirmish at a bridge offers one")
+	_expect(main.menu._mission.is_visible_in_tree() and _marked() == ["dresden", "friedrichstadt", "leer", "wismar"], "a skirmish at a bridge offers one")
 	_press("Fight")
 	await _until(func() -> bool: return main._modal != null, "the game asks about the battle that waits")
 	_press("Start new battle")

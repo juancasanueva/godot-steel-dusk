@@ -52,3 +52,4 @@ What the user agreed to: "**Next, I'd build the convoy mission:** trucks have to
   - No unit test for the clock of a mission in the medals: `tests/convoy.gd` covers it in a whole battle.
   - `build_vehicles.py --icons truck` makes no icon and does not say so. Left as it is.
 - After 2061c2c: 247 unit tests, all scene tests, languages and map tools pass, exported again for Linux, Windows and macOS.
+- L2 (2026-12-30, user, verbatim, after the Linux version was started for them): "merge it into main and push". Merged into `main` as a fast-forward and pushed. The feature is closed.

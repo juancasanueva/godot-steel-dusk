@@ -163,6 +163,34 @@ func test_a_raid_fails_when_the_time_is_up() -> void:
 	_end(battle)
 
 
+func test_what_happens_in_the_last_moment_counts() -> void:
+	var battle := _begin()
+	var winners := _winners(battle)
+	_burn(battle)
+	_raid(battle).left = TICK * 0.5
+	_leave(battle, 2)
+	equal(winners, ["nato"], "out as the time runs out")
+	_end(battle)
+
+	battle = _begin()
+	winners = _winners(battle)
+	for unit in _raid(battle).raiders():
+		unit.stand(OUT, 0.0)
+	_pass(battle, 1.0)
+	equal([_raid(battle).safe.size(), winners], [0, []], "nobody leaves before the stores are gone")
+	_burn(battle)
+	equal([_raid(battle).safe.size(), winners], [4, ["nato"]], "then all leave at once")
+	equal(battle.survivors("nato").size(), 4, "and are counted once")
+	_end(battle)
+
+	battle = _begin("nato", 1)
+	winners = _winners(battle)
+	_raid(battle).raiders()[0].suffer(9000.0, null)
+	_burn(battle)
+	equal(winners, ["russia"], "a raider that dies with the last store has not won")
+	_end(battle)
+
+
 func test_the_enemy_notices_what_it_sees_for_a_while() -> void:
 	var battle := _begin()
 	var mission := _raid(battle)

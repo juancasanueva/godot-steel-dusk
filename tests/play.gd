@@ -200,7 +200,6 @@ func _run(step: PackedStringArray) -> void:
 		"wreck":  # Destroys the first stores of a raid.
 			for store: Unit in main.battle.mission.stores.slice(0, int(step[1])):
 				store.suffer(9999.0, null)
-			await get_tree().create_timer(0.8).timeout
 		"left":
 			main.battle.mission.left = float(step[1])
 		"tickets":

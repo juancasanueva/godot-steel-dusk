@@ -99,7 +99,7 @@ Guns at your flags alone do not stop **Ace**. It gathers a group out of their re
 
 ![The bridge of Friedrichstadt under attack, with the countdown at the top](docs/mission.jpg)
 
-A small sign on the campaign map marks a place where the attack is a mission: a bridge for Friedrichstadt and Dresden, a truck for Leer and Wismar. In a mission tickets do not count, and a counter-attack on one of these places is an ordinary battle.
+A small sign on the campaign map marks a place where the attack is a mission: a bridge for Friedrichstadt and Dresden, a truck for Leer and Wismar, a flame for the Fulda Gap and Straubing. In a mission tickets do not count, and a counter-attack on one of these places is an ordinary battle.
 
 **Hold the bridge.** Your spearhead has already taken the bridge in the middle of the map. Set up around it and hold it for six minutes until help arrives.
 
@@ -117,6 +117,17 @@ A small sign on the campaign map marks a place where the attack is a mission: a 
 - One button (or T) commands them. **Halt** stops the convoy and **Drive on** lets it go again. **Break through** sends it past a flag or an enemy that it waits for.
 - The line at the top shows the road with its flags and the trucks on it. Below it you see how many trucks have arrived (green), are on the road (white) or are lost (red).
 - Nobody can build on the road of the convoy.
+
+![Raiders at the fuel stores in the Fulda Gap](docs/raid.jpg)
+
+**Raid behind enemy lines.** Destroy three fuel stores deep in enemy country and leave through the marked place at the edge of the map. At least half of your vehicles have to get out within eight minutes.
+
+- What you set up is all you get, so you start with 500 more supply. There are no reinforcements, no new supply and no defences. What you do not spend pays for drones and strikes.
+- Howitzers are too slow to come along, and two helicopters are the most.
+- The enemy knows nothing at first. Its garrisons stand at the flags, and patrols drive between them. The small map shows how far those that you have found can see.
+- The bar at the top fills while somebody sees you, and empties again when you hide. When it is full, when a store is hit or when you take a flag, the alarm sounds: the enemy hunts you, blocks the way out and gets reinforcements.
+- Strikes cannot be called next to the stores. They blow up with a blast that hurts everything around them, so keep your distance.
+- The signs below the bar show the stores that are left, and how many vehicles are out of those that you need. A vehicle that is out is safe.
 
 ### Skirmish
 
@@ -244,6 +255,7 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/war.tscn       
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/skirmish.tscn        # skirmishes
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/bridge.tscn          # the bridge mission
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/convoy.tscn          # the convoy mission
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/raid.tscn            # the raid
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/medals.tscn          # medals
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/languages.tscn       # every panel in every language on a phone
 godot --headless --path . res://tests/resume.tscn -- berlin                         # stores a battle and compares it after loading: map
@@ -254,6 +266,7 @@ godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7 0 
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 900 7 19.5 clear nato # the same, defended by BLUE
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- dresden 520 7 19 clear nato 1 # the bridge mission of BLUE, against an average enemy
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 520 7 19 clear russia 2 # the convoy of RED, against Ace
+godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- fulda 520 7 19 clear nato 1 # the raid of BLUE. RAID=mbt,mbt,ifv sets the vehicles that come along
 godot --headless --fixed-fps 20 --path . res://tests/duel.tscn -- fulda 7 nato 2     # a player who digs in at three flags against Ace: map, seed, side of the player, level
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```

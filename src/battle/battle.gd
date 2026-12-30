@@ -840,6 +840,7 @@ func bury_the_dead() -> void:
 		_wreck(unit)
 		if unit.def.role == "store":
 			burst(unit.position, RaidMission.BLAST, killer, "")
+			fx.blaze(unit.position, RaidMission.BLAZE)
 
 
 ## Sandbags and tank traps leave no wreck.

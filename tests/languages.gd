@@ -60,6 +60,7 @@ func _play() -> void:
 		return
 	await _brief()
 	await _brief_the_convoy()
+	await _brief_the_raid()
 	_pick("fulda")
 	_press("Defend")
 	await _battle("Trouée de Fulda")
@@ -187,3 +188,39 @@ func _measure(what: String) -> void:
 
 func _count(kind: Script) -> int:
 	return main.find_children("*", "", true, false).filter(func(n: Node) -> bool: return is_instance_of(n, kind)).size()
+
+
+func _brief_the_raid() -> void:
+	main.campaign.conquer("rothenburg")
+	main.board.present(main.campaign)
+	_pick("straubing")
+	_press("Start mission")
+	_press("Start new battle")
+	await _battle("Straubing")
+	await _until(func() -> bool: return main._modal != null, "the briefing opens")
+	var tools: Control = main.hud.find_children("*", "SetupPanel", true, false)[0]
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		main._open(Dialogs.briefing(main.battle, main._close_modal), main._close_modal)
+		await _measure(language + ": briefing")
+		_expect(tools.get_combined_minimum_size().x < 640.0, "the task fits in %s: %d" % [language, tools.get_combined_minimum_size().x])
+	main._close_modal()
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		main.hud.toast(main.hud._advice())
+		await get_tree().process_frame
+		var width: float = main.hud._hint_panel.get_combined_minimum_size().x
+		_expect(width > 100.0 and width < WIDEST, "the hint fits in %s: %d" % [language, width])
+	Words.apply("fr")
+	main.battle.deployment.auto(main.battle.player)
+	main.battle.start()
+	var score: ScoreBar = main.hud.find_children("*", "ScoreBar", true, false)[0]
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		for text: String in ScoreBar.RAID.values():
+			_expect(score.fitting(Words.t(text)) >= 13, "\"%s\" is easy to read" % Words.t(text))
+	Words.apply("fr")
+	main._pause()
+	_press("Campaign map")
+	await _menu()
+	main._forget_battle()

@@ -60,12 +60,12 @@ func _play() -> void:
 	_pick("cologne")
 	_expect(not _press("Attack"), "a taken place cannot be attacked again")
 
-	_pick("fulda")
-	var plan: Dictionary = Weather.forecast("fulda", 1)[3]
+	_pick("boerde")
+	var plan: Dictionary = Weather.forecast("boerde", 1)[3]
 	_expect(_press("Night"), "the hour of the attack can be chosen")
 	_expect(_shows_part(Weather.KINDS[plan.kind].name), "the card tells the weather to expect at night")
 	_expect(_press("Attack"), "the place behind Cologne is open now")
-	await _battle("Fulda Gap")
+	await _battle("Magdeburg Börde")
 	await _set_up()
 	_expect(main.battle.weather.kind == plan.kind and main.battle.weather.darkness() > 0.9, "the battle starts at night in the forecast weather")
 	_expect(main.hud.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains(Weather.KINDS[plan.kind].name)), "the HUD shows the weather")
@@ -197,9 +197,9 @@ func _set_up() -> void:
 
 ## Resumes the battle that was left, also after closing the game, gives it up and attacks again.
 func _come_back() -> void:
-	_expect(main.board.chosen == "fulda" and _shows_part("Battle in progress"), "the menu offers the battle that was left")
+	_expect(main.board.chosen == "boerde" and _shows_part("Battle in progress"), "the menu offers the battle that was left")
 	_expect(not _press("Attack") and _press("Resume battle"), "it can be resumed")
-	await _battle("Fulda Gap")
+	await _battle("Magdeburg Börde")
 	await _until(func() -> bool: return main._modal != null, "it opens with the pause panel")
 	_expect(_shows("Paused") and get_tree().paused and main.battle.clock > 0.0, "and stands still until the player is ready")
 	_expect(main.battle.weather.darkness() > 0.9, "at the same hour")
@@ -219,7 +219,7 @@ func _come_back() -> void:
 	await get_tree().process_frame
 	get_tree().paused = false
 	await _open()
-	_expect(main.board.chosen == "fulda" and _shows_part("345 tickets"), "after closing the game the battle is still offered")
+	_expect(main.board.chosen == "boerde" and _shows_part("345 tickets"), "after closing the game the battle is still offered")
 	var folder := MapFile.folder
 	MapFile.folder = "user://nowhere/"
 	_expect(_press("Resume battle") and _shows("Map not found") and _press("Back"), "without its map it says what is wrong")
@@ -227,7 +227,7 @@ func _come_back() -> void:
 	await get_tree().process_frame
 	_expect(main.menu != null and not BattleSave.waiting().is_empty(), "and the battle is not lost")
 	_press("Resume battle")
-	await _battle("Fulda Gap")
+	await _battle("Magdeburg Börde")
 	await _until(func() -> bool: return main._modal != null, "and opens again")
 	_expect(main.battle.units.any(func(u: Unit) -> bool: return absf(u.health - 123.0) < 1.0), "vehicles keep their damage")
 	_expect(absf(main.battle.sides.nato.supply - 77.0) < 5.0 and absf(main.battle.sides.russia.tickets - 345.0) < 1.0, "supply and tickets are the same")
@@ -238,10 +238,10 @@ func _come_back() -> void:
 	_expect(_press("RED") and not _shows_part("Battle in progress"), "the other side is not offered this battle")
 	_expect(_press("BLUE") and _shows_part("Battle in progress"), "but this side still is")
 	_pick("frankfurt")
-	_expect(_press("Attack") and _shows_part("Fulda Gap that you left"), "attacking elsewhere asks first")
+	_expect(_press("Attack") and _shows_part("Magdeburg Börde that you left"), "attacking elsewhere asks first")
 	_expect(_press("Back") and main.battle == null and not BattleSave.waiting().is_empty(), "and can be called off")
 	await get_tree().process_frame
-	_pick("fulda")
+	_pick("boerde")
 	_expect(_press("Give up") and _press("Keep it") and not BattleSave.waiting().is_empty(), "giving up asks first")
 	await get_tree().process_frame
 	_press("Give up")
@@ -251,7 +251,7 @@ func _come_back() -> void:
 	await get_tree().process_frame
 	_expect(BattleSave.waiting().is_empty() and main.campaign.taken() == 1, "a battle can be given up")
 	_expect(_press("Attack"), "and the place attacked again")
-	await _battle("Fulda Gap")
+	await _battle("Magdeburg Börde")
 	_expect(main.battle.preparing and main.battle.sides.nato.supply == Deployment.BUDGET, "from the beginning")
 	await _set_up()
 

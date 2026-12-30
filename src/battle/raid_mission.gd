@@ -24,6 +24,7 @@ const NEAREST := 44.0  ## Stores stand this far from their flag, or further.
 const FARTHEST := 74.0
 const PAVED := 9  ## Ground that is cheaper to cross is a road, which stays free.
 const BLAST := {"kind": "howitzer", "damage": 760, "penetration": 900, "splash": 27.0, "sound": "blast"}  ## Of a store that blows up.
+const BLAZE := 4.2  ## The size of its ball of fire.
 
 ## For Auto. Half of the vehicles have to come back, so it takes few but strong ones.
 const PLANS: Array[Array] = [

@@ -51,6 +51,19 @@ func test_craters_smoke_for_ten_to_twenty_seconds() -> void:
 		fx.free()
 
 
+func test_burning_fuel_smokes_for_a_minute() -> void:
+	var fx := effects()
+	fx.blaze(Vector3(0, 3, 0), RaidMission.BLAZE)
+	equal(fx._fireballs.size(), 1, "a ball of fire rises")
+	for i in 500:
+		fx._process(0.1)
+	equal(fx._smoulders.size(), 1, "smoke after 50 seconds")
+	for i in 150:
+		fx._process(0.1)
+	equal(fx._smoulders.size(), 0, "smoke after 65 seconds")
+	fx.free()
+
+
 func test_burning_pieces_end_on_the_ground() -> void:
 	var fx := effects()
 	fx.explosion(Vector3(0, 3, 0), BOMB)

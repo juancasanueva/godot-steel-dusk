@@ -203,6 +203,15 @@ func _throw_earth(at: Vector3, power: float) -> void:
 		_mark(at + Vector3(cos(turn), 0, sin(turn)) * reach, -turn - PI / 2, Vector2(power * 0.9, reach * 1.1), Color(0.10, 0.07, 0.09, 0.5))
 
 
+## Fuel goes up in a ball of fire, and black smoke rises from it for a long time.
+func blaze(at: Vector3, power: float) -> void:
+	_tower(at, power)
+	smoulder(at, power, 60.0, Color(0.13, 0.11, 0.15))
+	for i in 5:
+		var a := TAU * (i + _rng.randf()) / 5.0
+		smoulder(at + Vector3(cos(a), 0, sin(a)) * power * _rng.randf_range(1.0, 2.2), power * 0.4, _rng.randf_range(12.0, 30.0))
+
+
 ## A fireball that rises and turns into a mushroom of smoke.
 func _tower(at: Vector3, power: float) -> void:
 	_fireballs.append({"at": at, "power": power, "age": 0.0, "wait": 0.0})

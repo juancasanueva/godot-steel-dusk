@@ -16,7 +16,7 @@ Test runners: `godot --headless --path . -s tests/run_tests.gd`, scene tests in 
 - [x] T1 (S1) A stand-in for a player who digs in, and the numbers before. Route: inline. `tests/duel.gd`, `tests/dug_in.gd`.
 - [x] T2 (S1-S3) Ace gathers, strikes and attacks together. Route: inline. `src/battle/ace.gd`, 11 tests in `tests/test_ace.gd`.
 - [x] T3 (S1, S4) Balance over all maps, both sides and the mission. Route: inline.
-- [ ] T4 README, all tests, exports. Route: inline.
+- [x] T4 README, all tests, exports. Route: inline.
 
 ## Log
 
@@ -28,3 +28,6 @@ Test runners: `godot --headless --path . -s tests/run_tests.gd`, scene tests in 
 - S3: a comparison of 72 purchases and rounds of orders per level, before and after, is identical for Recruit and Veteran.
 - Found on the way: a path that was ready after the vehicle that asked for it was gone could call into reused memory (`Navigator`). Fixed with a test that failed before.
 - Risk: none for T1 to T3. Shared code (`Commander`, `Navigator`, `Deployment.road`) keeps its behaviour for the other levels, see S3.
+- Commits (2026-12-30): 919b292 (the crash risk), 2e6d437 (Ace). Assessed together with the mission since c25288a: medium, `under_budget`, no review due.
+- Checks: 220 unit tests, 116 pipeline tests, 22 of 22 vehicles, scene tests bridge, field, setup, flow, war, skirmish, medals, resume leer and berlin, languages in five parts: 0 failed. Linux, Windows and macOS exported.
+- Next: the user tries it, then merge and push of both branches, if they want.

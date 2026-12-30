@@ -1,6 +1,7 @@
 extends "res://tests/flow.gd"
 ## Opens every panel in every language and checks that it fits on a phone.
-##   HOME=$(mktemp -d) godot --headless --path . res://tests/languages.tscn
+##   HOME=$(mktemp -d) godot --headless --path . res://tests/languages.tscn [-- Deutsch Español ...]
+## With names it only looks at the menus in those languages, so that several runs can share the work. The battle comes with Français.
 
 const HIGHEST := 665.0
 const WIDEST := 1180.0
@@ -24,11 +25,14 @@ func _play() -> void:
 	_press("Language")
 	_press("English")
 	_expect(main._modal == null and main.settings.language == "en" and not main._changing, "the present language only closes the window")
+	var wanted := OS.get_cmdline_user_args()
 	for language: String in ATTACK:
-		var old := main.menu
+		if not wanted.is_empty() and not wanted.has(language):
+			continue
+		var old := main.menu.get_instance_id()
 		_press("Language")
 		_expect(_press(language), "the languages offer " + language)
-		await _until(func() -> bool: return is_instance_valid(main.menu) and main.menu != old and not main._changing, "the map opens anew")
+		await _until(func() -> bool: return is_instance_valid(main.menu) and main.menu.get_instance_id() != old and not main._changing, "the map opens anew")
 		await get_tree().process_frame
 		_expect(_count(MainMenu) == 1 and _count(CampaignMap) == 1, "the old menu and map are gone: %d, %d" % [_count(MainMenu), _count(CampaignMap)])
 		_press("Settings")
@@ -48,10 +52,13 @@ func _play() -> void:
 			await _measure(language)
 			main._close_modal()
 			await get_tree().process_frame
+	if not wanted.is_empty() and not wanted.has("Français"):
+		return
 	_pick("fulda")
 	_press("Defend")
 	await _battle("Trouée de Fulda")
 	_expect(_shows_part("unités"), "the HUD speaks French")
+	await _set_up_everywhere()
 	for language: String in Words.LANGUAGES:
 		Words.apply(language)
 		var widest := 0.0
@@ -70,6 +77,27 @@ func _play() -> void:
 	main.battle.sides.nato.kills = 30
 	await _finish(true)
 	await _measure("victory")
+
+
+## The tools for setting up and the names on the cards, in every language.
+func _set_up_everywhere() -> void:
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		for i in 2:
+			await get_tree().process_frame
+		var tools: Control = main.hud.find_children("*", "SetupPanel", true, false)[0]
+		_expect(tools.get_combined_minimum_size().x < 640.0, "the setup tools fit in %s: %d" % [language, tools.get_combined_minimum_size().x])
+		var widest := 0.0
+		for id: String in ["leopard2a7"] + UnitCatalog.defences("nato"):
+			main.control.choose(id)
+			await get_tree().process_frame
+			widest = maxf(widest, main.hud._hint_panel.get_combined_minimum_size().x)
+			main.control.choose(id)
+			widest = maxf(widest, main.hud._hint_panel.get_combined_minimum_size().x)
+		_expect(widest > 100.0 and widest < WIDEST, "the hints for setting up fit in %s: %d" % [language, widest])
+	Words.apply("fr")
+	_expect(_press("Clear") or main.battle.count("nato") > 0, "the veterans are there")
+	main.battle.start()
 
 
 func _measure(what: String) -> void:

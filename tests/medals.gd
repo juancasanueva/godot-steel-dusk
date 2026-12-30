@@ -12,6 +12,7 @@ func _play() -> void:
 	_press("Night")
 	_press("Attack")
 	await _battle("Cologne")
+	await _set_up()
 	main.battle.sides.nato.kills = 30
 	main.battle.sides.nato.losses = 1
 	main._pause()

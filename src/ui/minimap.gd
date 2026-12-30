@@ -67,12 +67,20 @@ func _draw() -> void:
 			continue
 		var at := _place(unit.position)
 		var colour: Color = UnitCatalog.FACTION_COLOURS[unit.faction]
+		if unit.fixed:
+			var half := Vector2.ONE * (1.5 if unit.inert else 2.4)
+			draw_rect(Rect2(at - half, half * 2.0).grow(1.0), Color(UiStyle.INK, 0.9))
+			draw_rect(Rect2(at - half, half * 2.0), Color.WHITE if unit.selected else colour)
+			continue
 		draw_circle(at, 4.6 if unit.selected else 3.8, Color(UiStyle.INK, 0.9), true, -1.0, true)
 		draw_circle(at, 3.4 if unit.selected else 2.7, Color.WHITE if unit.selected else colour, true, -1.0, true)
 	for flyer in battle.supports.flyers:
 		draw_circle(_place(flyer.view.position), 2.6, UnitCatalog.FACTION_COLOURS[flyer.side].lightened(0.4), true, -1.0, true)
 	for p in _pings:
 		draw_arc(_place(p.at), 4.0 + p.age * 12.0, 0, TAU, 24, Color(p.colour, 1.0 - p.age / 2.4), 2.0, true)
+	if battle.preparing:
+		var line := battle.deployment.line(control.side)
+		draw_dashed_line(_place(Vector3(line[0].x, 0, line[0].y)), _place(Vector3(line[1].x, 0, line[1].y)), UnitCatalog.FACTION_COLOURS[control.side].lightened(0.4), 2.0, 6.0)
 	_draw_view()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.25), false, 2.0)
 

@@ -1,29 +1,33 @@
 class_name UnitCard
 extends Button
 ## Buys one vehicle. Fills up from the bottom while supply is being saved.
+## Before the battle it only arms the pointer, and the next tap on the map says where.
 
 var id: String
 var battle: Battle
+var control: PlayerControl
 
 var _portrait: Texture2D
 var _shine := 0.0
 
 
-func setup(unit_id: String, running: Battle) -> void:
+func setup(unit_id: String, running: Battle, player: PlayerControl) -> void:
 	id = unit_id
 	battle = running
+	control = player
 	_portrait = UiStyle.portrait(id)
 	custom_minimum_size = Vector2(88, 104)
 	focus_mode = Control.FOCUS_NONE
-	var def: Dictionary = UnitCatalog.UNITS[id]
-	tooltip_text = "%s\n%s" % [def.name, Words.t(UnitCatalog.ROLE_NAMES[def.role])]
+	tooltip_text = "%s\n%s" % [UnitCatalog.title(id), UnitCatalog.about(id)]
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	pressed.connect(_buy)
 
 
 func _buy() -> void:
-	if battle.deploy(id):
+	if battle.preparing:
+		control.choose(id)
+	elif battle.deploy(id):
 		_shine = 1.0
 		battle.sound.ui("deploy", -6.0)
 	else:
@@ -38,11 +42,12 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var def: Dictionary = UnitCatalog.UNITS[id]
 	var supply: float = battle.sides[def.faction].supply
-	var ready_ := battle.can_deploy(id)
+	var ready_ := battle.deployment.refusal(id) == "" if battle.preparing else battle.can_deploy(id)
+	var armed := battle.preparing and control.mode == id
 	var frame := Rect2(Vector2.ZERO, size)
 	var lift := 0.10 if is_hovered() and ready_ else 0.0
-	draw_style_box(UiStyle.box(Color(0.21, 0.165, 0.31, 0.9).lightened(lift + _shine * 0.4) if ready_ else Color(0.12, 0.09, 0.18, 0.84), 13,
-		Color(UiStyle.AMBER, 0.75) if ready_ else UiStyle.LINE, 2 if ready_ else 1), frame)
+	draw_style_box(UiStyle.box(Color(0.21, 0.165, 0.31, 0.9).lightened(0.25 if armed else lift + _shine * 0.4) if ready_ or armed else Color(0.12, 0.09, 0.18, 0.84), 13,
+		UiStyle.AMBER if armed else Color(UiStyle.AMBER, 0.75) if ready_ else UiStyle.LINE, 4 if armed else 2 if ready_ else 1), frame)
 	var share := clampf(supply / def.cost, 0.0, 1.0)
 	if share < 1.0:
 		draw_style_box(UiStyle.box(Color(1, 1, 1, 0.06), 12, Color.TRANSPARENT, 0), Rect2(2, 2 + (size.y - 4) * (1.0 - share), size.x - 4, (size.y - 4) * share))
@@ -55,5 +60,14 @@ func _draw() -> void:
 	var left := (size.x - cost_width) * 0.5
 	draw_texture_rect(UiStyle.icon("supply"), Rect2(left, size.y - 25, 15, 15), false, tone)
 	draw_string(font, Vector2(left + 19, size.y - 11), cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, tone)
-	var short: String = def.name.split(" ")[0] if def.name.length() > 12 else def.name
-	draw_string(UiStyle.SEMIBOLD, Vector2(0, 17), short, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, UiStyle.TEXT if ready_ else UiStyle.MUTED)
+	var short := UnitCatalog.title(id)
+	if short.length() > 12 and not def.get("fixed", false):
+		short = short.split(" ")[0]
+	var points := 13
+	while points > 9 and UiStyle.SEMIBOLD.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > size.x - 8.0:
+		points -= 1
+	draw_string(UiStyle.SEMIBOLD, Vector2(4, 17), short, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, points, UiStyle.TEXT if ready_ else UiStyle.MUTED)
+	var number := battle.deployment.placed(id) if battle.preparing else 0
+	if number > 0:
+		draw_string_outline(UiStyle.BOLD, Vector2(0, size.y - 32), "×%d" % number, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7.0, 18, 6, UiStyle.INK)
+		draw_string(UiStyle.BOLD, Vector2(0, size.y - 32), "×%d" % number, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7.0, 18, Color.WHITE)

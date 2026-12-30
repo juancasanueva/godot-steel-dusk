@@ -44,6 +44,7 @@ func _play() -> void:
 	await get_tree().create_timer(0.6).timeout
 	_expect(main._curtain.visible or main.battle != null, "the curtain stays closed although it was still opening")
 	await _battle("Cologne")
+	await _set_up()
 	await _orders()
 	await _finish(true)
 	_expect(_shows("The front line moves. 1 of %d places taken." % places), "the victory panel tells about the front")
@@ -65,6 +66,7 @@ func _play() -> void:
 	_expect(_shows_part(Weather.KINDS[plan.kind].name), "the card tells the weather to expect at night")
 	_expect(_press("Attack"), "the place behind Cologne is open now")
 	await _battle("Fulda Gap")
+	await _set_up()
 	_expect(main.battle.weather.kind == plan.kind and main.battle.weather.darkness() > 0.9, "the battle starts at night in the forecast weather")
 	_expect(main.hud.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.contains(Weather.KINDS[plan.kind].name)), "the HUD shows the weather")
 	await get_tree().process_frame
@@ -102,6 +104,7 @@ func _play() -> void:
 	_expect(_press("Try again"), "a lost battle can be fought again")
 	await _until(func() -> bool: return main.battle != null and not main.battle.over, "the battle starts again")
 	_expect(main.battle.weather.darkness() > 0.9 and main.battle.weather.kind == plan.kind, "at the same hour and in the same weather")
+	await _set_up()
 	await _finish(false)
 	_expect(_press("Campaign map"), "the defeat panel leads back to the map")
 	await _menu()
@@ -160,6 +163,15 @@ func _battle(title: String) -> void:
 	_expect(main.file.meta.name == title, "the battle is fought in " + title)
 
 
+## Lets the game set up and starts the battle.
+func _set_up() -> void:
+	await _until(func() -> bool: return not main._changing, "the player can set up")
+	_expect(_press("Auto"), "the game sets up by itself")
+	for i in 2:
+		await get_tree().process_frame
+	_expect(_press("Start battle") and not main.battle.preparing, "the battle starts")
+
+
 ## Resumes the battle that was left, also after closing the game, gives it up and attacks again.
 func _come_back() -> void:
 	_expect(main.board.chosen == "fulda" and _shows_part("Battle in progress"), "the menu offers the battle that was left")
@@ -211,7 +223,8 @@ func _come_back() -> void:
 	_expect(BattleSave.waiting().is_empty() and main.campaign.taken() == 1, "a battle can be given up")
 	_expect(_press("Attack"), "and the place attacked again")
 	await _battle("Fulda Gap")
-	_expect(main.battle.sides.nato.supply > 400.0, "from the beginning")
+	_expect(main.battle.preparing and main.battle.sides.nato.supply == Deployment.BUDGET, "from the beginning")
+	await _set_up()
 
 
 ## Selects and orders like a player, and pauses in the middle of a gesture.
@@ -219,7 +232,7 @@ func _orders() -> void:
 	var control := main.control
 	control.select_all()
 	var units := control.selection.duplicate()
-	_expect(units.size() == 5, "all five vehicles can be selected")
+	_expect(units.size() == main.battle.count("nato") and units.size() > 3, "all vehicles can be selected")
 	var to: Vector3 = main.battle.data.on_ground(main.battle.points[0].position)
 	control.move(to)
 	_expect(units.any(func(u: Unit) -> bool: return u.order == Unit.Order.MOVE), "they follow a move order")

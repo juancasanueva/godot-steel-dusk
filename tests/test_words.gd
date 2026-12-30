@@ -69,6 +69,8 @@ func test_the_catalogues_are_translated() -> void:
 	texts.append_array(MedalsView.LEVELS.slice(1))
 	for lesson: Array in Hud.LESSONS:
 		texts.append_array(lesson.slice(1))
+	for id in UnitCatalog.defences("nato"):
+		texts.append_array([UnitCatalog.UNITS[id].name, UnitCatalog.DEFENCE_HINTS[UnitCatalog.UNITS[id].role]])
 	for credit in AboutView.CREDITS:
 		texts.append(credit.title)
 	var rows := _rows()
@@ -80,15 +82,23 @@ func test_the_catalogues_are_translated() -> void:
 func test_the_texts_in_the_code_are_translated() -> void:
 	var rows := _rows()
 	var found := 0
-	var wanted := RegEx.create_from_string("(?:Words\\.t|Dialogs\\.modal|(?<![.\\w])modal|button|_row|_slider|_switch|message|confirm|_line|_centred|icon_button|_command|hinted\\.emit|notice\\.emit)\\((?:[a-z_\\[\\]0-9]+, |\"[a-z_]+\", (?:\\d+, )?)*\"((?:[^\"\\\\]|\\\\.)*)\"")
+	var wanted := RegEx.create_from_string("(?:Words\\.t|Dialogs\\.modal|(?<![.\\w])modal|button|_row|_slider|_switch|message|confirm|_line|_centred|icon_button|_command|UiStyle\\.label|UiStyle\\.primary|hinted\\.emit|notice\\.emit)\\((?:[a-z_\\[\\]0-9]+, |\"[a-z_]+\", (?:\\d+, )?)*\"((?:[^\"\\\\]|\\\\.)*)\"")
 	for path in _scripts("res://src"):
 		for hit in wanted.search_all(FileAccess.get_file_as_string(path)):
 			var text := hit.get_string(1).c_unescape()
-			if text.length() < 2 or text == text.to_lower() and not text.contains(" ") or text == "STEEL DUSK":
+			if text.replace("%d", "").to_lower() == text.replace("%d", "").to_upper() or text == text.to_lower() and not text.contains(" ") or text == "STEEL DUSK":
 				continue
 			found += 1
 			check(rows.has(text), "%s: '%s' is not in the table" % [path.get_file(), text])
-	check(found > 60, "the code was searched: %d texts" % found)
+	# Hints and refusals can depend on something: every sentence in such a line counts.
+	var hints := RegEx.create_from_string("(?m)^.*(?:_say\\(|_refuse\\(|hinted\\.emit\\(|var why := |\treturn \").*$")
+	var sentence := RegEx.create_from_string("\"([A-Z][^\"]*[a-z] [^\"]+|[A-Z]{4,})\"")
+	for path: String in ["res://src/battle/battle.gd", "res://src/battle/deployment.gd", "res://src/control/player_control.gd", "res://src/ui/hud.gd"]:
+		for line in hints.search_all(FileAccess.get_file_as_string(path)):
+			for hit in sentence.search_all(line.get_string()):
+				found += 1
+				check(rows.has(hit.get_string(1)), "%s: '%s' is not in the table" % [path.get_file(), hit.get_string(1)])
+	check(found > 90, "the code was searched: %d texts" % found)
 
 
 func test_maps_are_translated() -> void:

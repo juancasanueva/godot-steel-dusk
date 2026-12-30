@@ -42,7 +42,7 @@ static func flag(language: String) -> Texture2D:
 
 
 static func portrait(id: String) -> Texture2D:
-	return load("res://assets/icons/units/%s.png" % id)
+	return load("res://assets/icons/units/%s.png" % UnitCatalog.model_of(id))
 
 
 static func box(colour: Color, radius := 14, border := LINE, width := 1, padding := 0) -> StyleBoxFlat:

@@ -21,7 +21,8 @@ func _play() -> void:
 	var weather := main.battle.weather
 	_expect(main.battle.player == "russia" and weather.kind == "blizzard" and weather.darkness() > 0.9 and weather.cover > 0.5, "everything is as chosen")
 	_expect(not weather.changing, "and the weather stays")
-	_expect(main.battle.units.all(func(u: Unit) -> bool: return u.rank == 0), "veterans stay at home")
+	_expect(main.battle.units.is_empty() and main.battle.sides.russia.supply == Deployment.BUDGET, "veterans stay at home")
+	await _set_up()
 	main._pause()
 	_press("Campaign map")
 	await _menu()
@@ -36,6 +37,7 @@ func _play() -> void:
 	_expect(_press("Fight again"), "the same battle can be fought again")
 	await _until(func() -> bool: return main.battle != null and not main.battle.over and main._modal == null, "it starts again")
 	_expect(main.battle.weather.kind == "blizzard", "in the same weather")
+	_expect(main.battle.preparing and main.battle.count("russia") > 3, "with the same setup")
 	main._pause()
 	_press("Campaign map")
 	await _menu()

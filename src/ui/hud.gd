@@ -25,6 +25,9 @@ var _sky: Button  ## Hour and weather.
 var _sky_wait := 0.0
 var _notices: VBoxContainer
 var _commands: GridContainer
+var _fighting: Array[Control] = []  ## Only there during the battle.
+var _preparing: Array[Control] = []  ## Only there while the player sets up.
+var _need_selection: Array[Button] = []
 var _attack: Button
 var _hint: Label
 var _hint_panel: PanelContainer
@@ -55,22 +58,60 @@ func setup(running: Battle, player: PlayerControl, file: MapFile, camera: RtsCam
 	battle.notice.connect(notify)
 	battle.promoted.connect(func(unit: Unit) -> void:
 		if unit.faction == control.side:
-			notify(Words.t("%s promoted") % unit.def.name, control.side))
+			notify(Words.t("%s promoted") % UnitCatalog.title(unit.id), control.side))
 	battle.unit_lost.connect(func(unit: Unit, killer: Unit) -> void:
 		if unit.faction == control.side:
-			notify(Words.t("%s lost") % unit.def.name, UnitCatalog.opponent(control.side))
+			notify(Words.t("%s lost") % UnitCatalog.title(unit.id), UnitCatalog.opponent(control.side))
 		elif killer and killer.faction == control.side:
-			notify(Words.t("%s destroyed") % unit.def.name, control.side))
+			notify(Words.t("%s destroyed") % UnitCatalog.title(unit.id), control.side))
 	control.hinted.connect(toast)
-	control.mode_changed.connect(func() -> void: _attack.set_pressed_no_signal(control.mode == "attack"))
-	control.selection_changed.connect(_show_commands)
+	control.mode_changed.connect(func() -> void:
+		_attack.set_pressed_no_signal(control.mode == "attack")
+		_advise())
+	control.selection_changed.connect(func() -> void:
+		_show_commands()
+		_advise())
 	control.acted.connect(_learn)
 	battle.unit_added.connect(func(unit: Unit) -> void:
 		if unit.faction == control.side:
 			_learn("deploy"))
+	battle.unit_added.connect(func(_unit: Unit) -> void: _advise())
+	battle.unit_removed.connect(func(_unit: Unit) -> void: _advise())
+	battle.started.connect(_show_phase)
 	_show_commands()
-	if not settings.taught:
+	_show_phase()
+
+
+## Setting up and fighting need different tools.
+func _show_phase() -> void:
+	for node in _fighting:
+		node.visible = not battle.preparing
+	for node in _preparing:
+		node.visible = battle.preparing
+	if battle.preparing:
+		_advise()
+	elif not settings.taught:
 		_next_lesson(0)
+	else:
+		_say("")
+
+
+## The next step while setting up.
+func _advise() -> void:
+	if not battle.preparing:
+		return
+	_toast_left = 0.0
+	var touch := DisplayServer.is_touchscreen_available()
+	if not control.mode.is_empty():
+		var title := UnitCatalog.title(control.mode)
+		var works: bool = UnitCatalog.UNITS[control.mode].get("fixed", false)
+		_say("%s: %s" % [title, UnitCatalog.about(control.mode)] if works else Words.t("%s: choose a place behind the line") % title)
+	elif not control.selection.is_empty():
+		_say("Tap the map to move it" if touch else "Click the map to move it, R turns it")
+	elif battle.count(control.side) > 0:
+		_say("Tap a vehicle to move or turn it" if touch else "Click a vehicle to move or turn it")
+	else:
+		_say("Choose vehicles and defences below and place them behind the line, or let Auto do it")
 
 
 func _layout() -> void:
@@ -90,6 +131,12 @@ func _build_top(area: Control) -> void:
 	score.setup(battle)
 	area.add_child(score)
 	_pin(score, Control.PRESET_CENTER_TOP)
+	_fighting.append(score)
+	var tools := SetupPanel.new()
+	area.add_child(tools)
+	tools.setup(battle, control)
+	_pin(tools, Control.PRESET_CENTER_TOP)
+	_preparing.append(tools)
 	var pause := UiStyle.icon_button("pause", 56, "Pause (Esc)")
 	pause.pressed.connect(func() -> void: pause_pressed.emit())
 	area.add_child(pause)
@@ -183,9 +230,14 @@ func _build_left(area: Control, file: MapFile, camera: RtsCamera) -> void:
 	row.add_child(_commands)
 	_attack = _command("attack", "Attack-move: stop and fight on the way (F)", func() -> void: control.set_mode("" if control.mode == "attack" else "attack"))
 	_attack.toggle_mode = true
-	_command("stop", "Stop (X)", func() -> void: control.stop())
+	var stop := _command("stop", "Stop (X)", func() -> void: control.stop())
+	var turn := _command("restart", "Turn (R)", func() -> void: control.turn(1.0))
+	var remove := _command("remove", "Take back (Delete)", func() -> void: control.take_back())
 	_command("select_all", "Select everything (C)", func() -> void: control.select_all())
-	_command("deselect", "Clear selection (Esc)", func() -> void: control.select([]))
+	var deselect := _command("deselect", "Clear selection (Esc)", func() -> void: control.select([]))
+	_fighting.append_array([_attack, stop])
+	_preparing.append_array([turn, remove])
+	_need_selection = [_attack, stop, turn, remove, deselect]
 	_pin(stack, Control.PRESET_BOTTOM_LEFT)
 
 
@@ -198,21 +250,17 @@ func _command(name_: String, hint: String, action: Callable) -> Button:
 
 func _show_commands() -> void:
 	var some := not control.selection.is_empty()
-	for i in [0, 1, 3]:
-		(_commands.get_child(i) as Button).disabled = not some
-		(_commands.get_child(i) as Button).modulate.a = 1.0 if some else 0.45
+	for button in _need_selection:
+		button.disabled = not some
+		button.modulate.a = 1.0 if some else 0.45
 
 
 func _build_right(area: Control) -> void:
-	var cards := HBoxContainer.new()
-	cards.add_theme_constant_override("separation", 6)
-	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	area.add_child(cards)
-	for id in UnitCatalog.roster(control.side):
-		var card := UnitCard.new()
-		card.setup(id, battle)
-		cards.add_child(card)
-	_pin(cards, Control.PRESET_BOTTOM_RIGHT)
+	_card_row(area, UnitCatalog.roster(control.side))
+	var defences := _card_row(area, UnitCatalog.defences(control.side))
+	defences.offset_top -= 112
+	defences.offset_bottom -= 112
+	_preparing.append(defences)
 	var strikes := HBoxContainer.new()
 	strikes.add_theme_constant_override("separation", 10)
 	strikes.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -224,6 +272,20 @@ func _build_right(area: Control) -> void:
 	_pin(strikes, Control.PRESET_BOTTOM_RIGHT)
 	strikes.offset_top -= 116
 	strikes.offset_bottom -= 116
+	_fighting.append(strikes)
+
+
+func _card_row(area: Control, ids: Array[String]) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area.add_child(row)
+	for id in ids:
+		var card := UnitCard.new()
+		card.setup(id, battle, control)
+		row.add_child(card)
+	_pin(row, Control.PRESET_BOTTOM_RIGHT)
+	return row
 
 
 func _build_hint(area: Control) -> void:
@@ -241,6 +303,7 @@ func _build_hint(area: Control) -> void:
 func _process(delta: float) -> void:
 	var state: SideState = battle.sides[control.side]
 	_supply.text = "%d" % state.supply
+	_income.visible = not battle.preparing
 	_income.text = "+%.1f /s" % state.income(battle.held_points()[control.side])
 	_count.text = Words.t("%d / %d units") % [battle.count(control.side), SideState.UNIT_LIMIT]
 	_sky_wait -= delta
@@ -250,7 +313,10 @@ func _process(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
 		if _toast_left <= 0.0:
-			_say(_lesson_text())
+			if battle.preparing:
+				_advise()
+			else:
+				_say(_lesson_text())
 
 
 # --- Messages ---------------------------------------------------------------
@@ -287,8 +353,9 @@ func _say(text: String) -> void:
 	_hint_panel.visible = text != ""
 	_hint_panel.reset_size()
 	_hint_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
-	_hint_panel.offset_top = 98
-	_hint_panel.offset_bottom = 98 + _hint_panel.get_combined_minimum_size().y
+	var top := 116 if battle.preparing else 98
+	_hint_panel.offset_top = top
+	_hint_panel.offset_bottom = top + _hint_panel.get_combined_minimum_size().y
 
 
 func _lesson_text() -> String:

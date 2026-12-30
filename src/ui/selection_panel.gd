@@ -34,8 +34,8 @@ func refresh() -> void:
 			_groups[unit.id] = []
 		_groups[unit.id].append(unit)
 	if _groups.size() == 1:
-		var def: Dictionary = UnitCatalog.UNITS[_groups.keys()[0]]
-		_title.text = "%s  ·  %s" % [def.name, Words.t(UnitCatalog.ROLE_NAMES[def.role])]
+		var id: String = _groups.keys()[0]
+		_title.text = UnitCatalog.title(id) if UnitCatalog.UNITS[id].get("fixed", false) else "%s  ·  %s" % [UnitCatalog.title(id), UnitCatalog.about(id)]
 	else:
 		_title.text = Words.t("%d vehicles") % control.selection.size()
 	for id: String in _groups:

@@ -2,7 +2,7 @@ extends Node
 ## Plays the real game with injected input and takes pictures.
 ##   godot --path . res://tests/play.tscn -- "wait 2; shot menu.png; start; tap own; tap 700 300; shot battle.png"
 ## The variable SPEAK sets the language, English is the default.
-## Steps: wait s | shot file | start | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
+## Steps: wait s | shot file | start [kind] | setup [kind] (without starting) | place id place [degrees] | tap x y | tap own [n] | tap enemy | hold own | drag x1 y1 x2 y2 | twist degrees |
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
 ##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
 ##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius |
@@ -93,9 +93,14 @@ func _run(step: PackedStringArray) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(step[1])
 			print("%s  %d draw calls  %.0f fps" % [step[1].get_file(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Engine.get_frames_per_second()])
-		"start":
-			await main._enter_battle(MapFile.open(main.settings.map))
+		"start", "setup":
+			await main._enter_battle(MapFile.open(main.settings.map), step[1] if step.size() > 1 else "attack")
+			if step[0] == "start":
+				main.battle.deployment.auto(main.settings.side)
+				main.battle.start()
 			await get_tree().create_timer(0.8).timeout
+		"place":
+			main.battle.deployment.place(step[1], _place(step[2]), deg_to_rad(float(step[3])) if step.size() > 3 else INF)
 		"map":
 			main.settings.map = step[1]
 		"choose":
@@ -139,12 +144,12 @@ func _run(step: PackedStringArray) -> void:
 			for side: String in ["nato", "russia"]:
 				var slots := main.battle.navigator.formation(at + Vector3(-55 if side == "nato" else 55, 0, 0), 7, 13.0)
 				for i in 7:
-					main.battle._spawn(UnitCatalog.roster(side)[i], slots[i])
+					main.battle.spawn(UnitCatalog.roster(side)[i], slots[i])
 			main.camera.jump_to(at)
 			await get_tree().create_timer(0.7).timeout
 		"spawn":
 			for id in step.slice(2):
-				main.battle._spawn(id, main.battle.navigator.formation(_place(step[1]), 12, 14.0)[main.battle.units.size() % 12])
+				main.battle.spawn(id, main.battle.navigator.formation(_place(step[1]), 12, 14.0)[main.battle.units.size() % 12])
 		"crush":
 			main.world.props.crush(main.camera.rig.focus, float(step[1]), Vector3.RIGHT)
 			await get_tree().create_timer(1.5).timeout

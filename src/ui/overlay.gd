@@ -38,7 +38,7 @@ func setup(map: MapData, view: RtsCamera) -> void:
 		_places.append({"name": entry.name, "at": at, "icon": UiStyle.icon(entry.kind), "colour": UiStyle.KIND_COLOURS[entry.kind],
 			"alpha": 0.0, "wanted": 0.0, "width": UiStyle.SEMIBOLD.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x})
 	for id: String in UnitCatalog.UNITS:
-		_badges[id] = UiStyle.icon("helicopter" if UnitCatalog.UNITS[id].get("air", false) else "tank")
+		_badges[id] = UiStyle.icon("helicopter" if UnitCatalog.UNITS[id].get("air", false) else "shield" if UnitCatalog.UNITS[id].get("fixed", false) else "tank")
 
 
 func join(running: Battle, player: PlayerControl) -> void:
@@ -170,7 +170,9 @@ func _draw_units() -> void:
 			continue
 		var colour: Color = UnitCatalog.FACTION_COLOURS[unit.faction]
 		var mine := control and unit.faction == control.side
-		if far > 0.0:
+		if unit.inert and not unit.selected and unit.health >= unit.max_health:
+			continue
+		if far > 0.0 and not unit.inert:
 			_disc(at + Vector2(0, -20 * bars), 13.0, colour.darkened(0.12), _badges[unit.id], far)
 			if unit.selected:
 				draw_arc(at + Vector2(0, -20 * bars), 16.5, 0, TAU, 28, Color(1, 1, 1, far), 2.0, true)

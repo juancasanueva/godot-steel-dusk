@@ -25,6 +25,7 @@ var _modal: Control
 var _dismiss := Callable()  ## What Escape does to the open panel.
 var _waiting := {}  ## The battle that was left and can be resumed, see BattleSave.
 var _kind := "attack"  ## Or "defend" or "skirmish": what the present battle is about.
+var _plan: Array[Dictionary] = []  ## How the player set up, for fighting the same battle again.
 var _changing := false  ## True from closing the curtain until the next map is ready.
 
 
@@ -234,6 +235,7 @@ func _enter_battle(map: MapFile, kind := "attack", saved := {}) -> void:
 	if not await _cover(map.meta.name):
 		return
 	_kind = kind
+	_plan.assign(saved.get("plan", []))
 	_clear_menu()
 	await _load_map(map)
 	_start_battle(saved)
@@ -264,6 +266,11 @@ func _start_battle(saved := {}) -> void:
 	weather_view.setup(battle, dusk, camera, camera.distance, audio)
 	_tune_weather()
 	battle.ended.connect(_on_ended)
+	battle.started.connect(func() -> void:
+		_plan = battle.deployment.plan(settings.side)
+		audio.ui("start", -4.0))
+	if _plan and not saved:
+		battle.deployment.repeat(settings.side, _plan)
 	control = PlayerControl.new()
 	control.edge_scroll = settings.edge_scroll
 	_stage.add_child(control)
@@ -278,11 +285,13 @@ func _start_battle(saved := {}) -> void:
 	var home: Vector3 = battle.bases[settings.side]
 	camera.frame(world.data, home, -PI / 2 + 0.35 if settings.side == "nato" else PI / 2 - 0.35, 330.0)
 	camera.rig.distance = 165.0
+	if battle.preparing:
+		camera.frame(world.data, battle.deployment.front(settings.side), camera.rig.yaw, 430.0)
+		camera.rig.distance = 310.0
 	if saved:
 		camera.frame(world.data, saved.camera.focus, saved.camera.yaw, saved.camera.distance)
 		camera.rig.tilt = saved.camera.tilt
 	audio.music("battle", -17.0)
-	audio.ui("start", -4.0)
 
 
 ## Stores the battle, so that it can go on even if the system closes the game.
@@ -291,7 +300,7 @@ func _keep_battle() -> void:
 		return
 	var rig := camera.rig
 	BattleSave.keep({
-		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "sky": settings.sky, "battle": battle.to_save(),
+		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "sky": settings.sky, "battle": battle.to_save(), "plan": _plan,
 		"camera": {"focus": rig.focus, "yaw": rig.yaw, "distance": rig.distance, "tilt": rig.tilt},
 	})
 

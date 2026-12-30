@@ -4,7 +4,7 @@ extends Node3D
 
 signal started
 signal unit_added(unit: Unit)
-signal unit_removed(unit: Unit)  ## Taken back before the battle, not lost.
+signal unit_removed(unit: Unit)  ## Taken back before the battle or safely out of it, not lost.
 signal built(unit: Unit)  ## A defence that was ordered during the battle is ready.
 signal unit_lost(unit: Unit, killer: Unit)
 signal promoted(unit: Unit)
@@ -25,6 +25,8 @@ const BREAK_THROUGH := 130.0  ## Damage per second to tank traps from a vehicle 
 const BEHIND := 14.0  ## Sandbags protect vehicles up to this far behind them.
 const HUGE := 30.0  ## Explosions that reach this far are seen and heard everywhere.
 const FOR_GOOD := 1.0e9  ## Walls stay on the map once they have been seen.
+const LEAVES := 5.0  ## Seconds for which a vehicle that has got out can still be seen.
+const LAST_TARGET := 220.0  ## Vehicles rather shoot at armed enemies that are this much further away than at a store.
 
 var data: MapData
 var world: MapWorld
@@ -51,6 +53,8 @@ var _markers: Array[PointMarker] = []
 var _wrecks: Array[Dictionary] = []
 var _turrets: Array[Dictionary] = []
 var _deploy_wait := {"nato": 0.0, "russia": 0.0}
+var _at_home: Array[Dictionary] = []  ## Veterans of the player that a mission has no use for.
+var _leaving: Array[Dictionary] = []  ## Vehicles that drive off the map.
 var _lines := {}
 
 
@@ -95,9 +99,6 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 		add_child(marker)
 		marker.setup(data, point.position, CapturePoint.RADIUS)
 		_markers.append(marker)
-	for side: String in ["nato", "russia"]:
-		if side != player:
-			commanders.append(commander(side, difficulty))
 	deployment = Deployment.new(self)
 	if saved:
 		_from_save(saved)
@@ -108,6 +109,10 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 			mission = Mission.begin(self, data.meta.id, plan.defender)
 		elif plan.get("defender", "") != "":
 			_dig_in(plan.defender)
+	for side: String in ["nato", "russia"]:
+		if side != player:
+			commanders.append(commander(side, difficulty))
+	if not saved:
 		preparing = true
 		if player == "":
 			start()
@@ -118,16 +123,23 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 
 
 func commander(side: String, level: int) -> Commander:
+	if mission is RaidMission and mission.side != side:
+		return Warden.new(self, side, level)
 	return Ace.new(self, side) if level == 2 else Commander.new(self, side, level)
 
 
 func _welcome(veterans: Array) -> void:
-	sides[player].supply += Deployment.budget(player, veterans) - Deployment.BUDGET
+	var here := []
 	var slots := navigator.formation(bases[player], veterans.size(), 15.0)
 	for i in veterans.size():
+		if mission and mission.refuses(veterans[i].id) != "":
+			_at_home.append(veterans[i])
+			continue
+		here.append(veterans[i])
 		var unit := spawn(veterans[i].id, slots[i])
 		unit.rank = veterans[i].rank
 		unit.dealt = veterans[i].dealt
+	sides[player].supply += Deployment.budget(player, here) - Deployment.BUDGET
 
 
 ## Everyone has set up: the clock starts.
@@ -136,10 +148,11 @@ func start() -> void:
 		return
 	preparing = false
 	for commander in commanders:
-		deployment.auto(commander.side)
+		commander.set_up()
 	for unit in units:
 		_block(unit, true)
-		_book(unit, unit.rank > 0)
+		if unit.def.role != "store":
+			_book(unit, unit.rank > 0)
 	if mission:
 		mission.start()
 	started.emit()
@@ -230,12 +243,16 @@ func _show_flags() -> void:
 		_markers[i].show_state(points[i].owner, points[i].taking, points[i].progress)
 
 
-## The vehicles of a side that are still there, for Campaign.keep_veterans().
+## The vehicles of a side that are still there, have got out or never came along, for Campaign.keep_veterans().
 func survivors(side: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for unit in units:
 		if unit.alive and unit.faction == side and unit.fights():
 			out.append({"id": unit.id, "rank": unit.rank, "dealt": unit.dealt})
+	if mission:
+		out.append_array(mission.rescued(side))
+	if side == player:
+		out.append_array(_at_home)
 	return out
 
 
@@ -253,7 +270,7 @@ func to_save() -> Dictionary:
 		"points": points.map(func(point: CapturePoint) -> Dictionary: return point.to_save()),
 		"units": living.map(func(unit: Unit) -> Dictionary: return unit.to_save(numbers)),
 		"supports": supports.to_save(), "shells": shells.to_save(numbers),
-		"buildings": world.damage.to_save(), "props": world.props.to_save(), "mission": mission.to_save() if mission else {},
+		"buildings": world.damage.to_save(), "props": world.props.to_save(), "mission": mission.to_save() if mission else {}, "at_home": _at_home.duplicate(true),
 	}
 
 
@@ -261,6 +278,7 @@ func _from_save(saved: Dictionary) -> void:
 	clock = saved.clock
 	preparing = saved.get("preparing", false)
 	_deploy_wait = saved.deploy_wait.duplicate()
+	_at_home.assign(saved.get("at_home", []))
 	for side: String in sides:
 		sides[side].from_save(saved.sides[side])
 	for i in points.size():
@@ -300,6 +318,25 @@ func remove(unit: Unit) -> void:
 	unit.queue_free()
 
 
+## It is no longer part of the battle and drives off across the edge of the map.
+func let_go(unit: Unit) -> void:
+	units.erase(unit)
+	unit.alive = false
+	unit.set_selected(false)
+	unit_removed.emit(unit)
+	_leaving.append({"unit": unit, "time": LEAVES})
+
+
+func _tick_leaving(delta: float) -> void:
+	for entry: Dictionary in _leaving.duplicate():
+		var unit: Unit = entry.unit
+		entry.time -= delta
+		unit.drive_off(delta)
+		if entry.time <= 0.0:
+			_leaving.erase(entry)
+			unit.queue_free()
+
+
 func spawn(id: String, at: Vector3, facing := INF) -> Unit:
 	var unit := Unit.new()
 	add_child(unit)
@@ -332,6 +369,7 @@ func _process(delta: float) -> void:
 	supports.tick(delta)
 	tick_walls(delta)
 	bury_the_dead()
+	_tick_leaving(delta)
 	_tick_wrecks(delta)
 	if not over:
 		_tick_points(delta)
@@ -369,7 +407,9 @@ func _eyes() -> Array:
 func _tick_points(delta: float) -> void:
 	var held := held_points()
 	for side: String in sides:
-		sides[side].earn(held[side], delta)
+		if mission == null or mission.pays(side):
+			sides[side].earn(held[side], delta)
+		sides[side].rest(delta)
 	for point in points:
 		var change := point.advance(crews(point), delta)
 		if change != "":
@@ -424,7 +464,8 @@ func count(side: String) -> int:
 
 func can_deploy(id: String) -> bool:
 	var def: Dictionary = UnitCatalog.UNITS[id]
-	return not over and not preparing and sides[def.faction].supply >= def.cost and count(def.faction) < SideState.UNIT_LIMIT and _deploy_wait[def.faction] <= 0.0
+	return not over and not preparing and sides[def.faction].supply >= def.cost and count(def.faction) < SideState.UNIT_LIMIT and _deploy_wait[def.faction] <= 0.0 \
+		and (mission == null or mission.lets_deploy(def.faction))
 
 
 func deploy(id: String) -> Unit:
@@ -502,6 +543,8 @@ func pick_target(unit: Unit) -> Unit:
 			score += 160.0
 		if unit.airborne and enemy.def.has("radar"):
 			score -= 60.0
+		if enemy.def.role == "store":
+			score += LAST_TARGET
 		if enemy == unit.target:
 			score -= 35.0
 		if score < best_score and (weapon.kind in ["howitzer", "sam"] or clear_shot(unit, enemy)):
@@ -782,7 +825,7 @@ func bury_the_dead() -> void:
 			continue
 		units.remove_at(i)
 		_block(unit, false)
-		if not unit.cargo:  # The trucks of a convoy were not bought.
+		if not unit.cargo and unit.def.role != "store":  # Nobody bought the trucks of a convoy and the target of a raid.
 			sides[unit.faction].ledger.lose(unit.id)
 		if unit.inert:
 			_break_up(unit)
@@ -795,6 +838,8 @@ func bury_the_dead() -> void:
 			sides[UnitCatalog.opponent(unit.faction)].helicopters += 1
 		unit_lost.emit(unit, killer)
 		_wreck(unit)
+		if unit.def.role == "store":
+			burst(unit.position, RaidMission.BLAST, killer, "")
 
 
 ## Sandbags and tank traps leave no wreck.

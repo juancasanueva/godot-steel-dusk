@@ -39,6 +39,11 @@ func _init(battle: Battle, faction: String, difficulty: int) -> void:
 	battle.sides[side].income_factor = _level.income
 
 
+## Puts its force on the map before the battle.
+func set_up() -> void:
+	_battle.deployment.auto(side)
+
+
 func tick(delta: float) -> void:
 	_wait -= delta
 	if _wait > 0.0:

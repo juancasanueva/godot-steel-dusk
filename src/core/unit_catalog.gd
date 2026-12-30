@@ -25,6 +25,7 @@ const _TANK_GUN := {"kind": "cannon", "damage": 270, "penetration": 1050, "reloa
 ## `hidden` shortens the distance from which they are seen, `cover` is the share of the damage that gets through to a vehicle
 ## behind them, and `holds` slows down whoever drives through.
 ## `cargo` marks the trucks of a convoy, see ConvoyMission. They drive by themselves and are no part of the force that a side buys.
+## The stores that a raid is after are `fixed` too, but nobody can buy them and they defend nothing, see RaidMission.
 const UNITS := {
 	"fennek": {"name": "Fennek", "faction": "nato", "role": "scout", "cost": 90, "health": 260, "length": 5.7, "width": 2.5,
 		"armour": {"front": 60, "side": 30, "rear": 25}, "speed": 22.0, "turn": 95.0, "vision": 280.0, "wheeled": true,
@@ -93,6 +94,10 @@ const UNITS := {
 		"armour": _SKIN, "speed": 10.0, "turn": 70.0, "vision": 160.0, "wheeled": true, "weapons": []},
 	"truck_russia": {"name": "Supply truck", "faction": "russia", "role": "truck", "model": "truck", "cargo": true, "cost": 100, "health": 700, "length": 8.4, "width": 2.6,
 		"armour": _SKIN, "speed": 10.0, "turn": 70.0, "vision": 160.0, "wheeled": true, "weapons": []},
+	"store_nato": {"name": "Fuel store", "faction": "nato", "role": "store", "model": "fuel_store", "fixed": true, "cost": 0, "health": 1500, "length": 6.0, "width": 6.6,
+		"armour": _SKIN, "speed": 0.0, "turn": 0.0, "vision": 0.0, "weapons": []},
+	"store_russia": {"name": "Fuel store", "faction": "russia", "role": "store", "model": "fuel_store", "fixed": true, "cost": 0, "health": 1500, "length": 6.0, "width": 6.6,
+		"armour": _SKIN, "speed": 0.0, "turn": 0.0, "vision": 0.0, "weapons": []},
 }
 
 const ROLE_ORDER: Array[String] = ["scout", "ifv", "mbt", "heavy", "artillery", "sam", "helicopter"]

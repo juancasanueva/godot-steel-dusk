@@ -152,6 +152,8 @@ func problem(id: String, at: Vector3, facing := INF, ignoring: Array[Unit] = [],
 
 ## Why a side cannot build around this flag now, or an empty text.
 func closed(side: String, flag: CapturePoint) -> String:
+	if _battle.mission and _battle.mission.forbids_building(side) != "":
+		return _battle.mission.forbids_building(side)
 	if not flag.belongs_to(side):
 		return "You can build here once this flag is fully yours"
 	if _battle.crews(flag)[UnitCatalog.opponent(side)] > 0:
@@ -162,6 +164,8 @@ func closed(side: String, flag: CapturePoint) -> String:
 ## Why this cannot be bought at all, or an empty text.
 func refusal(id: String) -> String:
 	var def: Dictionary = UnitCatalog.UNITS[id]
+	if _battle.mission and _battle.mission.refuses(id) != "":
+		return _battle.mission.refuses(id)
 	if _battle.sides[def.faction].supply < def.cost:
 		return "Not enough supply"
 	if def.get("fixed", false):
@@ -178,7 +182,7 @@ func placed(id: String) -> int:
 
 
 func defences(side: String) -> int:
-	return _battle.units.filter(func(unit: Unit) -> bool: return unit.faction == side and unit.fixed and unit.alive).size()
+	return _battle.units.filter(func(unit: Unit) -> bool: return unit.faction == side and unit.fixed and unit.alive and unit.def.role in UnitCatalog.DEFENCE_HINTS).size()
 
 
 ## Why nothing of this kind can stand here, or an empty text.
@@ -327,6 +331,8 @@ func auto(side: String) -> void:
 	_routes.clear()
 	var held := _to_hold(side)
 	var plans := ATTACK if held.is_empty() else DEFEND
+	if _battle.mission and _battle.mission.side == side and not _battle.mission.plans().is_empty():
+		plans = _battle.mission.plans()
 	var vehicles: Array[String] = []
 	var works: Array[String] = []
 	for role: String in plans.pick_random():
@@ -409,6 +415,21 @@ static func paced(path: PackedVector3Array) -> PackedVector3Array:
 			next += STEP
 		next -= length
 	return out
+
+
+## Puts something at a flag before the battle, free of charge: defences where they see the most, vehicles around it. Returns null when there is no room.
+func station(id: String, side: String, flag: CapturePoint) -> Unit:
+	var at := flag.position + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(12.0, 36.0)
+	var facing := ahead(side, at)
+	if UnitCatalog.UNITS[id].get("fixed", false):
+		var search := _search(id, side, flag, flag)
+		for spot: Vector3 in search.spots:
+			_rate(search, spot)
+		if search.best != Vector3.INF:
+			at = search.best
+			facing = search.heading
+	var spot := fit(id, at, facing, [], FIELD * 0.5, flag)
+	return _battle.spawn(id, spot, facing) if spot != Vector3.INF else null
 
 
 ## Whether dig_in() knows the road the enemy takes to a flag. If not, the search for it starts and soon answers.

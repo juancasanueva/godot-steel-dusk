@@ -32,6 +32,10 @@ func income(points: int) -> float:
 
 func earn(points: int, delta: float) -> void:
 	supply = minf(supply + income(points) * delta, 2000.0)
+
+
+## Strikes get ready again as time passes.
+func rest(delta: float) -> void:
 	for id: String in cooldowns.keys():
 		cooldowns[id] -= delta
 		if cooldowns[id] <= 0.0:

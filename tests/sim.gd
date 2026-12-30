@@ -19,8 +19,11 @@ func _ready() -> void:
 	if args.size() > 4:
 		weather = Weather.new(float(args[3]), args[4], args[4] in ["snow", "blizzard"], int(args[2]))
 		weather.changing = false
-	battle.begin(world, "", 1, audio, weather, {}, {"defender": args[5] if args.size() > 5 else "", "mission": args.size() > 6})
-	if args.size() > 6:
+	var raid := args.size() > 6 and Mission.at(args[0]) == "raid"
+	battle.begin(world, "", int(args[6]) if raid else 1, audio, weather, {}, {"defender": args[5] if args.size() > 5 else "", "mission": args.size() > 6})
+	if raid:
+		_lead_a_raid(battle, args)
+	elif args.size() > 6:
 		var enemy := UnitCatalog.opponent(args[5])
 		battle.commanders[0 if enemy == "nato" else 1] = battle.commander(enemy, int(args[6]))
 		if args.size() > 7:
@@ -37,8 +40,10 @@ func _ready() -> void:
 		lost[key] = lost.get(key, 0) + 1)
 	if battle.mission is ConvoyMission:
 		_follow(battle, battle.mission)
+	elif battle.mission is RaidMission:
+		_watch_the_raid(battle, battle.mission)
 	battle.notice.connect(func(text: String, side: String) -> void:
-		if text.contains("shot down") or text.contains("convoy") or text.contains("have arrived"):
+		if text.contains("shot down") or text.contains("convoy") or text.contains("have arrived") or text.contains("fuel stores") or text.contains("raid") or text.contains("are out"):
 			print("%4d s  %s (%s)" % [battle.clock, text, side]))
 	var limit := float(args[1])
 	var worst := 0
@@ -48,6 +53,9 @@ func _ready() -> void:
 	var next := 0.0
 	while battle.clock < limit and not battle.over:
 		var before := Time.get_ticks_usec()
+		# A battle runs much faster here than for a player, but the search for a way takes as long as ever.
+		while battle.navigator._task != -1 and not WorkerThreadPool.is_task_completed(battle.navigator._task):
+			OS.delay_usec(50)
 		await get_tree().process_frame
 		var spent := Time.get_ticks_usec() - before
 		worst = maxi(worst, spent)
@@ -67,6 +75,8 @@ func _ready() -> void:
 		print("mission left %.1f grace %.1f" % [battle.mission.left, battle.mission.grace])
 	elif battle.mission is ConvoyMission:
 		print("mission left %.1f arrived %d lost %d on the road %d %s" % [battle.mission.left, battle.mission.arrived, battle.mission.lost, battle.mission.trucks.size(), battle.mission.state()])
+	elif battle.mission is RaidMission:
+		print("mission left %.1f stores %d safe %d of %d alive %d alarm at %.0f" % [battle.mission.left, battle.mission.stores.size(), battle.mission.safe.size(), battle.mission.needed, battle.mission.raiders().size(), battle.clock - battle.mission.since])
 	var jams := stands.values().filter(func(entry: Dictionary) -> bool: return entry.most >= 20.0)
 	print("jams %d of %d, longest %d s, %s" % [jams.size(), stands.size(), jams.reduce(func(most: float, entry: Dictionary) -> float: return maxf(most, entry.most), 0.0),
 		" ".join(jams.map(func(entry: Dictionary) -> String: return "%s %d s at %d %d" % [entry.id, entry.most, entry.at.x, entry.at.z]))])
@@ -90,6 +100,48 @@ func _notice_jams(battle: Battle, stands: Dictionary) -> void:
 		else:
 			entry.from = unit.position
 			entry.time = 0.0
+
+
+## A Raider leads the raid. RAID can name its vehicles, separated by commas, instead of those that Auto chooses.
+func _lead_a_raid(battle: Battle, args: PackedStringArray) -> void:
+	var side: String = args[5]
+	if args.size() > 7:
+		battle.mission.strength = float(args[7])
+	if args.size() > 8:
+		battle.sides[side].supply += float(args[8])
+	if OS.has_environment("RAID"):
+		battle.preparing = true
+		battle.deployment.clear(side)
+		var slots := battle.navigator.formation(battle.bases[side], 20, 12.0)
+		for role in OS.get_environment("RAID").split(","):
+			for slot in slots:
+				if battle.deployment.place(Deployment.of(side, role), slot):
+					break
+		battle.preparing = false
+		battle.mission.start()
+	battle.commanders[0 if side == "nato" else 1] = Raider.new(battle, side, 1)
+	print("raiders ", ", ".join(battle.mission.raiders().map(func(unit: Unit) -> String: return unit.id)), ", supply left %d" % battle.sides[side].supply)
+
+
+## Tells every now and then how the raid goes.
+func _watch_the_raid(battle: Battle, mission: RaidMission) -> void:
+	var next := 0.0
+	var seen := {}
+	while not battle.over:
+		if not mission.alarm:
+			for unit in mission.raiders():
+				if battle.sees(UnitCatalog.opponent(mission.side), unit):
+					for enemy in battle.units:
+						if enemy.faction != mission.side and enemy.position.distance_to(unit.position) < enemy.def.vision:
+							seen[enemy.id] = seen.get(enemy.id, 0) + 1
+		elif not seen.is_empty():
+			print("noticed by ", seen)
+			seen.clear()
+		if battle.clock >= next:
+			next += 15.0
+			print("%4d s  %d raiders, %d safe, %d stores, noticed %.2f, %d enemies, supply %d" % [battle.clock, mission.raiders().size(), mission.safe.size(), mission.stores.size(), mission.noticed,
+				battle.count(UnitCatalog.opponent(mission.side)), battle.sides[UnitCatalog.opponent(mission.side)].supply])
+		await get_tree().process_frame
 
 
 ## Tells every now and then what the convoy is doing.

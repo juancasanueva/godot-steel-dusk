@@ -518,6 +518,23 @@ func _shine(delta: float) -> void:
 	_beam.set_instance_shader_parameter("strength", _lights)
 
 
+## Leaves the map on the shortest way, see Battle.let_go().
+func drive_off(delta: float) -> void:
+	var out := Vector3(signf(position.x), 0, 0) if absf(position.x) > absf(position.z) else Vector3(0, 0, signf(position.z))
+	heading = rotate_toward(heading, atan2(-out.x, -out.z), deg_to_rad(def.turn) * delta)
+	speed = move_toward(speed, def.speed, 9.0 * delta)
+	var next := position + forward() * speed * delta
+	view.animate(delta, speed / UnitCatalog.SCALE, speed / UnitCatalog.SCALE)
+	if airborne:
+		position = next
+		basis = Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, -0.12)
+		return
+	position = battle.data.on_ground(next)
+	_settle(1.0 - exp(-delta * 9.0))
+	_shine(delta)
+	_leave_traces(delta)
+
+
 func lights_out() -> void:
 	if _beam:
 		_beam.visible = false
@@ -704,7 +721,7 @@ func _worth_firing(weapon: Dictionary) -> bool:
 
 
 func _repair(delta: float) -> void:
-	if health < max_health and battle.clock - _hurt_at > REPAIR_DELAY and battle.is_friendly_ground(self):
+	if health < max_health and battle.clock - _hurt_at > REPAIR_DELAY and def.role != "store" and battle.is_friendly_ground(self):
 		health = minf(health + max_health * REPAIR_RATE * delta, max_health)
 
 

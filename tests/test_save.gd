@@ -58,7 +58,7 @@ func test_points_and_sides_come_back() -> void:
 	again.from_save(side.to_save())
 	for key: String in ["supply", "tickets", "cooldowns", "kills", "losses", "damage_dealt"]:
 		equal(again.get(key), side.get(key), key)
-	again.earn(0, 1.0)
+	again.rest(1.0)
 	equal(side.cooldowns.airstrike, 31.0, "the save is a copy")
 
 

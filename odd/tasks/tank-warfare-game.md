@@ -46,6 +46,7 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - [x] T15 (S5, S9) No flickering buildings: draw every wall and roof only once. Route: inline. Branch: `fix/doubled-faces`.
 - [x] T16 (S5) Even out Cologne. Route: inline. Branch: `fix/cologne-balance`.
 - [x] T17 (S5, S9) Check Friedrichstadt and even it out. Route: inline. Branch: `fix/friedrichstadt-balance`.
+- [x] T18 (S5, S9) Even out Frankfurt again. Route: inline. Branch: `fix/frankfurt-balance`.
 
 ## Log
 
@@ -103,3 +104,6 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L51 (2026-12-29, user, verbatim): "I want to create an About view" and "In the About view, add a More Games button that opens my other iOS games and Apps". It shows version, credits, the licences of the engine and the font, and the link to the App Store page. 85 Godot tests and the campaign walk pass; links and scrolling are not tried on a real iPhone or iPad yet.
 - L52 (2026-12-29, user, verbatim): "What else can we add to this game to improve it?" and "yes" to starting with resuming a battle. A battle is stored in `user://battle.sav` (about 20 kB, 10 ms) whenever it is paused, left or the app goes to the background, and only read back on the same build of the map. Wrecks and direct shots in flight are not stored. 90 Godot tests, the campaign walk and the comparison after loading (Leer, Cologne, Fulda Gap, Berlin) pass; not tried on a real iPhone or iPad yet.
 - L53 (2026-12-29, user, verbatim): "Before we release v1.0.0 let also implement the other features you mentioned". Counter-attacks, veterans, skirmishes, medals, German and Spanish: see `odd/tasks/release-1.0-features.md`.
+- L54 (2026-12-30, user, verbatim): "yes" to "Shall I even out Frankfurt now?", after the heavier strikes. With the sides swapped the lead moved to the other side, so the place favours the east: RED has 282 m less to go to the middle point.
+- L55 Decision for T18: Schauspiel Frankfurt stays the middle point and moves 70 m west, onto the open ground in front of the theatre, by coordinates in `maps.json`. RED still has 127 m less to go, which makes up for the small edge of BLUE's vehicles (L46). Tried, BLUE's lead over 36 battles each at a way that is shorter for RED by 69 m: +22, 123 m: +2, 185 m: -50, 225 m: -62.
+- L56 Evidence for T18, 90 unattended battles of 420 s that were not used for the choice: BLUE by 9 +-47, each side ahead in 45. The old map with the same 90 seeds: RED by 144 +-47. The rebuilt map differs only in the position of that point. 193 Godot tests, 116 pipeline tests and the scene tests pass.

@@ -62,7 +62,7 @@
     "objectives": [
       "Bahnhofsviertel",
       "Taunusanlage",
-      "Schauspiel Frankfurt",
+      {"name": "Schauspiel Frankfurt", "kind": "culture", "x": -28.9, "y": -247.5},
       "Hauptwache",
       "Karmeliterkloster"
     ]

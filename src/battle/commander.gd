@@ -2,14 +2,17 @@ class_name Commander
 extends RefCounted
 ## Plays one side: buys vehicles, sends groups to points, digs in at its flags, calls support and pulls damaged vehicles back.
 
+## `supports` and `missiles` are the chances that it uses a target for a strike when it thinks. It even saves up for missiles.
 const LEVELS := [
-	{"think": 4.0, "income": 0.75, "retreat": false, "supports": 0.15, "digs": 0.1},
-	{"think": 2.4, "income": 1.0, "retreat": true, "supports": 0.5, "digs": 0.2},
-	{"think": 1.4, "income": 1.3, "retreat": true, "supports": 1.0, "digs": 0.3},
+	{"think": 4.0, "income": 0.75, "retreat": false, "supports": 0.15, "missiles": 0.02, "digs": 0.1},
+	{"think": 2.4, "income": 1.0, "retreat": true, "supports": 0.5, "missiles": 0.25, "digs": 0.2},
+	{"think": 1.4, "income": 1.3, "retreat": true, "supports": 1.0, "missiles": 0.9, "digs": 0.3},
 ]
 const MIX := {"scout": 1.0, "ifv": 3.0, "mbt": 5.0, "heavy": 2.6, "artillery": 1.6, "sam": 0.35, "helicopter": 1.8}
 const WORKS := ["gun", "gun", "gun", "nest", "traps"]  ## One of these at random when it digs in.
 const WORKS_AT_A_FLAG := 3
+const WORTH_A_MISSILE := 210.0  ## Supply that it should destroy at least.
+const MAY_LEAVE := 0.4  ## What a vehicle counts as a target of a missile. Guns and nests cannot drive away.
 const ENOUGH_VEHICLES := 6  ## Below that, every bit of supply goes into vehicles.
 
 var _battle: Battle
@@ -17,6 +20,7 @@ var side: String
 var _level: Dictionary
 var _wait := 2.0
 var _saving := ""
+var _aim: Unit  ## The gun that it saves up for a missile against.
 var _missions := {}  ## Unit instance id to point index.
 
 
@@ -34,19 +38,44 @@ func tick(delta: float) -> void:
 	_wait = _level.think * randf_range(0.8, 1.2)
 	_buy()
 	_command()
+	_flee()
 	if randf() < _level.supports:
 		_support()
 
 
 func _buy() -> void:
+	if _saving != "missile" and randf() < _level.missiles and _missile_target():
+		_saving = "missile"
 	if _saving == "":
 		_saving = _next_purchase()
-	if _saving != "" and UnitCatalog.UNITS[_saving].get("fixed", false):
+	if _saving == "missile":
+		if _launch():
+			_saving = ""
+	elif _saving != "" and UnitCatalog.UNITS[_saving].get("fixed", false):
 		if _dig_in(_saving):
 			_saving = ""
 	elif _saving != "" and _battle.can_deploy(_saving):
 		_battle.deploy(_saving)
 		_saving = ""
+
+
+## Returns false as long as it has to wait for supply. Guns stay where they were seen last, groups of vehicles do not.
+func _launch() -> bool:
+	var target := _missile_target()
+	if target:
+		_aim = target if target.fixed else null
+	elif is_instance_valid(_aim) and _aim.alive and not _ours_near(_aim.position):
+		target = _aim
+	if target and _battle.sides[side].supply < UnitCatalog.SUPPORTS.missile.cost:
+		return false
+	if target:
+		_battle.supports.call_in(side, "missile", target.position)
+	_aim = null
+	return true
+
+
+func _ours_near(at: Vector3) -> bool:
+	return _battle.units.any(func(unit: Unit) -> bool: return unit.faction == side and unit.position.distance_to(at) < UnitCatalog.SUPPORTS.missile.radius)
 
 
 ## `digs` is the share of its purchases that are defences, as long as a flag needs some.
@@ -143,6 +172,34 @@ func _command() -> void:
 		unit.command_move(slots[load_[pick] % slots.size()], unit.def.role != "scout")
 
 
+## Whether a missile of either side is about to hit this place.
+func _doomed(at: Vector3) -> bool:
+	for goal in _battle.supports.missiles():
+		if Vector2(at.x - goal.x, at.z - goal.z).length() < UnitCatalog.SUPPORTS.missile.radius:
+			return true
+	return false
+
+
+## Drives everything out of the rings of missiles. Beginners do not notice them.
+func _flee() -> void:
+	if not _level.retreat:
+		return
+	for goal in _battle.supports.missiles():
+		for unit in _battle.units:
+			var way := Vector3(unit.position.x - goal.x, 0, unit.position.z - goal.z)
+			var reach: float = UnitCatalog.SUPPORTS.missile.radius
+			if unit.faction != side or unit.fixed or way.length() > reach + 4.0:
+				continue
+			way = way.normalized() if way.length() > 1.0 else Vector3(_battle.bases[side].x - goal.x, 0, _battle.bases[side].z - goal.z).normalized()
+			var best := Vector3.INF
+			for turn: float in [0.0, 0.7, -0.7, 1.4, -1.4, 2.4, -2.4]:
+				var spot := _battle.data.on_ground(goal + way.rotated(Vector3.UP, turn) * (reach + 16.0))
+				if best == Vector3.INF or (not _battle.navigator.is_open(best) and _battle.navigator.is_open(spot)):
+					best = spot
+			_missions.erase(unit.get_instance_id())
+			unit.command_move(best)
+
+
 ## Helicopters look for something worth a missile and keep away from air defences.
 func _hunt(unit: Unit) -> void:
 	if unit.target or (unit.is_moving() and randf() < 0.6):
@@ -180,6 +237,8 @@ func _choose_point(unit: Unit, load_: Dictionary) -> int:
 			score += 420.0 + point.position.distance_to(_battle.bases[side]) * -0.35
 		if point.owner == UnitCatalog.opponent(side):
 			score -= 90.0
+		if _doomed(point.position):
+			score += 5000.0
 		score += _threat(point.position) * (45.0 if unit.def.role in ["heavy", "mbt"] else 110.0)
 		score *= randf_range(0.88, 1.12)
 		if score < best_score:
@@ -194,6 +253,29 @@ func _threat(at: Vector3) -> int:
 		if enemy.faction != side and not enemy.inert and _battle.sees(side, enemy) and enemy.position.distance_to(at) < 130.0:
 			total += 1
 	return total
+
+
+## Where a missile does the most damage, or null when nothing is worth one.
+func _missile_target() -> Unit:
+	if _battle.supports.ready_in(side, "missile") > 0.0:
+		return null
+	var best: Unit = null
+	var most := WORTH_A_MISSILE
+	for enemy in _battle.units:
+		if enemy.faction == side or enemy.inert or not _battle.sees(side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(side, "missile", enemy.position):
+			continue
+		var worth := 0.0
+		for other in _battle.units:
+			var gap := other.position.distance_to(enemy.position)
+			if other.faction == side:
+				worth -= 2.0 * other.def.cost if gap < UnitCatalog.SUPPORTS.missile.radius else 0.0
+			elif _battle.sees(side, other):
+				var hit := Ballistics.splash(Supports.WARHEAD.damage, gap, Supports.WARHEAD.splash)
+				worth += other.def.cost * minf(hit / other.health, 1.0) * (1.0 if other.fixed else MAY_LEAVE)
+		if worth > most:
+			most = worth
+			best = enemy
+	return best
 
 
 func _support() -> void:

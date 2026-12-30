@@ -57,4 +57,4 @@ What the user agreed to: "Next, I'd build the third mission, **a raid**. You'd g
 - Cause: on Recruit only an IFV, a nest and an air defence stood at the stores, the first wave paid for one vehicle, and nobody waited at the way out. The simulated commander won 48 of 48 in 154 seconds and brought most of its vehicles home.
 - T7: a gun and a tank stand at the stores as well, guns at every second flag, two patrols, a third of the hunters blocks the way out, and the waves are as large as on the other levels. Now 89 % of 80 (the convoy: 93 % of 16), with 1.7 of 5.7 vehicles lost instead of 0.4 of 5.8. Unchanged code for the others: normal 77 % of 48, hard 17 % of 48, within chance of the runs before.
 - Tests: 283 unit tests, nine scene tests and storing on two maps pass.
-- Next step: the user tries Recruit again. Merge and push only after their OK.
+- User (2026-12-31, verbatim), after trying the new version: "merge it into main and push". All three exports built again with T7. Feature closed.

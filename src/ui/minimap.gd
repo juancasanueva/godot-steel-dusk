@@ -107,12 +107,11 @@ func _draw() -> void:
 
 ## The way out, and what the known enemies can see before the alarm.
 func _draw_raid(mission: RaidMission) -> void:
-	if not mission.alarm:
-		for unit in battle.units:
-			if unit.alive and unit.spotted and unit.faction != mission.side and unit.def.vision > 0.0:
-				var reach: float = unit.def.vision * battle.weather.sight(battle.data.lamp_at(unit.position)) / (_play * 2.0) * size.x
-				draw_circle(_place(unit.position), reach, Color(UiStyle.BAD, 0.10), true, -1.0, true)
-				draw_arc(_place(unit.position), reach, 0, TAU, 48, Color(UiStyle.BAD, 0.7), 1.2, true)
+	var danger := mission.danger()
+	for unit: Unit in danger:
+		var reach: float = danger[unit] / (_play * 2.0) * size.x
+		draw_circle(_place(unit.position), reach, Color(UiStyle.BAD, 0.10), true, -1.0, true)
+		draw_arc(_place(unit.position), reach, 0, TAU, 48, Color(UiStyle.BAD, 0.7), 1.2, true)
 	var leaving := mission.stage() == RaidMission.Stage.LEAVE
 	var at := _place(mission.way_out).clamp(Vector2.ONE * 11.0, size - Vector2.ONE * 11.0)
 	var colour := UiStyle.GOOD if leaving else UiStyle.AMBER

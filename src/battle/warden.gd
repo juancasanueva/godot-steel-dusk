@@ -4,7 +4,8 @@ extends Commander
 ## After the alarm it hunts the raiders with all of them and with everything that it can buy.
 
 ## What stands at the stores and, by turns, at the other flags before the battle, how many scouts drive around,
-## and the share of its vehicles that block the way out when the stores are gone.
+## and the share of its vehicles that block the way out when the stores are gone, whatever they see. The others hunt, and wait there
+## as well while they see nobody. Without such a share they stay where they are.
 const POSTS := [
 	{"stores": ["nest", "ifv", "sam"], "flags": [["nest"]], "patrols": 1, "blocks": 0.0},
 	{"stores": ["gun", "gun", "mbt", "ifv", "sam"], "flags": [["gun"], ["nest"]], "patrols": 2, "blocks": 0.3},
@@ -25,6 +26,7 @@ var _mission: RaidMission
 var _plan: Dictionary
 var _guards: Array[Unit] = []  ## Those that stand at the stores.
 var _known := {}  ## Raider to where and when it was seen last.
+var _blockers := {}  ## Number of a vehicle to whether it blocks the way out.
 var _goes_on := {}  ## Scout to when it drives to the next flag.
 
 
@@ -122,13 +124,14 @@ func _destination(unit: Unit) -> Vector3:
 			out = at
 	if out != Vector3.INF and not (leaving and _blocks(unit)):
 		return out
-	var place: Vector3 = _mission.goal.position if not leaving else _mission.way_out if _blocks(unit) or _plan.blocks > 0.0 else unit.position
+	var place: Vector3 = _mission.goal.position if not leaving else _mission.way_out if _plan.blocks > 0.0 else unit.position
 	var slots := _battle.navigator.formation(place, 12, 13.0)
 	return slots[unit.get_instance_id() % slots.size()]
 
 
+## Drawn once for every vehicle.
 func _blocks(unit: Unit) -> bool:
-	return unit.get_instance_id() / 7 % 10 < _plan.blocks * 10
+	return _blockers.get_or_add(unit.get_instance_id(), randf() < _plan.blocks)
 
 
 # --- Supply -----------------------------------------------------------------

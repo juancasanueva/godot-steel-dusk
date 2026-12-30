@@ -5,6 +5,7 @@ extends "res://tests/flow.gd"
 
 func _play() -> void:
 	main.campaign.conquer("cologne")
+	main.campaign.keep_veterans([{"id": "pzh2000", "rank": 1, "dealt": 700.0}])
 	main.board.present(main.campaign)
 	_pick("fulda")
 	_expect(_shows("Mission: a raid on the fuel stores at Hill 361."), "the card tells what the mission is")
@@ -38,7 +39,7 @@ func _play() -> void:
 	_expect(_shows("VICTORY") and _shows_part("3 of 3 fuel stores destroyed, "), "the raid is a success")
 	_expect(main.medals.count("blitz") == 0 and main.medals.count("hair") == 0, "a short mission is no lightning war")
 	_expect(main.campaign.holder("fulda") == "nato", "Fulda belongs to BLUE")
-	_expect(main.campaign.veterans.size() == 1 and main.campaign.veterans[0].rank == 2, "those that got out are veterans now")
+	_expect(main.campaign.veterans.map(func(entry: Dictionary) -> int: return entry.rank) == [2, 1], "those that got out are veterans now, and the one at home still is")
 	_expect(_press("Battle report") and _shows("Damage dealt") and _press("Done"), "the report can be read")
 	_press("Continue")
 	await _menu()
@@ -96,6 +97,7 @@ func _leave_and_come_back() -> void:
 	_expect(not _shows("Raid behind enemy lines"), "without a briefing")
 	_press("Resume")
 	_expect(_mission().alarm and _mission().stores.size() == 2 and main.battle.commanders[0] is Warden, "where it stopped")
+	_expect(main.battle.survivors("nato").any(func(entry: Dictionary) -> bool: return entry.id == "pzh2000"), "and the howitzer that had to stay at home is not forgotten")
 	_expect(_cards("m1a2") == 0, "still without reinforcements")
 
 

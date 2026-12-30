@@ -191,6 +191,28 @@ func test_what_happens_in_the_last_moment_counts() -> void:
 	_end(battle)
 
 
+func test_a_raid_without_vehicles_is_lost_at_once() -> void:
+	var battle := _begin("nato", 0)
+	var winners := _winners(battle)
+	_pass(battle, TICK)
+	equal(winners, ["russia"], "nobody can get out")
+	_end(battle)
+
+
+func test_raiders_know_what_the_enemy_can_see() -> void:
+	var battle := _begin()
+	var hidden := battle.spawn("t90m", Vector3(60, 0, 60))
+	var known := battle.spawn("bmp3", Vector3(60, 0, -60))
+	known.spotted = true
+	hidden.spotted = false
+	var danger := _raid(battle).danger()
+	equal(danger.keys(), [known], "only of those that they have found, and not of the stores")
+	equal(danger[known], known.def.vision * battle.weather.sight(battle.data.lamp_at(known.position)), "as far as the weather lets it see")
+	_raid(battle).raise_alarm()
+	equal(_raid(battle).danger(), {}, "it no longer matters after the alarm")
+	_end(battle)
+
+
 func test_the_enemy_notices_what_it_sees_for_a_while() -> void:
 	var battle := _begin()
 	var mission := _raid(battle)
@@ -362,6 +384,21 @@ func test_vehicles_that_are_out_survive() -> void:
 	check(battle.survivors("nato").has({"id": "leopard2a7", "rank": 2, "dealt": 700.0}), "with its rank")
 	equal(battle.survivors("nato").size(), 4)
 	equal(battle.survivors("russia").size(), battle.count("russia"), "the enemy has nobody out there")
+	var from := tank.position
+	for i in roundi((Battle.LEAVES + 1.0) / TICK):
+		if not tank.is_queued_for_deletion():
+			battle._tick_leaving(TICK)
+	check(tank.position.distance_to(from) > 20.0, "it drives on for a while: %d m" % tank.position.distance_to(from))
+	check(tank.is_queued_for_deletion() and battle._leaving.is_empty() and not battle.over, "and is gone then, while the battle goes on")
+	_end(battle)
+
+
+func test_the_news_tell_how_many_are_out() -> void:
+	var battle := _begin()
+	var news := _news(battle)
+	_burn(battle)
+	_leave(battle, 4)
+	equal(news.slice(-4), ["Vehicles out: 1, needed: 2", "Vehicles out: 2, needed: 2", "Vehicles out: 3, needed: 2", "Vehicles out: 4, needed: 2"], "also when more leave than are needed")
 	_end(battle)
 
 

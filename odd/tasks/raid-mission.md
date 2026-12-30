@@ -48,3 +48,6 @@ What the user agreed to: "Next, I'd build the third mission, **a raid**. You'd g
   - "1 vehicles got out".
   - S5 said that the enemy earns supply after the alarm. It gets waves only, and the text says so now.
 - Tests (2026-12-31): 276 unit tests, nine scene tests, storing on three maps and five parts of the language test pass.
+- Native review (2026-12-31), agreed to by the user twice: all code (three lenses) and the whole branch up to the tests of the last moment (four lenses). Both approved without a blocker. Of their remarks these were accepted and fixed with tests: a raid without vehicles is lost at once instead of after eight minutes, the news say "Vehicles out: 3, needed: 2" instead of "3 of 2", one rule for what known enemies can see, who blocks the way out is drawn once per vehicle, no test depends on luck any more, veterans at home are checked after leaving and coming back.
+- Balance after that: normal 64 % of 100, hard 8 % of 100.
+- Tests: 281 unit tests, 116 of the tools, 24 models, nine scene tests, storing on two maps, five parts of the language test pass.

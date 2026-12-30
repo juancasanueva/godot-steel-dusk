@@ -118,28 +118,29 @@ func test_some_block_the_way_out_when_the_stores_are_gone() -> void:
 func test_it_buys_what_can_hunt() -> void:
 	var battle := _begin()
 	_raid(battle).raise_alarm()
-	var bought := {}
-	for i in 200:
-		var id := _warden(battle)._next_purchase()
-		bought[id] = bought.get(id, 0) + 1
-	check(not bought.has("msta") and not bought.has("pantsir") and not bought.has("gun_russia"), "no howitzers, air defences against nobody, or guns: %s" % [bought])
-	var some: int = bought.get("ka52", 0)
-	for unit in _raid(battle).raiders():
-		if unit.id == "bradley":
-			battle.remove(unit)
-	bought.clear()
-	for i in 200:
-		var id := _warden(battle)._next_purchase()
-		bought[id] = bought.get(id, 0) + 1
-	check(bought.get("ka52", 0) > some + 40, "helicopters when nobody can shoot at them: %d instead of %d" % [bought.get("ka52", 0), some])
-	for id: String in ["ah64", "ah64", "bradley", "bradley"]:
-		battle.spawn(id, battle.bases.nato)
-	bought.clear()
-	for i in 200:
-		var id := _warden(battle)._next_purchase()
-		bought[id] = bought.get(id, 0) + 1
-	check(bought.get("pantsir", 0) > 0, "and air defences against helicopters")
+	var warden := _warden(battle)
+	for role: String in ["artillery", "sam"]:
+		equal(warden._want(role, {"mbt": 3, "ifv": 2}), 0.0, "no %s against vehicles on the ground" % role)
+	check(warden._want("mbt", {}) > warden._want("scout", {}), "rather tanks than scouts")
+	var some := warden._want("helicopter", {"mbt": 3, "ifv": 2})
+	check(warden._want("helicopter", {"mbt": 3, "ifv": 1}) > some * 3.0, "helicopters when hardly anybody can shoot at them")
+	check(warden._want("sam", {"helicopter": 2}) > warden._want("sam", {"helicopter": 1}), "and air defences against helicopters")
+	for i in 100:
+		check(not warden._next_purchase() in ["msta", "pantsir", "gun_russia"], "it buys only what it wants")
 	finish_strikes(battle)
+
+
+func test_some_block_the_way_out_and_the_others_hunt() -> void:
+	for level in 3:
+		var battle := _begin(level)
+		var warden := _warden(battle)
+		var tanks := []
+		for i in 40:
+			tanks.append(battle.spawn("t90m", battle.bases.russia))
+		var blocking := tanks.filter(func(unit: Unit) -> bool: return warden._blocks(unit))
+		check(absf(blocking.size() / 40.0 - Warden.POSTS[level].blocks) < 0.35, "level %d: %d of 40" % [level, blocking.size()])
+		equal(tanks.filter(func(unit: Unit) -> bool: return warden._blocks(unit)), blocking, "nobody changes its mind")
+		finish_strikes(battle)
 
 
 func test_guards_stay_guards_in_a_battle_that_goes_on() -> void:

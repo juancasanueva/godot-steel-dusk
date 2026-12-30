@@ -173,10 +173,9 @@ func _draw_road(mission: ConvoyMission) -> void:
 
 ## Where the raiders have to leave, and how far the enemies that they know of can see as long as the raid is a secret.
 func _draw_raid(mission: RaidMission) -> void:
-	if not mission.alarm:
-		for unit in battle.units:
-			if unit.alive and unit.spotted and unit.faction != mission.side and unit.def.vision > 0.0:
-				_circle(unit.position, unit.def.vision * battle.weather.sight(data.lamp_at(unit.position)), Color(UiStyle.BAD, 0.75), 2.0, true)
+	var danger := mission.danger()
+	for unit: Unit in danger:
+		_circle(unit.position, danger[unit], Color(UiStyle.BAD, 0.75), 2.0, true)
 	var leaving := mission.stage() == RaidMission.Stage.LEAVE
 	var beat := 0.5 + 0.5 * sin(battle.clock * 4.0) if leaving else 0.0
 	var colour := UiStyle.GOOD if leaving else UiStyle.AMBER

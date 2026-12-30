@@ -6,7 +6,7 @@ const STAND_OFF := 330.0  ## Metres from the target at which the force gathers.
 const CLEARANCE := 250.0  ## It keeps this far away from flags when it can.
 const TOGETHER := 70.0
 const NEAR := 250.0
-const PATIENCE := 60.0  ## Seconds that it waits for the last ones.
+const PATIENCE := 96.0  ## Seconds that it waits for the last ones.
 
 var _road := PackedVector3Array()
 var _rally := Vector3.ZERO
@@ -112,7 +112,7 @@ func _gather(force: Array[Unit]) -> void:
 			force[i].command_move(slots[i])
 	_since += 1.5
 	var there := force.filter(func(unit: Unit) -> bool: return Vector2(unit.position.x - _rally.x, unit.position.z - _rally.z).length() < TOGETHER)
-	if there.size() >= force.size() * 0.8 or _since > PATIENCE * 1.6:
+	if there.size() >= force.size() * 0.8 or _since > PATIENCE:
 		_attacks = true
 
 

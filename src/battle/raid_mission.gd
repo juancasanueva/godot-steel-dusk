@@ -213,8 +213,18 @@ func raiders() -> Array[Unit]:
 	return _battle.units.filter(func(unit: Unit) -> bool: return unit.alive and unit.faction == side and unit.fights())
 
 
+## The enemies that the raiders have found and how far each of them can see, as long as the raid is a secret.
+func danger() -> Dictionary:
+	var out := {}
+	if not alarm:
+		for unit in _battle.units:
+			if unit.alive and unit.spotted and unit.faction != side and unit.def.vision > 0.0:
+				out[unit] = unit.def.vision * _battle.weather.sight(_battle.data.lamp_at(unit.position))
+	return out
+
+
 func start() -> void:
-	needed = ceili(raiders().size() / 2.0)
+	needed = maxi(ceili(raiders().size() / 2.0), 1)
 
 
 func tick(delta: float) -> void:
@@ -277,4 +287,4 @@ func _let_out() -> void:
 		if _gap(unit, way_out) < OUT:
 			safe.append({"id": unit.id, "rank": unit.rank, "dealt": unit.dealt})
 			_battle.let_go(unit)
-			_battle.notice.emit(Words.t("%d of %d vehicles are out") % [safe.size(), needed], side)
+			_battle.notice.emit(Words.t("Vehicles out: %d, needed: %d") % [safe.size(), needed], side)

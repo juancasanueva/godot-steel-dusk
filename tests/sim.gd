@@ -43,7 +43,7 @@ func _ready() -> void:
 	elif battle.mission is RaidMission:
 		_watch_the_raid(battle, battle.mission)
 	battle.notice.connect(func(text: String, side: String) -> void:
-		if text.contains("shot down") or text.contains("convoy") or text.contains("have arrived") or text.contains("fuel stores") or text.contains("raid") or text.contains("are out"):
+		if text.contains("shot down") or text.contains("convoy") or text.contains("have arrived") or text.contains("fuel stores") or text.contains("raid") or text.contains("Vehicles out"):
 			print("%4d s  %s (%s)" % [battle.clock, text, side]))
 	var limit := float(args[1])
 	var worst := 0
@@ -76,7 +76,7 @@ func _ready() -> void:
 	elif battle.mission is ConvoyMission:
 		print("mission left %.1f arrived %d lost %d on the road %d %s" % [battle.mission.left, battle.mission.arrived, battle.mission.lost, battle.mission.trucks.size(), battle.mission.state()])
 	elif battle.mission is RaidMission:
-		print("mission left %.1f stores %d safe %d of %d alive %d alarm at %.0f" % [battle.mission.left, battle.mission.stores.size(), battle.mission.safe.size(), battle.mission.needed, battle.mission.raiders().size(), battle.clock - battle.mission.since])
+		print("mission left %.1f stores %d safe %d of %d alive %d alarm at %.0f" % [battle.mission.left, battle.mission.stores.size(), battle.mission.safe.size(), battle.mission.needed, battle.mission.raiders().size(), battle.clock - battle.mission.since if battle.mission.alarm else -1.0])
 	var jams := stands.values().filter(func(entry: Dictionary) -> bool: return entry.most >= 20.0)
 	print("jams %d of %d, longest %d s, %s" % [jams.size(), stands.size(), jams.reduce(func(most: float, entry: Dictionary) -> float: return maxf(most, entry.most), 0.0),
 		" ".join(jams.map(func(entry: Dictionary) -> String: return "%s %d s at %d %d" % [entry.id, entry.most, entry.at.x, entry.at.z]))])

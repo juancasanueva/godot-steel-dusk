@@ -218,8 +218,8 @@ class Node:
 class Vehicle:
     """Named nodes, empties and icon metadata for one model."""
 
-    def __init__(self, name, team, air=False):
-        self.name, self.team, self.air = name, team, air
+    def __init__(self, name, team, air=False, budget=8950):
+        self.name, self.team, self.air, self.budget = name, team, air, budget
         self.nodes, self.empties = {}, {}
 
     def node(self, name, origin=(0, 0, 0), parent=None):

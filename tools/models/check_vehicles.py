@@ -38,13 +38,25 @@ HELICOPTERS = {
     "ah64": (15.4, 10.6, 4.7),
     "ka52": (15.5, 12.6, 5.0),
 }
+# Defences without a weapon are one mesh, the others turn like a turret. The length leaves out the gun.
+WALLS = {
+    "sandbags": (1.9, 8.0, 1.05),
+    "traps": (3.4, 8.7, 1.6),
+}
+EMPLACEMENTS = {
+    "nest": (3.4, 4.0, 2.5),
+    "at_gun": (4.3, 4.2, 2.3),
+}
 MAIN_ROTOR_RADIUS = 7.25
 TOLERANCE = 0.1
+SIZES = GROUND | AIR | HELICOPTERS | WALLS | EMPLACEMENTS
 WHEELED = {"fennek", "brdm2", "iris_t", "pantsir"}
 TREE = {"Hull": None, "TrackL": None, "TrackR": None, "Turret": None,
         "Gun": "Turret", "Muzzle": "Gun", "Exhaust": None}
 MESHES = {"Hull", "TrackL", "TrackR", "Turret", "Gun"}
 WEAPON_TREE = {"Turret": None, "Gun": "Turret", "Muzzle": "Gun"}
+WALL_TREE = {"Hull": None}
+EMPLACEMENT_TREE = {**WALL_TREE, **WEAPON_TREE}
 AIR_TREE = {"Hull": None, "EngineL": None, "EngineR": None}
 HELICOPTER_TREE = {**AIR_TREE, **WEAPON_TREE, "Rotor": None, "HardpointL": None, "HardpointR": None}
 EXTRA_ROTOR = {"ah64": "RotorTail", "ka52": "RotorLower"}
@@ -97,7 +109,9 @@ def check(vehicle_id):
     expect(len(roots) == 1 and nodes[roots[0]]["name"] == vehicle_id, "root must be the vehicle id")
     names = {n["name"]: i for i, n in enumerate(nodes)}
     expect(len(names) == len(nodes), "duplicate node names")
-    tree = TREE if ground else {**HELICOPTER_TREE, EXTRA_ROTOR[vehicle_id]: None} if helicopter else AIR_TREE
+    defence = vehicle_id in WALLS or vehicle_id in EMPLACEMENTS
+    tree = (TREE if ground else {**HELICOPTER_TREE, EXTRA_ROTOR[vehicle_id]: None} if helicopter else WALL_TREE if vehicle_id in WALLS
+            else EMPLACEMENT_TREE if defence else AIR_TREE)
     expect(set(names) == set(tree) | {vehicle_id}, f"unexpected node set {sorted(names)}")
     if problems:
         return problems, 0
@@ -184,7 +198,7 @@ def check(vehicle_id):
         values = [p[axis] for n in names_ for p in points[n]]
         return min(values), max(values)
 
-    length, width, height = (GROUND | AIR | HELICOPTERS)[vehicle_id]
+    length, width, height = SIZES[vehicle_id]
     body = [n for n in points if n not in ("Turret", "Gun")]
     x, y, z = span(0, *points), span(1, *points), span(2, *body)
     for label, wanted, (low, high) in (("length", length, z), ("width", width, x), ("height", height, y)):
@@ -194,12 +208,13 @@ def check(vehicle_id):
         expect(muzzle[2] < -1.0, f"muzzle z is {muzzle[2]:.2f}, forward must be -Z")
         expect(abs(muzzle[1] - trunnion[1]) < 0.2 and abs(muzzle[0] - trunnion[0]) < 0.4, "gun is not level and forward")
         expect(abs(span(2, "Gun")[0] - muzzle[2]) < 0.05, "muzzle is not at the barrel tip")
-    if ground:
+    if ground or defence:
         expect(abs(y[0]) < 0.03, f"lowest point is {y[0]:.3f}, wanted the ground")
+    if ground:
         expect(abs(z[0] + z[1]) < 0.5, "hull is not centred on the origin")
         left, right = span(0, "TrackL"), span(0, "TrackR")
         expect(left[1] < 0 < right[0], "TrackL must be at -X and TrackR at +X")
-    else:
+    elif not defence:
         expect(world(names["EngineL"])[0] <= world(names["EngineR"])[0], "engines are swapped")
     for name in (n for n in points if n.startswith("Rotor")):
         # A rotor must be balanced round its own origin and thin along its spin axis.
@@ -222,7 +237,7 @@ def inspect(vehicle_id):
 
 
 def main():
-    ids = sys.argv[1:] or [*GROUND, *AIR, *HELICOPTERS]
+    ids = sys.argv[1:] or list(SIZES)
     failed = 0
     for vehicle_id in ids:
         problems, triangles = inspect(vehicle_id)

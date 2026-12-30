@@ -1,4 +1,4 @@
-"""Build every Steel Dusk vehicle from scratch.
+"""Build every Steel Dusk vehicle and defence from scratch.
 
     blender -b --python-exit-code 1 -P tools/models/build_vehicles.py -- [ids...] [--icons] [--art] [--preview DIR]
 
@@ -19,6 +19,7 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 
 import air      # noqa: E402
+import defences  # noqa: E402
 import finish   # noqa: E402
 import helicopters  # noqa: E402
 import kit      # noqa: E402
@@ -27,14 +28,16 @@ import russia   # noqa: E402
 import studio   # noqa: E402
 
 ASSETS = HERE.parents[1] / "assets"
-BUILDERS = {**nato.BUILDERS, **russia.BUILDERS, **air.BUILDERS, **helicopters.BUILDERS}
+BUILDERS = {**nato.BUILDERS, **russia.BUILDERS, **air.BUILDERS, **helicopters.BUILDERS, **defences.BUILDERS}
 TEAMS = {**{k: "nato" for k in nato.BUILDERS}, **{k: "russia" for k in russia.BUILDERS},
-         "f35": "nato", "drone": "nato", "ah64": "nato", "su34": "russia", "ka52": "russia"}
+         "f35": "nato", "drone": "nato", "ah64": "nato", "su34": "russia", "ka52": "russia",
+         **{k: "nato" for k in defences.BUILDERS}}
 PREVIEWS = {"front": (38, 24), "rear": (215, 30), "side": (90, 3), "top": (0, 88), "rts": (60, 48), "low": (62, 9), "nose": (12, 12)}
 
 
 def model(vehicle_id):
-    vehicle = kit.Vehicle(vehicle_id, TEAMS[vehicle_id], air=vehicle_id in air.BUILDERS or vehicle_id in helicopters.BUILDERS)
+    flies = vehicle_id in air.BUILDERS or vehicle_id in helicopters.BUILDERS
+    vehicle = kit.Vehicle(vehicle_id, TEAMS[vehicle_id], air=flies, budget=4950 if flies or vehicle_id in defences.BUILDERS else 8950)
     BUILDERS[vehicle_id](vehicle)
     return vehicle
 
@@ -108,7 +111,8 @@ def main():
 
 # Missile launchers are exported level like every gun, but pose better raised.
 SHOWN_ELEVATION = {"iris_t": 38, "pantsir": 24}
-ICON_VIEWS = {"f35": (32, 28), "su34": (32, 28), "drone": (32, 26), "ah64": (40, 16), "ka52": (40, 16)}
+ICON_VIEWS = {"f35": (32, 28), "su34": (32, 28), "drone": (32, 26), "ah64": (40, 16), "ka52": (40, 16),
+              "sandbags": (24, 24), "traps": (24, 24), "nest": (34, 30), "at_gun": (42, 24)}
 
 if __name__ == "__main__":
     main()

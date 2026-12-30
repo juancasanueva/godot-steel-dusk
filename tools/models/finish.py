@@ -269,6 +269,6 @@ def finish(vehicle):
     removed = cull_hidden(vehicle)
     occlusion = Occlusion(vehicle, reach=1.5)
     base = sum(len(n.tris) for n in vehicle.nodes.values())
-    count = refine(vehicle, occlusion, 4950 if vehicle.air else 8950)
+    count = refine(vehicle, occlusion, vehicle.budget)
     print(f"[{vehicle.name}] {base} modelled + {count - base} for AO = {count} triangles ({removed} hidden removed)")
     return build_objects(vehicle, occlusion), count

@@ -665,9 +665,9 @@ func _refuse(why: String) -> void:
 
 func _call_support(at: Vector2) -> void:
 	var id := mode
-	if not battle.supports.allows(side, id, ground(at)):
-		battle.sound.ui("denied", -8.0)
-		hinted.emit("The enemy headquarters is out of bounds: choose another place")
+	var no := battle.supports.refusal(side, id, ground(at))
+	if no != "":
+		_refuse(no)
 		return
 	set_mode("")
 	if battle.supports.call_in(side, id, ground(at)):

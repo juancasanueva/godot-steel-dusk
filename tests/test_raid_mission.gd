@@ -268,11 +268,13 @@ func test_strikes_stay_away_from_the_stores() -> void:
 	var battle := _begin()
 	var mission := _raid(battle)
 	var at := mission.stores[0].position
+	battle.bases = {"nato": Vector3(-900, 0, 0), "russia": Vector3(900, 0, 0)}
 	for id: String in ["barrage", "airstrike", "missile"]:
 		check(not battle.supports.allows("nato", id, at + Vector3(-60, 0, 0)), id)
 	check(battle.supports.allows("nato", "drone", at), "drones may look")
-	check(battle.supports.allows("russia", "barrage", at), "the enemy may shoot there")
-	battle.bases.russia = Vector3(400, 0, 0)
+	equal(battle.supports.refusal("nato", "barrage", at), "Destroy the fuel stores from close by: choose another place", "and says why")
+	check(not battle.supports.allows("russia", "barrage", at + Vector3(-50, 0, 0)), "the enemy spares its own stores")
+	check(battle.supports.allows("russia", "barrage", mission.goal.position + Vector3(0, 0, 180)), "but not much more than that")
 	_burn(battle)
 	check(battle.supports.allows("nato", "barrage", at), "nothing is left to protect")
 	_end(battle)
@@ -381,9 +383,25 @@ func test_what_the_player_reads() -> void:
 	check(mission.briefing()[0].contains("Flag 2"), mission.briefing()[0])
 	check(mission.wants(battle.points[2]) and not mission.wants(battle.points[0]), "the flag at the stores stands out")
 	_burn(battle)
-	equal(mission.task(), "Get 2 vehicles out")
 	check(not mission.wants(battle.points[2]), "it no longer matters")
 	_leave(battle, 1)
-	equal(mission.outcome("russia"), "3 of 3 fuel stores destroyed, 1 vehicles got out")
+	equal(mission.outcome("russia"), "3 of 3 fuel stores destroyed, vehicles that got out: 1")
 	equal(Mission.about(MapFile.open("fulda"), "fulda", "nato"), "Mission: a raid on the fuel stores at Hill 361.")
 	_end(battle)
+
+
+func test_stores_leave_the_roads_free() -> void:
+	for map: String in RaidMission.PLACES:
+		for side: String in ["nato", "russia"]:
+			var battle := make_battle_at(map)
+			for i in battle.points.size():
+				battle.points[i].id = battle.data.meta.objectives[i].id
+			battle.mission = RaidMission.at_place(battle, map, side)
+			equal(_raid(battle).stores.size(), RaidMission.STORES, "%s, %s" % [map, side])
+			for store in _raid(battle).stores:
+				var spots := [store.position]
+				for corner in Deployment.outline(store.def, store.position, store.heading):
+					spots.append(Vector3(corner.x, 0, corner.y))
+				var bad := spots.filter(func(at: Vector3) -> bool: return battle.data.cost_at(at) <= RaidMission.PAVED or battle.data.building_at(at) != 0)
+				check(bad.size() <= 1 and not store.position in bad, "%s, %s: no more than a corner of a store at %s is on a road or touches a house" % [map, side, store.position])
+			finish(battle)

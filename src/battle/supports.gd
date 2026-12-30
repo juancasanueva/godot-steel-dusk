@@ -37,7 +37,14 @@ static func out_of_bounds(id: String, at: Vector3, enemy_base: Vector3) -> bool:
 
 
 func allows(side: String, id: String, at: Vector3) -> bool:
-	return not out_of_bounds(id, at, battle.bases[UnitCatalog.opponent(side)]) and not (id != "drone" and battle.mission and battle.mission.shields(side, at))
+	return refusal(side, id, at) == ""
+
+
+## Why nothing can be called here, or an empty text.
+func refusal(side: String, id: String, at: Vector3) -> String:
+	if out_of_bounds(id, at, battle.bases[UnitCatalog.opponent(side)]):
+		return "The enemy headquarters is out of bounds: choose another place"
+	return battle.mission.forbids_strike(side, at) if battle.mission and id != "drone" else ""
 
 
 func call_in(side: String, id: String, at: Vector3) -> bool:

@@ -158,9 +158,9 @@ func refuses(_id: String) -> String:
 	return ""
 
 
-## Whether a side may not call strikes here.
-func shields(_faction: String, _at: Vector3) -> bool:
-	return false
+## Why a side cannot call strikes here, or an empty text.
+func forbids_strike(_faction: String, _at: Vector3) -> String:
+	return ""
 
 
 ## Vehicles of a side that have left the battle and are safe.

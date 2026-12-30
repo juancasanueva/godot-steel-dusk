@@ -15,6 +15,7 @@ const WANTS := {"scout": 1.6, "ifv": 4.0, "mbt": 5.0, "heavy": 1.6, "artillery":
 # Metres.
 const HUNTS := 550.0  ## Vehicles go this far for a raider while the stores stand. Later they go as far as they have to.
 const LEASH := 230.0  ## The same for those that guard the stores.
+const AWAY := 560.0  ## Scouts do not come closer to where the raiders start, who would be seen before they have moved.
 const CLOSE := 25.0  ## An order is changed when it leads further away than this from where it should.
 # Seconds.
 const REMEMBERS := 25.0  ## It looks for a raider where it was last seen for as long as that.
@@ -45,11 +46,13 @@ func set_up() -> void:
 			_guards.append(unit)
 	var flags: Array[CapturePoint] = _battle.points.filter(func(flag: CapturePoint) -> bool: return flag != _mission.goal)
 	flags.shuffle()
+	var rounds := _rounds()
+	rounds.shuffle()
+	for i: int in _plan.patrols:
+		_battle.deployment.station(Deployment.of(side, "scout"), side, rounds[i % rounds.size()])
 	for i in flags.size():
 		for role: String in _plan.flags[i % _plan.flags.size()]:
 			_battle.deployment.station(Deployment.of(side, role), side, flags[i])
-		if i < _plan.patrols:
-			_battle.deployment.station(Deployment.of(side, "scout"), side, flags[i])
 
 
 func tick(delta: float) -> void:
@@ -62,6 +65,11 @@ func tick(delta: float) -> void:
 		_patrol()
 
 
+## The flags that scouts drive to before the alarm.
+func _rounds() -> Array[CapturePoint]:
+	return _battle.points.filter(func(flag: CapturePoint) -> bool: return flag == _mission.goal or flag.position.distance_to(_battle.bases[_mission.side]) >= AWAY)
+
+
 func _patrol() -> void:
 	for unit in _battle.units:
 		if unit.faction != side or unit.def.role != "scout" or unit.is_moving() or unit.target:
@@ -70,7 +78,7 @@ func _patrol() -> void:
 			_goes_on[unit] = _battle.clock + randf_range(PAUSE.x, PAUSE.y)
 		elif _battle.clock > _goes_on[unit]:
 			_goes_on.erase(unit)
-			var next: CapturePoint = _battle.points.pick_random()
+			var next: CapturePoint = _rounds().pick_random()
 			unit.command_move(_battle.navigator.formation(next.position, 6, 14.0)[randi() % 6], true)
 
 

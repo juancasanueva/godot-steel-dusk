@@ -102,7 +102,7 @@ func _notice_jams(battle: Battle, stands: Dictionary) -> void:
 			entry.time = 0.0
 
 
-## A Raider leads the raid. RAID can name its vehicles, separated by commas, instead of those that Auto chooses.
+## A Raider leads the raid. RAID can name its vehicles, separated by commas, instead of those that Auto chooses. With STILL nobody leads it, and it stays where it is.
 func _lead_a_raid(battle: Battle, args: PackedStringArray) -> void:
 	var side: String = args[5]
 	if args.size() > 7:
@@ -120,6 +120,8 @@ func _lead_a_raid(battle: Battle, args: PackedStringArray) -> void:
 		battle.preparing = false
 		battle.mission.start()
 	battle.commanders[0 if side == "nato" else 1] = Raider.new(battle, side, 1)
+	if OS.has_environment("STILL"):
+		battle.commanders.remove_at(0 if side == "nato" else 1)
 	print("raiders ", ", ".join(battle.mission.raiders().map(func(unit: Unit) -> String: return unit.id)), ", supply left %d" % battle.sides[side].supply)
 
 

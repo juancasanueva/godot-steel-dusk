@@ -150,3 +150,21 @@ func test_guards_stay_guards_in_a_battle_that_goes_on() -> void:
 	for unit: Unit in guards:
 		check(unit in again._guards, "a %s" % unit.id)
 	finish_strikes(battle)
+
+
+func test_scouts_stay_away_from_where_the_raiders_start() -> void:
+	for map: String in RaidMission.PLACES:
+		for side: String in ["nato", "russia"]:
+			var battle := make_battle_with_strikes(map)
+			battle.preparing = true
+			for i in battle.points.size():
+				battle.points[i].id = battle.data.meta.objectives[i].id
+			battle.mission = RaidMission.at_place(battle, map, side)
+			var warden := Warden.new(battle, UnitCatalog.opponent(side), 2)
+			var rounds := warden._rounds()
+			check(rounds.size() >= 2 and _raid(battle).goal in rounds, "%s, %s: %d flags to drive to" % [map, side, rounds.size()])
+			check(rounds.all(func(flag: CapturePoint) -> bool: return flag.position.distance_to(battle.bases[side]) >= Warden.AWAY), "none of them is close to the headquarters")
+			warden.set_up()
+			for unit in battle.units:
+				check(unit.def.role != "scout" or unit.position.distance_to(battle.bases[side]) > Warden.AWAY - Deployment.FIELD, "nor does a scout start there")
+			finish_strikes(battle)

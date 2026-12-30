@@ -27,7 +27,7 @@ func _play() -> void:
 	for unit in _mission().raiders():
 		unit.suffer(9999.0, null)
 	await _until(func() -> bool: return main._modal != null, "the mission ends when too few are left")
-	_expect(_shows("DEFEAT") and _shows("1 of 3 fuel stores destroyed, 0 vehicles got out"), "the panel tells how far it went")
+	_expect(_shows("DEFEAT") and _shows("1 of 3 fuel stores destroyed, vehicles that got out: 0"), "the panel tells how far it went")
 	_expect(not _shows("Tickets left") and _shows("Vehicles destroyed"), "and does not speak of tickets")
 	_expect(_press("Try again"), "it can be tried again")
 	await _until(func() -> bool: return main.battle != null and not main.battle.over and main._modal == null and not main._changing, "it starts again")

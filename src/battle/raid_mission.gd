@@ -7,8 +7,8 @@ enum Stage { STRIKE, LEAVE }
 
 ## The flag at the stores and the way out for the side that attacks, and how strong the waves of the enemy are then.
 const PLACES := {
-	"fulda": {"nato": {"point": "D", "out": Vector2(0, -734), "strength": 1.1}, "russia": {"point": "E", "out": Vector2(0, 734), "strength": 0.9}},
-	"straubing": {"nato": {"point": "E", "out": Vector2(-20, 734), "strength": 0.6}, "russia": {"point": "A", "out": Vector2(40, 734), "strength": 1.1}},
+	"fulda": {"nato": {"point": "D", "out": Vector2(0, -734), "strength": 1.1}, "russia": {"point": "E", "out": Vector2(0, 734), "strength": 0.7}},
+	"straubing": {"nato": {"point": "E", "out": Vector2(-20, 734), "strength": 0.6}, "russia": {"point": "A", "out": Vector2(40, 734), "strength": 1.25}},
 }
 const STORES := 3
 const TIME := 480.0  ## Seconds until everybody has to be out.
@@ -22,6 +22,9 @@ const WAVES: Array[Dictionary] = [{"time": 25.0, "supply": 200.0}, {"time": 70.0
 const OUT := 38.0  ## Whoever comes this close to the way out is safe.
 const NEAREST := 44.0  ## Stores stand this far from their flag, or further.
 const FARTHEST := 74.0
+const SPARES := 60.0  ## The enemy calls no strikes this close to its own stores.
+const APART := 40.0  ## Between two stores, so that one does not take the next with it.
+const SPOTS := 9
 const PAVED := 9  ## Ground that is cheaper to cross is a road, which stays free.
 const BLAST := {"kind": "howitzer", "damage": 760, "penetration": 900, "splash": 27.0, "sound": "blast"}  ## Of a store that blows up.
 const BLAZE := 4.2  ## The size of its ball of fire.
@@ -58,29 +61,44 @@ static func at_place(battle: Battle, place: String, faction: String) -> RaidMiss
 	return out
 
 
-## Around the flag, beside its roads and away from each other.
+## Around the flag, away from each other and as far off the roads as the place allows.
 func place_stores() -> void:
 	var enemy := UnitCatalog.opponent(side)
 	var id := Deployment.of(enemy, "store")
-	var sites: Array[Vector3] = []
-	for ring in range(int(NEAREST), int(FARTHEST), 6):
-		for n in 24:
-			var at := goal.position + Vector3.RIGHT.rotated(Vector3.UP, TAU * n / 24) * ring
+	var sites := {}  ## Place to how much of it is a road or touches a house.
+	for ring in range(int(NEAREST), int(FARTHEST), 3):
+		for n in 48:
+			var at := goal.position + Vector3.RIGHT.rotated(Vector3.UP, TAU * n / 48) * ring
 			if _battle.deployment.obstacle(id, at, INF, [], goal) == "":
-				sites.append(at)
-	var beside := sites.filter(func(at: Vector3) -> bool: return _battle.data.cost_at(at) > PAVED)
-	if beside.size() >= STORES:
-		sites = beside
+				sites[at] = _covers(at, Deployment.outline(UnitCatalog.UNITS[id], at, _battle.deployment.ahead(enemy, at)))
 	var taken: Array[Vector3] = [_battle.bases[side]]
 	while stores.size() < STORES and not sites.is_empty():
-		var best := sites[0]
-		for at in sites:
-			if _alone(at, taken) > _alone(best, taken):
-				best = at
+		var best := _best_site(sites, taken)
 		sites.erase(best)
 		taken.append(best)
 		stores.append(_battle.spawn(id, best, _battle.deployment.ahead(enemy, best)))
 	_show_stores()
+
+
+## The loneliest of the sites that cover the least road and are far enough from the other stores, or the loneliest of all.
+static func _best_site(sites: Dictionary, taken: Array[Vector3]) -> Vector3:
+	var best := Vector3.INF
+	for limit in SPOTS + 1:
+		for at: Vector3 in sites:
+			if sites[at] <= limit and (best == Vector3.INF or _alone(at, taken) > _alone(best, taken)):
+				best = at
+		if best != Vector3.INF and _alone(best, taken) >= APART:
+			break
+	return best
+
+
+## How many of nine places under a store with these corners are a road or a house.
+func _covers(at: Vector3, corners: PackedVector2Array) -> int:
+	var spots: Array[Vector3] = [at]
+	for i in corners.size():
+		for corner in [corners[i], (corners[i] + corners[i - 1]) * 0.5]:
+			spots.append(Vector3(corner.x, 0, corner.y))
+	return spots.filter(func(spot: Vector3) -> bool: return _battle.data.cost_at(spot) <= PAVED or _battle.data.building_at(spot) != 0).size()
 
 
 static func _alone(at: Vector3, taken: Array[Vector3]) -> float:
@@ -101,7 +119,7 @@ func title() -> String:
 
 
 func task() -> String:
-	return Words.t("Destroy the fuel stores at %s") % goal.title if stage() == Stage.STRIKE else Words.t("Get %d vehicles out") % needed
+	return Words.t("Destroy the fuel stores at %s") % goal.title
 
 
 func briefing() -> Array[String]:
@@ -110,7 +128,7 @@ func briefing() -> Array[String]:
 
 
 func outcome(_winner: String) -> String:
-	return Words.t("%d of %d fuel stores destroyed, %d vehicles got out") % [STORES - stores.size(), STORES, safe.size()]
+	return Words.t("%d of %d fuel stores destroyed, vehicles that got out: %d") % [STORES - stores.size(), STORES, safe.size()]
 
 
 static func tell(saved: Dictionary) -> String:
@@ -180,9 +198,10 @@ func refuses(id: String) -> String:
 	return ""
 
 
-## The stores have to be destroyed from close by.
-func shields(faction: String, at: Vector3) -> bool:
-	return faction == side and stores.any(func(store: Unit) -> bool: return store.alive and _gap(store, at) < Supports.SAFE_RADIUS)
+## The raiders have to come close to the stores, and the enemy does not shell its own.
+func forbids_strike(faction: String, at: Vector3) -> String:
+	var reach := Supports.SAFE_RADIUS if faction == side else SPARES
+	return "Destroy the fuel stores from close by: choose another place" if stores.any(func(store: Unit) -> bool: return store.alive and _gap(store, at) < reach) else ""
 
 
 func rescued(faction: String) -> Array[Dictionary]:

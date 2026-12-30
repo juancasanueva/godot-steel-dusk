@@ -44,6 +44,7 @@ var preparing := false  ## The player is still setting up, and time stands still
 var deployment: Deployment
 var commanders: Array[Commander] = []
 var weather: Weather
+var mission: Mission  ## Null when tickets decide.
 
 var _markers: Array[PointMarker] = []
 var _wrecks: Array[Dictionary] = []
@@ -54,6 +55,7 @@ var _lines := {}
 
 ## With `saved`, from to_save(), an earlier battle goes on. Its map must not have been fought over yet.
 ## `plan` can name a `defender`, who holds the points near its base, and the `veterans` of the player.
+## With `mission` set, the defender has to hold the bridge of the map until help arrives, see Mission.
 ## A new battle waits for start(), so that the player can set up. Commanders do that at the last moment.
 func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null, saved := {}, plan := {}) -> void:
 	world = map_world
@@ -101,7 +103,10 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 	else:
 		for side: String in ["nato", "russia"]:
 			sides[side].supply = Deployment.BUDGET
-		if plan.get("defender", "") != "":
+		if plan.get("mission", false):
+			take_on(Mission.at(data.meta.id), plan.defender)
+			mission.strength = Mission.BRIDGES[data.meta.id][plan.defender]
+		elif plan.get("defender", "") != "":
 			_dig_in(plan.defender)
 		preparing = true
 		if player == "":
@@ -190,13 +195,34 @@ func _block(unit: Unit, on: bool) -> void:
 
 
 func _dig_in(side: String) -> void:
-	var order := range(points.size())
-	order.sort_custom(func(a: int, b: int) -> bool:
-		return points[a].position.distance_squared_to(bases[side]) < points[b].position.distance_squared_to(bases[side]))
-	for i: int in order.slice(0, DUG_IN):
-		points[i].from_save({"owner": side, "taking": side, "progress": 1.0})
-		_markers[i].show_state(side, side, 1.0)
+	_hand_over(side, _from_base(side).slice(0, DUG_IN))
 	sides[UnitCatalog.opponent(side)].supply += ASSAULT_SUPPLY
+
+
+## A side has to hold a point until help arrives. It is there already, and so are all the flags on the way to it.
+func take_on(point: String, side: String) -> void:
+	mission = Mission.new(self, point, side)
+	var order := _from_base(side)
+	_hand_over(side, order.slice(0, order.find(mission.goal) + 1))
+
+
+## The points, the nearest to the headquarters of a side first.
+func _from_base(side: String) -> Array[CapturePoint]:
+	var order: Array[CapturePoint] = points.duplicate()
+	order.sort_custom(func(a: CapturePoint, b: CapturePoint) -> bool:
+		return a.position.distance_squared_to(bases[side]) < b.position.distance_squared_to(bases[side]))
+	return order
+
+
+func _hand_over(side: String, flags: Array[CapturePoint]) -> void:
+	for flag in flags:
+		flag.from_save({"owner": side, "taking": side, "progress": 1.0})
+	_show_flags()
+
+
+func _show_flags() -> void:
+	for i in _markers.size():
+		_markers[i].show_state(points[i].owner, points[i].taking, points[i].progress)
 
 
 ## The vehicles of a side that are still there, for Campaign.keep_veterans().
@@ -222,7 +248,7 @@ func to_save() -> Dictionary:
 		"points": points.map(func(point: CapturePoint) -> Dictionary: return point.to_save()),
 		"units": living.map(func(unit: Unit) -> Dictionary: return unit.to_save(numbers)),
 		"supports": supports.to_save(), "shells": shells.to_save(numbers),
-		"buildings": world.damage.to_save(), "props": world.props.to_save(),
+		"buildings": world.damage.to_save(), "props": world.props.to_save(), "mission": mission.to_save() if mission else {},
 	}
 
 
@@ -234,7 +260,9 @@ func _from_save(saved: Dictionary) -> void:
 		sides[side].from_save(saved.sides[side])
 	for i in points.size():
 		points[i].from_save(saved.points[i])
-		_markers[i].show_state(points[i].owner, points[i].taking, points[i].progress)
+	_show_flags()
+	if saved.get("mission", {}):
+		mission = Mission.from_save(self, saved.mission)
 	world.damage.from_save(saved.buildings)
 	for id: int in world.damage.collapsed:
 		navigator.open_building(id)
@@ -337,20 +365,23 @@ func _tick_points(delta: float) -> void:
 	var held := held_points()
 	for side: String in sides:
 		sides[side].earn(held[side], delta)
-	SideState.bleed(sides.nato, sides.russia, held.nato, held.russia, delta)
-	for i in points.size():
-		var change := points[i].advance(crews(points[i]), delta)
-		_markers[i].show_state(points[i].owner, points[i].taking, points[i].progress)
+	for point in points:
+		var change := point.advance(crews(point), delta)
 		if change != "":
-			point_changed.emit(points[i], change)
+			point_changed.emit(point, change)
 			if change != "neutral":
-				notice.emit(Words.t("%s captured %s") % [UnitCatalog.side_name(change), points[i].title], change)
+				notice.emit(Words.t("%s captured %s") % [UnitCatalog.side_name(change), point.title], change)
 				if player != "":
 					sound.ui("captured" if change == player else "lost")
+	_show_flags()
+	if mission:
+		mission.tick(delta)
+		return
+	SideState.bleed(sides.nato, sides.russia, held.nato, held.russia, delta)
 	for side: String in sides:
 		var crushed: bool = sides[side].tickets <= 0.0
 		if crushed:
-			_finish(UnitCatalog.opponent(side))
+			finish(UnitCatalog.opponent(side))
 			return
 
 
@@ -371,7 +402,7 @@ func held_points() -> Dictionary:
 	return out
 
 
-func _finish(winner: String) -> void:
+func finish(winner: String) -> void:
 	over = true
 	ended.emit(winner)
 

@@ -323,7 +323,7 @@ func repeat(side: String, old: Array[Dictionary]) -> void:
 func auto(side: String) -> void:
 	clear(side)
 	_routes.clear()
-	var held := _held(side)
+	var held := _to_hold(side)
 	var plans := ATTACK if held.is_empty() else DEFEND
 	var vehicles: Array[String] = []
 	var works: Array[String] = []
@@ -339,6 +339,13 @@ func auto(side: String) -> void:
 	var goals := _goals(side, held)
 	for n in force.size():
 		_line_up(force[n], side, goals[n % goals.size()])
+
+
+## The points to set up around. In a mission only one of them matters.
+func _to_hold(side: String) -> Array[CapturePoint]:
+	if _battle.mission and _battle.mission.side == side:
+		return [_battle.mission.goal]
+	return _held(side)
 
 
 ## Where the vehicles are heading: the points that can be taken first, or the ones to hold.

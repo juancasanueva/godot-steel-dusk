@@ -57,14 +57,19 @@ func call_in(side: String, id: String, at: Vector3) -> bool:
 				_events.append({"time": 2.6 + i * 0.42 + randf() * 0.2, "side": side, "at": at + Vector3(offset.x, 0, offset.y), "weapon": SHELL})
 			battle.sound.at("howitzer", battle.bases[side], 0.0)
 		"airstrike":
-			_zone(side, at, def.radius, 5.5)
-			_launch_jet(side, at)
+			send_jet(side, at)
 		"missile":
 			_zone(side, at, def.radius, MISSILE_TIME, true)
 			_launch_missile(side, at)
 	if side != battle.player and battle.player != "":
 		battle.notice.emit(def.warning, side)
 	return true
+
+
+## An air strike that nobody has to pay for.
+func send_jet(side: String, at: Vector3) -> void:
+	_zone(side, at, UnitCatalog.SUPPORTS.airstrike.radius, 5.5)
+	_launch_jet(side, at)
 
 
 ## Marks where a strike will hit. A `closing` one belongs to a missile and has a second ring that reaches the middle when it hits.

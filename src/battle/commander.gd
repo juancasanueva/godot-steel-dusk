@@ -14,6 +14,7 @@ const WORKS_AT_A_FLAG := 3
 const WORTH_A_MISSILE := 210.0  ## Supply that it should destroy at least.
 const MAY_LEAVE := 0.4  ## What a vehicle counts as a target of a missile. Guns and nests cannot drive away.
 const ENOUGH_VEHICLES := 6  ## Below that, it builds no defences.
+const WORTH_A_BRIDGE := 500.0  ## Metres that it goes out of its way for the goal of a mission.
 const A_FEW_VEHICLES := 3  ## Below that, it does not save up for missiles either: every bit of supply goes into vehicles.
 
 var _battle: Battle
@@ -227,7 +228,12 @@ func _hunt(unit: Unit) -> void:
 
 
 func _needs_us(point: CapturePoint) -> bool:
-	return point.owner != side or point.progress < 1.0 or point.contested
+	return _is_the_goal(point) or point.owner != side or point.progress < 1.0 or point.contested
+
+
+## The point that a mission is about is never safe.
+func _is_the_goal(point: CapturePoint) -> bool:
+	return _battle.mission != null and point == _battle.mission.goal
 
 
 func _choose_point(unit: Unit, load_: Dictionary) -> int:
@@ -239,6 +245,8 @@ func _choose_point(unit: Unit, load_: Dictionary) -> int:
 		score += load_.get(i, 0) * 130.0
 		if not _needs_us(point):
 			score += 420.0 + point.position.distance_to(_battle.bases[side]) * -0.35
+		if _is_the_goal(point):
+			score -= WORTH_A_BRIDGE
 		if point.owner == UnitCatalog.opponent(side):
 			score -= 90.0
 		if _doomed(point.position):

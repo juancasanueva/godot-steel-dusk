@@ -1,5 +1,6 @@
 extends Node3D
-## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds [seed [hour weather [defender]]]
+## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds [seed [hour weather [defender [level [strength]]]]]
+## With a level (0 to 2) it is the mission of the map: the defender is an average commander, the level is that of its enemy.
 
 
 func _ready() -> void:
@@ -18,7 +19,12 @@ func _ready() -> void:
 	if args.size() > 4:
 		weather = Weather.new(float(args[3]), args[4], args[4] in ["snow", "blizzard"], int(args[2]))
 		weather.changing = false
-	battle.begin(world, "", 1, audio, weather, {}, {"defender": args[5] if args.size() > 5 else ""})
+	battle.begin(world, "", 1, audio, weather, {}, {"defender": args[5] if args.size() > 5 else "", "mission": args.size() > 6})
+	if args.size() > 6:
+		var enemy := UnitCatalog.opponent(args[5])
+		battle.commanders[0 if enemy == "nato" else 1] = Commander.new(battle, enemy, int(args[6]))
+		if args.size() > 7:
+			battle.mission.strength = float(args[7])
 	battle.point_changed.connect(func(point: CapturePoint, change: String) -> void: print("%4d s  %s -> %s" % [battle.clock, point.title, change]))
 	battle.ended.connect(func(winner: String) -> void: print("%4d s  winner %s" % [battle.clock, winner]))
 	var built := {}
@@ -48,6 +54,8 @@ func _ready() -> void:
 			var entry := s.ledger.of(id)
 			if entry.used > 0:
 				print("  %s: %d for %d, did %d, lost %d" % [id, entry.used, entry.paid, entry.dealt, entry.lost])
+	if battle.mission:
+		print("mission left %.1f grace %.1f" % [battle.mission.left, battle.mission.grace])
 	print("built ", built)
 	print("lost ", lost)
 	print("buildings down %d, frame avg %.2f ms, worst %.1f ms, units moving %d" % [world.damage.collapsed.size(), total / 1000.0 / frames, worst / 1000.0,

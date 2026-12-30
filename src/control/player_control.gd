@@ -493,6 +493,8 @@ func _tap_badge(at: Vector2, append: bool) -> bool:
 		if camera.is_position_behind(badge) or camera.unproject_position(badge).distance_to(at) > (PICK_REACH if touch_used else Overlay.BADGE_SIZE):
 			continue
 		if battle.deployment.closed(side, point) != "" and not _movers().is_empty():
+			if pick(at):
+				return false
 			move(point.position, false, append)
 		else:
 			open_site(point)

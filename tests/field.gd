@@ -94,6 +94,15 @@ func _play() -> void:
 	var other := battle.points[(battle.points.find(_flag) + 1) % battle.points.size()]
 	_tap_badge(other)
 	_expect(control.site == null and tank.order == Unit.Order.MOVE and tank.goal.distance_to(other.position) < 30.0, "the badge of any other flag sends the tank there")
+	_look(other.position)
+	var hidden := battle.spawn("brdm2", control.ground(main.camera.unproject_position(other.position + Vector3.UP * Overlay.BADGE_HEIGHT)))
+	hidden.spotted = true
+	hidden.seen_until.nato = INF
+	tank.command_stop()
+	_tap_badge(other)
+	_expect(tank.order == Unit.Order.ATTACK and tank.focus == hidden, "unless an enemy stands behind the badge")
+	battle.remove(hidden)
+	tank.command_stop()
 	control.select([] as Array[Unit])
 	_tap_badge(other)
 	_expect(control.site == null and _shows(NOT_OURS), "or says what is missing")

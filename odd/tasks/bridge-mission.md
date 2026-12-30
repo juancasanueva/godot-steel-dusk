@@ -36,4 +36,4 @@ What the user agreed to: "**Hold the bridge:** keep one crossing until help arri
 - Checks (2026-12-30): 208 unit tests, scene tests bridge, field, setup, flow, war, skirmish, medals, resume (leer, berlin) and languages in five parts: 0 failed.
 - Risk: none of the high-risk items. What a stored battle holds only grows by an optional entry, and battles stored before go on as ordinary ones.
 - T5 (2026-12-30): 16 texts in 13 languages, README section with a picture, Linux, Windows and macOS exported without errors. `tests/bridge.gd` also resumes a battle whose file knows nothing about missions. Native assessment of both commits: medium, `under_budget`, so no review is due.
-- Next: the user tries it (Dresden in the campaign, or **Mission** in a skirmish). Merge and push are their decision.
+- 2026-12-30: the user tried it ("it feels good") and had it merged into `main` and pushed together with the harder Ace.

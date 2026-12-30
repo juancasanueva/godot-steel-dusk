@@ -67,7 +67,7 @@ func call_in(side: String, id: String, at: Vector3) -> bool:
 	return true
 
 
-## Marks where a strike will hit. A `closing` one has a second ring that reaches the middle when it does.
+## Marks where a strike will hit. A `closing` one belongs to a missile and has a second ring that reaches the middle when it hits.
 func _zone(side: String, at: Vector3, radius: float, time: float, closing := false) -> void:
 	var colour: Color = UnitCatalog.FACTION_COLOURS[side] if side == battle.player else Color(1.0, 0.4, 0.25)
 	var ring := Fx.make_ring(2, radius, colour)

@@ -137,6 +137,30 @@ func test_it_brings_houses_down() -> void:
 	finish(battle)
 
 
+func test_it_hits_the_houses_on_every_side() -> void:
+	var battle := make_battle()
+	var ids := battle.data.building_ids
+	battle.data.buildings = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 81])
+	var cell := battle.data.nav_cell
+	for n in 12:
+		var way := Vector3(cos(TAU * n / 12.0), 0, sin(TAU * n / 12.0))
+		for away: float in [10.0, 18.0, 26.0]:
+			ids.fill(0)
+			for x in range(-1, 2):
+				for z in range(-1, 2):
+					var at := battle.data.cell_of(TARGET + way * away + Vector3(x, 0, z) * cell)
+					ids.encode_u16((at.y * battle.data.nav_size + at.x) * 2, 1)
+			battle.data.building_ids = ids
+			battle.world.damage = BuildingDamage.new(battle.data)
+			battle._shake_buildings(TARGET, 100.0, Supports.WARHEAD.splash)
+			check(battle.world.damage.health_of(1) < battle.world.damage._full(1), "a house %.0f m away at %d degrees is hit" % [away, n * 30])
+	finish(battle)
+
+
+func test_the_ring_shows_how_far_it_reaches() -> void:
+	equal(UnitCatalog.SUPPORTS.missile.radius, Supports.WARHEAD.splash, "radius of the ring")
+
+
 func test_battles_saved_before_there_were_missiles_go_on() -> void:
 	var battle := make_battle_with_strikes()
 	battle.supports.call_in("nato", "barrage", TARGET)

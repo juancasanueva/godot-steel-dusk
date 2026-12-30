@@ -13,7 +13,8 @@ const WORKS := ["gun", "gun", "gun", "nest", "traps"]  ## One of these at random
 const WORKS_AT_A_FLAG := 3
 const WORTH_A_MISSILE := 210.0  ## Supply that it should destroy at least.
 const MAY_LEAVE := 0.4  ## What a vehicle counts as a target of a missile. Guns and nests cannot drive away.
-const ENOUGH_VEHICLES := 6  ## Below that, every bit of supply goes into vehicles.
+const ENOUGH_VEHICLES := 6  ## Below that, it builds no defences.
+const A_FEW_VEHICLES := 3  ## Below that, it does not save up for missiles either: every bit of supply goes into vehicles.
 
 var _battle: Battle
 var side: String
@@ -44,7 +45,10 @@ func tick(delta: float) -> void:
 
 
 func _buy() -> void:
-	if _saving != "missile" and randf() < _level.missiles and _missile_target():
+	var beaten := _battle.count(side) < A_FEW_VEHICLES
+	if beaten and _saving == "missile":
+		_saving = ""
+	elif not beaten and _saving != "missile" and randf() < _level.missiles and _missile_target():
 		_saving = "missile"
 	if _saving == "":
 		_saving = _next_purchase()
@@ -75,7 +79,7 @@ func _launch() -> bool:
 
 
 func _ours_near(at: Vector3) -> bool:
-	return _battle.units.any(func(unit: Unit) -> bool: return unit.faction == side and unit.position.distance_to(at) < UnitCatalog.SUPPORTS.missile.radius)
+	return _battle.units.any(func(unit: Unit) -> bool: return unit.faction == side and not unit.inert and unit.position.distance_to(at) < UnitCatalog.SUPPORTS.missile.radius)
 
 
 ## `digs` is the share of its purchases that are defences, as long as a flag needs some.
@@ -255,21 +259,19 @@ func _threat(at: Vector3) -> int:
 	return total
 
 
-## Where a missile does the most damage, or null when nothing is worth one.
+## Where a missile does the most damage without hitting its own side, or null when nothing is worth one.
 func _missile_target() -> Unit:
 	if _battle.supports.ready_in(side, "missile") > 0.0:
 		return null
 	var best: Unit = null
 	var most := WORTH_A_MISSILE
 	for enemy in _battle.units:
-		if enemy.faction == side or enemy.inert or not _battle.sees(side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(side, "missile", enemy.position):
+		if enemy.faction == side or enemy.inert or not _battle.sees(side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(side, "missile", enemy.position) or _ours_near(enemy.position):
 			continue
 		var worth := 0.0
 		for other in _battle.units:
-			var gap := other.position.distance_to(enemy.position)
-			if other.faction == side:
-				worth -= 2.0 * other.def.cost if gap < UnitCatalog.SUPPORTS.missile.radius else 0.0
-			elif _battle.sees(side, other):
+			if other.faction != side and _battle.sees(side, other):
+				var gap := other.position.distance_to(enemy.position)
 				var hit := Ballistics.splash(Supports.WARHEAD.damage, gap, Supports.WARHEAD.splash)
 				worth += other.def.cost * minf(hit / other.health, 1.0) * (1.0 if other.fixed else MAY_LEAVE)
 		if worth > most:

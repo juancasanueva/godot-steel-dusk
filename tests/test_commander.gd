@@ -12,6 +12,14 @@ func _in_sight(battle: Battle, id: String, at: Vector3) -> Unit:
 	return unit
 
 
+## Just enough vehicles for the enemy to think about missiles, far away from the target.
+func _army(battle: Battle) -> Array[Unit]:
+	var army: Array[Unit] = []
+	for n in Commander.A_FEW_VEHICLES:
+		army.append(battle.spawn("bmp3", Vector3(80, 0, -40 + n * 14)))
+	return army
+
+
 func _shot_by(battle: Battle, level: int) -> Array[Vector3]:
 	battle.sides.russia.cooldowns.clear()
 	battle.supports.flyers.clear()
@@ -24,6 +32,7 @@ func _shot_by(battle: Battle, level: int) -> Array[Vector3]:
 func test_the_enemy_uses_it_against_guns_and_groups() -> void:
 	var battle := make_battle_with_strikes()
 	battle.bases.nato = Vector3(-500, 0, 0)
+	_army(battle)
 	var scout := _in_sight(battle, "fennek", TARGET)
 	equal(_shot_by(battle, 2), [], "missiles at a scout")
 	_in_sight(battle, "gun_nato", TARGET + Vector3(8, 0, 0))
@@ -38,11 +47,45 @@ func test_the_enemy_uses_it_against_guns_and_groups() -> void:
 	finish_strikes(battle)
 
 
-func test_the_enemy_saves_up_for_it() -> void:
+func test_one_cheap_vehicle_of_its_own_is_enough_to_hold_fire() -> void:
+	var battle := make_battle_with_strikes()
+	battle.bases.nato = Vector3(-500, 0, 0)
+	_army(battle)
+	for n in 8:
+		_in_sight(battle, "gun_nato", TARGET + Vector3(cos(n), 0, sin(n)) * 6.0)
+	equal(_shot_by(battle, 2).size(), 1, "missiles at a nest of guns")
+	_in_sight(battle, "brdm2", TARGET + Vector3(0, 0, 15))
+	equal(_shot_by(battle, 2), [], "missiles with one of its own beside the guns")
+	finish_strikes(battle)
+
+
+func test_a_beaten_enemy_buys_vehicles_first() -> void:
+	seed(7)
 	var battle := make_battle_with_strikes()
 	battle.bases.nato = Vector3(-500, 0, 0)
 	for n in 3:
 		_in_sight(battle, "gun_nato", TARGET + Vector3(n * 8, 0, 0))
+	var army := _army(battle)
+	battle.sides.russia.supply = 0.0
+	var boss := Commander.new(battle, "russia", 2)
+	boss._saving = "missile"
+	boss._buy()
+	equal(boss._saving, "missile", "what it saves up for with enough vehicles")
+	battle.units.erase(army[0])
+	army[0].free()
+	for i in 50:
+		boss._buy()
+		check(boss._saving != "missile" and boss._saving != "", "with too few vehicles it saves up for one, not for: %s" % boss._saving)
+	finish_strikes(battle)
+
+
+func test_the_enemy_saves_up_for_it() -> void:
+	seed(7)
+	var battle := make_battle_with_strikes()
+	battle.bases.nato = Vector3(-500, 0, 0)
+	for n in 3:
+		_in_sight(battle, "gun_nato", TARGET + Vector3(n * 8, 0, 0))
+	_army(battle)
 	var tally := [0, 0, 0]
 	for level in 3:
 		for i in 200:

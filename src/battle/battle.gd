@@ -634,16 +634,17 @@ func burst(at: Vector3, weapon: Dictionary, shooter: Unit, side: String) -> void
 	_shake_buildings(at, weapon.damage * 0.45, radius)
 
 
-## Hits the buildings around an explosion at a few places. Huge ones reach every house, those further away less.
+## Hits the buildings around an explosion at a few places. Huge ones do it close together and evenly all around,
+## so that no house is left out, and hurt those further away less.
 func _shake_buildings(at: Vector3, amount: float, radius: float) -> void:
 	var huge := radius >= HUGE
-	var rings := {0.3: 4, 0.55: 8, 0.8: 12} if huge else {0.6: 4}
+	var rings := {0.3: 8, 0.55: 14, 0.8: 21} if huge else {0.6: 4}
 	_damage_building(data.building_at(at), amount)
 	for share: float in rings:
 		var count: int = rings[share]
 		for n in count:
-			var a := TAU * (n + 1) / (count + 1)
-			_damage_building(data.building_at(at + Vector3(cos(a), 0, sin(a)) * radius * share), Ballistics.splash(amount, share, 1.0) if huge else amount)
+			var a := TAU * n / count if huge else TAU * (n + 1) / (count + 1)
+			_damage_building(data.building_at(at + Vector3(cos(a), 0, sin(a)) * radius * share), Ballistics.splash(amount * 0.6, share, 1.0) if huge else amount)
 
 
 func _visible_spot(at: Vector3) -> bool:

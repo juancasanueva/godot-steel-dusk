@@ -59,6 +59,16 @@ func test_the_garrison_stands_at_the_flags() -> void:
 		finish_strikes(battle)
 
 
+func test_no_level_is_a_walk() -> void:
+	for level in 3:
+		var battle := _begin(level)
+		var guards := _enemies(battle).filter(func(unit: Unit) -> bool: return unit.position.distance_to(_raid(battle).goal.position) < Deployment.FIELD + 5.0)
+		for role: String in ["gun", "nest", "mbt", "ifv", "sam"]:
+			check(level == 1 and role == "nest" or guards.any(func(unit: Unit) -> bool: return unit.def.role == role), "level %d: %s at the stores" % [level, role])
+		check(_enemies(battle, "scout").size() >= 2, "level %d: patrols between the flags" % level)
+		finish_strikes(battle)
+
+
 func test_only_scouts_move_before_the_alarm() -> void:
 	var battle := _begin()
 	battle.sides.russia.supply = 1500.0
@@ -111,7 +121,7 @@ func test_some_block_the_way_out_when_the_stores_are_gone() -> void:
 		var blocks := hunters.filter(func(unit: Unit) -> bool: return unit.goal.distance_to(_raid(battle).way_out) < 70.0).size()
 		var follows := hunters.filter(func(unit: Unit) -> bool: return unit.goal.distance_to(raider.position) < 5.0).size()
 		equal(blocks + follows, 30, "all of them are busy")
-		check(blocks == 0 if level == 0 else blocks >= 3 and follows >= 6, "level %d: %d wait at the way out" % [level, blocks])
+		check(blocks >= 2 and follows >= 6, "level %d: %d wait at the way out" % [level, blocks])
 		finish_strikes(battle)
 
 

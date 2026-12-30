@@ -277,9 +277,9 @@ func _send_help(delta: float) -> void:
 			_reinforce(wave.supply)
 
 
-## A strong commander has more vehicles at the flags already.
-func _share(factor: float) -> float:
-	return minf(factor, 1.0)
+## Every commander gets the same, because the levels differ in what stands at the flags and in how they fight.
+func _share(_factor: float) -> float:
+	return 1.0
 
 
 func _let_out() -> void:

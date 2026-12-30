@@ -271,6 +271,17 @@ func test_help_for_the_enemy_comes_after_the_alarm() -> void:
 	_end(battle)
 
 
+func test_the_waves_are_the_same_on_every_level() -> void:
+	for factor: float in [0.75, 1.0, 1.6]:
+		var battle := _begin("nato")
+		_raid(battle).raise_alarm()
+		battle.sides.russia.income_factor = factor
+		battle.sides.russia.supply = 0.0
+		_pass(battle, RaidMission.WAVES[0].time + 1.0)
+		near(battle.sides.russia.supply, RaidMission.WAVES[0].supply * _raid(battle).strength, 0.1, "income %.2f" % factor)
+		_end(battle)
+
+
 func test_a_store_blows_up() -> void:
 	var battle := _begin()
 	var mission := _raid(battle)

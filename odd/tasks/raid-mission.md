@@ -18,7 +18,7 @@ What the user agreed to: "Next, I'd build the third mission, **a raid**. You'd g
 - S8 The campaign map marks the places with a sign of their own, and the card says what the mission is.
 - S9 The mission can be left and resumed, and fought again. Battles stored before go on as they were, also the other missions. The result panel speaks of the raid. No medal is earned by mistake.
 - S10 14 languages, README. Everything still fits on a phone.
-- S11 Balance: easy is easy, normal is a fair fight, hard is hard, neither side nor place is much better, and no cheap trick wins.
+- S11 Balance: easy is easy but no walk (user, 2026-12-31: "I played on Recuit ans is it way too easy"), normal is a fair fight, hard is hard, neither side nor place is much better, and no cheap trick wins.
 
 ## Tasks
 
@@ -28,6 +28,7 @@ What the user agreed to: "Next, I'd build the third mission, **a raid**. You'd g
 - [x] T4 (S7) Display and briefing. Route: inline. Commit c8eff8d. Evidence: pictures of both places, `tests/raid.tscn`.
 - [x] T5 (S8, S9) Menu, campaign map, result, medals. Route: inline. Commits c8eff8d and the one of `tests/raid.tscn`.
 - [x] T6 (S10) Languages, README, pictures, all tests, exports. Route: inline. Commits: b410201, 5d2ec15, b98cd2e, f6c3c74.
+- [x] T7 (S11) Recruit is no walk any more. Route: inline. Evidence: three tests seen failing first, balance in the log.
 
 ## Log
 
@@ -52,4 +53,8 @@ What the user agreed to: "Next, I'd build the third mission, **a raid**. You'd g
 - Balance after that: normal 64 % of 100, hard 8 % of 100.
 - Tests: 281 unit tests, 116 of the tools, 24 models, nine scene tests, storing on two maps, five parts of the language test pass.
 - Exports (2026-12-31): Linux, Windows and macOS built from f6c3c74 without errors; the Linux build starts.
-- Next step: the user tries the raid in the Linux version. Merge and push only after their OK.
+- User (2026-12-31, verbatim): "I played on Recuit ans is it way too easy".
+- Cause: on Recruit only an IFV, a nest and an air defence stood at the stores, the first wave paid for one vehicle, and nobody waited at the way out. The simulated commander won 48 of 48 in 154 seconds and brought most of its vehicles home.
+- T7: a gun and a tank stand at the stores as well, guns at every second flag, two patrols, a third of the hunters blocks the way out, and the waves are as large as on the other levels. Now 89 % of 80 (the convoy: 93 % of 16), about half of the vehicles lost. Unchanged code for the others: normal 77 % of 48, hard 17 % of 48, within chance of the runs before.
+- Tests: 283 unit tests, nine scene tests and storing on two maps pass.
+- Next step: the user tries Recruit again. Merge and push only after their OK.

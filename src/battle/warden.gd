@@ -5,9 +5,10 @@ extends Commander
 
 ## What stands at the stores and, by turns, at the other flags before the battle, how many scouts drive around,
 ## and the share of its vehicles that block the way out when the stores are gone, whatever they see. The others hunt, and wait there
-## as well while they see nobody. Without such a share they stay where they are.
+## as well while they see nobody. The lowest level guards the stores nearly as well as the next one, but it thinks slowly and hardly
+## ever calls for strikes.
 const POSTS := [
-	{"stores": ["nest", "ifv", "sam"], "flags": [["nest"]], "patrols": 1, "blocks": 0.0},
+	{"stores": ["gun", "nest", "mbt", "ifv", "sam"], "flags": [["gun"], ["nest"]], "patrols": 2, "blocks": 0.3},
 	{"stores": ["gun", "gun", "mbt", "ifv", "sam"], "flags": [["gun"], ["nest"]], "patrols": 2, "blocks": 0.3},
 	{"stores": ["gun", "gun", "nest", "nest", "mbt", "ifv", "sam", "sam"], "flags": [["gun"], ["nest", "ifv"]], "patrols": 3, "blocks": 0.6},
 ]
@@ -124,7 +125,7 @@ func _destination(unit: Unit) -> Vector3:
 			out = at
 	if out != Vector3.INF and not (leaving and _blocks(unit)):
 		return out
-	var place: Vector3 = _mission.goal.position if not leaving else _mission.way_out if _plan.blocks > 0.0 else unit.position
+	var place: Vector3 = _mission.way_out if leaving else _mission.goal.position
 	var slots := _battle.navigator.formation(place, 12, 13.0)
 	return slots[unit.get_instance_id() % slots.size()]
 

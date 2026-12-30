@@ -208,10 +208,10 @@ static func _line(column: Container, text: String, colour: Color) -> void:
 	column.add_child(line)
 
 
-static func message(title: String, text: String, back: Callable) -> Control:
+static func message(title: String, text: String, act: Callable, label := "Back") -> Control:
 	var parts := modal(title)
 	_note(parts[1], text)
-	button(parts[1], "Back", back, true)
+	button(parts[1], label, act, true)
 	return parts[0]
 
 

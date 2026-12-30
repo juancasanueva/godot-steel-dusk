@@ -43,7 +43,7 @@ static func erase(path := PATH) -> void:
 
 ## Changes whenever the map is built anew, because buildings may have other numbers then.
 static func _build_of(map: String) -> String:
-	var path := MapFile.FOLDER + map + ".map"
+	var path := MapFile.folder + map + ".map"
 	return FileAccess.get_md5(path) if FileAccess.file_exists(path) else ""
 
 

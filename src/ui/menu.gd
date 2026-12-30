@@ -338,9 +338,12 @@ func _resumes(id: String) -> bool:
 	return settings.skirmish or map.campaign.can_fight(id)
 
 
+## Null when the map cannot be read.
 func _picture_of(id: String) -> Texture2D:
 	if not _pictures.has(id):
 		var battlefield := MapFile.open(id)
+		if battlefield == null:
+			return null
 		var picture := battlefield.image("minimap")
 		picture.resize(184, 184, Image.INTERPOLATE_LANCZOS)
 		_pictures[id] = ImageTexture.create_from_image(picture)

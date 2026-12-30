@@ -2,8 +2,9 @@ class_name MapFile
 extends RefCounted
 ## Reads a `.map` container written by tools/mapgen: a JSON header followed by zstd blobs.
 
-const FOLDER := "res://maps/"
 const MAGIC := "SDM1"
+
+static var folder := "res://maps/"  ## Only tests change it.
 
 var meta: Dictionary
 var _file: FileAccess
@@ -13,14 +14,15 @@ var _lock := Mutex.new()
 
 static func list_ids() -> PackedStringArray:
 	var ids := PackedStringArray()
-	for file in DirAccess.get_files_at(FOLDER):
+	for file in DirAccess.get_files_at(folder):
 		if file.ends_with(".map"):
 			ids.append(file.get_basename())
 	return ids
 
 
+## Returns null when the map is missing or damaged. That can happen at any time: an update may replace the files of a running game.
 static func open(id: String) -> MapFile:
-	var file := FileAccess.open(FOLDER + id + ".map", FileAccess.READ)
+	var file := FileAccess.open(folder + id + ".map", FileAccess.READ)
 	if file == null:
 		push_error("Cannot open map %s: %s" % [id, error_string(FileAccess.get_open_error())])
 		return null
@@ -29,8 +31,9 @@ static func open(id: String) -> MapFile:
 		return null
 	var map := MapFile.new()
 	var length := file.get_32()
-	var header: Variant = JSON.parse_string(file.get_buffer(length).get_string_from_utf8())
-	if not header is Dictionary:
+	var left := file.get_length() - file.get_position() - length
+	var header: Variant = JSON.parse_string(file.get_buffer(length).get_string_from_utf8()) if left >= 0 else null
+	if not _fits(header, left):
 		push_error("Map %s is damaged" % id)
 		return null
 	_translate(header)
@@ -38,6 +41,13 @@ static func open(id: String) -> MapFile:
 	map._file = file
 	map._base = 8 + length
 	return map
+
+
+## Whether this is a header whose blobs all lie within the `left` bytes that follow it.
+static func _fits(header: Variant, left: int) -> bool:
+	if not header is Dictionary or not header.get("toc") is Dictionary:
+		return false
+	return not header.toc.is_empty() and header.toc.values().all(func(entry: Array) -> bool: return entry.size() == 4 and entry[0] + entry[1] <= left)
 
 
 ## Names that stand in the table come in the language of the game. Most names in the maps are German anyway.

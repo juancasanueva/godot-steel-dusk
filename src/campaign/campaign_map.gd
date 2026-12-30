@@ -34,8 +34,8 @@ var _dragging := false
 var _kept: Array[Texture2D] = []
 
 
-func setup() -> void:
-	file = MapFile.open(FILE)
+func setup(land: MapFile) -> void:
+	file = land
 	_heights = file.blob("height")
 	_columns = int(file.meta.half) * 2 + 1
 	_ids = file.image("ids")

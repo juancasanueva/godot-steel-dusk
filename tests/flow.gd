@@ -144,6 +144,29 @@ func _play() -> void:
 		if button.text == "Start over":
 			button.pressed.emit()
 	_expect(main.campaign.taken() == 0, "starting over gives everything back")
+	await _without_maps()
+
+
+## The files may be gone or replaced while the game runs, for example by an update.
+func _without_maps() -> void:
+	var folder := MapFile.folder
+	MapFile.folder = "user://nowhere/"
+	main.menu._pictures.clear()
+	_pick("leer")
+	_expect(_shows("Leer") and main.menu._picture.texture == null, "a place can be looked at although its map cannot be read")
+	_pick("cologne")
+	_expect(_press("Attack") and _shows("Map not found"), "attacking it says what is wrong")
+	_expect(_press("Back") and main.battle == null and not main._changing, "and leads back to the menu")
+	await get_tree().process_frame
+	main._to_menu()
+	await _until(func() -> bool: return main._modal != null and not main._changing, "a missing campaign map ends in a message")
+	_expect(_shows("Map not found") and main._curtain.mouse_filter == Control.MOUSE_FILTER_IGNORE, "in front of an open curtain")
+	_escape()
+	await _until(func() -> bool: return main._modal != null and not main._changing, "which comes back as long as the map is missing")
+	MapFile.folder = folder
+	_expect(_press("Try again"), "the player can try again")
+	await _menu()
+	_expect(main._modal == null and main.menu._picture.texture != null, "and everything is there again")
 
 
 func _open() -> void:
@@ -197,6 +220,12 @@ func _come_back() -> void:
 	get_tree().paused = false
 	await _open()
 	_expect(main.board.chosen == "fulda" and _shows_part("345 tickets"), "after closing the game the battle is still offered")
+	var folder := MapFile.folder
+	MapFile.folder = "user://nowhere/"
+	_expect(_press("Resume battle") and _shows("Map not found") and _press("Back"), "without its map it says what is wrong")
+	MapFile.folder = folder
+	await get_tree().process_frame
+	_expect(main.menu != null and not BattleSave.waiting().is_empty(), "and the battle is not lost")
 	_press("Resume battle")
 	await _battle("Fulda Gap")
 	await _until(func() -> bool: return main._modal != null, "and opens again")

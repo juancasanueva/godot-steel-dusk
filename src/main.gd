@@ -82,6 +82,14 @@ func _uncover() -> void:
 	_changing = false
 
 
+## Opens a map. When that fails it returns null and tells the player, with a button for what to do then.
+func _map_of(id: String, act := _close_modal, label := "Back") -> MapFile:
+	var map := MapFile.open(id)
+	if map == null:
+		_open(Dialogs.message("Map not found", "The map of this place is missing or damaged. Installing the game again brings it back.", act, label), act)
+	return map
+
+
 func _load_map(map: MapFile) -> void:
 	_clear_battle()
 	await _clear_world()
@@ -128,9 +136,14 @@ func _to_menu(fresh: Array[String] = []) -> void:
 	_clear_menu()
 	_clear_battle()
 	await _clear_world()
+	var land := _map_of(CampaignMap.FILE, _to_menu, "Try again")
+	if land == null:
+		camera.make_current()
+		_uncover()
+		return
 	board = CampaignMap.new()
 	_stage.add_child(board)
-	board.setup()
+	board.setup(land)
 	board.camera.make_current()
 	campaign = Campaign.new(board.file.meta, settings.side)
 	menu = MainMenu.new()
@@ -187,9 +200,8 @@ func _ask_restart() -> void:
 func _attack(id: String) -> void:
 	if _changing or not (settings.skirmish or campaign.can_fight(id)):
 		return
-	var map := MapFile.open(id)
+	var map := _map_of(id)
 	if map == null:
-		_open(Dialogs.message("Map not found", "The map of this place is missing or damaged. Installing the game again brings it back.", _close_modal), _close_modal)
 		return
 	var start := func() -> void:
 		_close_modal()
@@ -209,9 +221,12 @@ func _attack(id: String) -> void:
 func _resume_battle() -> void:
 	if _changing:
 		return
+	var map := _map_of(_waiting.map)
+	if map == null:
+		return
 	for key: String in ["map", "side", "difficulty", "window", "sky"]:
 		settings.set(key, _waiting[key])
-	await _enter_battle(MapFile.open(_waiting.map), _waiting.kind, _waiting)
+	await _enter_battle(map, _waiting.kind, _waiting)
 
 
 func _ask_abandon() -> void:

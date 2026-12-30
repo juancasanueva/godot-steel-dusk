@@ -47,6 +47,7 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - [x] T16 (S5) Even out Cologne. Route: inline. Branch: `fix/cologne-balance`.
 - [x] T17 (S5, S9) Check Friedrichstadt and even it out. Route: inline. Branch: `fix/friedrichstadt-balance`.
 - [x] T18 (S5, S9) Even out Frankfurt again. Route: inline. Branch: `fix/frankfurt-balance`.
+- [x] T19 (S9) A map that cannot be read ends in a message, not in a crash. Route: inline. Branch: `fix/unreadable-map`.
 
 ## Log
 
@@ -108,3 +109,5 @@ Assumptions (not stated by the user): single player against an AI commander; the
 - L55 Decision for T18: Schauspiel Frankfurt stays the middle point and moves 70 m west, onto the open ground in front of the theatre, by coordinates in `maps.json`. RED still has 127 m less to go, which makes up for the small edge of BLUE's vehicles (L46). Tried, BLUE's lead over 36 battles each at a way that is shorter for RED by 69 m: +22, 123 m: +2, 185 m: -50, 225 m: -62.
 - L56 Evidence for T18, 90 unattended battles of 420 s that were not used for the choice: BLUE by 9 +-47, each side ahead in 45. The old map with the same 90 seeds: RED by 144 +-47. The rebuilt map differs only in the position of that point. 193 Godot tests, 116 pipeline tests and the scene tests pass.
 - L57 (2026-12-30, user, verbatim): "merge, push" for `fix/frankfurt-balance` (T18: `ecf90c4`).
+- L58 (2026-12-30, user, verbatim): "the game crashed?" and "yes" to building the message. Cause: the agent exported over the Linux version while the user was playing it. A game with an embedded pack opens its own file for every map, so it read garbage ("Map wismar has an unknown format"), and the menu used the map that was not there.
+- L59 Evidence for T19: the menu test packed as a release build crashes with the old menu code (segmentation fault) and passes with the new one. Covered: the picture in the menu, attacking, resuming (the stored battle is kept), and the campaign map itself with "Try again". `MapFile.open` also turns down files that are cut off. 197 Godot tests and all scene tests pass. Rule from now on: never export while `steel-dusk` runs; the user plays a copy in `build/play`.

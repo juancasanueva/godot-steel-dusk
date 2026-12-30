@@ -3,11 +3,22 @@ extends SceneTree
 ## Every tests/test_*.gd script extends TestCase; each method starting with "test_" runs on a fresh instance.
 
 
+## A script error ends a test early without a failed check, so errors count as failures too.
+class ErrorCatcher extends Logger:
+	var caught := PackedStringArray()
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor: bool, type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT:
+			caught.append("%s (%s:%d)" % [rationale if rationale else code, file, line])
+
+
 func _initialize() -> void:
 	Words.apply("en")
 	var only := "" if OS.get_cmdline_user_args().is_empty() else OS.get_cmdline_user_args()[0]
 	var passed := 0
 	var failures := PackedStringArray()
+	var errors := ErrorCatcher.new()
+	OS.add_logger(errors)
 	for file in DirAccess.get_files_at("res://tests"):
 		if not file.begins_with("test_") or not file.ends_with(".gd") or file == "test_case.gd":
 			continue
@@ -20,7 +31,9 @@ func _initialize() -> void:
 			if not name.begins_with("test_") or (only != "" and not (file + name).contains(only)):
 				continue
 			var case: TestCase = script.new()
+			errors.caught.clear()
 			case.call(name)
+			case.failures.append_array(errors.caught)
 			if case.failures.is_empty():
 				passed += 1
 			else:

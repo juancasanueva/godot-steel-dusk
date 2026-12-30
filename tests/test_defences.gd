@@ -18,6 +18,38 @@ func test_guns_never_leave_their_place() -> void:
 	finish(battle)
 
 
+## Seconds until a target is destroyed by all weapons that reach it, with the first shot at once. INF when nothing gets through.
+func _seconds_to_destroy(id: String, target: String, distance: float, side := "front") -> float:
+	var health: float = UnitCatalog.UNITS[target].health
+	var hits: Array[Vector2] = []
+	for weapon: Dictionary in UnitCatalog.UNITS[id].weapons:
+		var amount := Ballistics.damage(weapon.damage, Ballistics.penetration_at(weapon.penetration, distance, weapon.range), UnitCatalog.UNITS[target].armour[side])
+		if amount > 0.0 and distance <= weapon.range:
+			for i in 200:
+				hits.append(Vector2(i * weapon.reload, amount))
+	hits.sort()
+	for hit in hits:
+		health -= hit.y
+		if health <= 0.0:
+			return hit.x
+	return INF
+
+
+func test_an_anti_tank_gun_is_worth_its_price() -> void:
+	for id: String in ["t90m", "bmp3", "brdm2"]:
+		check(_seconds_to_destroy("gun_nato", id, 200.0) <= _seconds_to_destroy(id, "gun_nato", 200.0), "it stands its ground against a %s: %.0f s against %.0f s" % [id, _seconds_to_destroy("gun_nato", id, 200.0), _seconds_to_destroy(id, "gun_nato", 200.0)])
+	check(_seconds_to_destroy("t14", "gun_nato", 200.0) < _seconds_to_destroy("gun_nato", "t14", 200.0), "a heavy tank costs twice as much and wins")
+	check(_seconds_to_destroy("t90m", "gun_nato", 200.0, "side") < _seconds_to_destroy("gun_nato", "t90m", 200.0), "from the side a tank wins as well")
+
+
+func test_a_nest_stops_light_vehicles_but_no_tanks() -> void:
+	for id: String in ["bmp3", "brdm2"]:
+		check(_seconds_to_destroy("nest_nato", id, 150.0) <= _seconds_to_destroy(id, "nest_nato", 150.0), "it stands its ground against a %s: %.0f s against %.0f s" % [id, _seconds_to_destroy("nest_nato", id, 150.0), _seconds_to_destroy(id, "nest_nato", 150.0)])
+	for id: String in ["t90m", "t14"]:
+		check(_seconds_to_destroy("nest_nato", id, 100.0) == INF and _seconds_to_destroy("nest_nato", id, 100.0, "side") == INF, "it cannot harm a %s" % id)
+	check(UnitCatalog.UNITS.nest_nato.weapons[0].range < UnitCatalog.UNITS.bmp3.weapons[1].range, "missiles reach further")
+
+
 func test_defences_are_no_vehicles() -> void:
 	var battle := make_battle()
 	var gun := _place(battle, "gun_nato", Vector3(-60, 0, 0))

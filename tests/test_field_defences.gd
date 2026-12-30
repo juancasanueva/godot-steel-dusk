@@ -214,6 +214,15 @@ func _red_holds(battle: Battle, vehicles: int) -> CapturePoint:
 	return flag
 
 
+## Lets a side finish its search for the best place. Returns how many frames that took.
+func _look_around(battle: Battle) -> int:
+	var frames := 0
+	while battle.deployment.searching():
+		battle.deployment.tick()
+		frames += 1
+	return frames
+
+
 ## Lets the commander think about what to buy until it has decided `times` times. Returns the defences that it began.
 func _purchases(battle: Battle, boss: Commander, times: int) -> Array[Unit]:
 	for i in times:
@@ -225,6 +234,7 @@ func _purchases(battle: Battle, boss: Commander, times: int) -> Array[Unit]:
 			if battle.navigator._task == -1:
 				break
 			OS.delay_msec(1)
+		_look_around(battle)
 	return battle.units.filter(func(unit: Unit) -> bool: return unit.fixed)
 
 
@@ -239,7 +249,9 @@ func test_the_enemy_digs_in_at_the_flags_it_holds() -> void:
 		battle.remove(unit)
 	var road := battle.navigator.find_path(battle.bases.nato, flag.position)
 	for role: String in ["gun", "gun", "nest"]:
+		var before := battle.units.size()
 		battle.deployment.dig_in(Deployment.of("russia", role), "russia", flag)
+		check(battle.units.size() == before and _look_around(battle) > 8, "the search is spread over several frames")
 		check(battle.units[-1].def.role == role and covers(battle, battle.units[-1], road), "a %s looks down the road we have to take" % role)
 	finish(battle)
 

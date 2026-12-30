@@ -287,6 +287,7 @@ func _process(delta: float) -> void:
 		_tick_points(delta)
 		for commander in commanders:
 			commander.tick(delta)
+		deployment.tick()
 	for side: String in _deploy_wait:
 		_deploy_wait[side] = maxf(_deploy_wait[side] - delta, 0.0)
 	if player != "":

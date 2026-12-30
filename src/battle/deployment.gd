@@ -14,6 +14,8 @@ const EDGE := 6.0  ## Distance kept from the edge of the map.
 const GAP := 0.8  ## Metres between two vehicles.
 const NUDGE := 14.0  ## A place this close to the wanted one will do.
 const STEP := 6.0  ## Metres between two looks along a route.
+const SPOTS := 36  ## Places at which a gun is considered.
+const SPOTS_AT_ONCE := 3  ## In one frame of a running battle.
 const ATTACK: Array[Array] = [
 	["mbt", "mbt", "ifv", "ifv", "scout"], ["heavy", "mbt", "ifv", "ifv", "scout"], ["mbt", "mbt", "mbt", "ifv", "scout"],
 	["mbt", "mbt", "ifv", "artillery", "scout"], ["mbt", "ifv", "ifv", "helicopter", "scout"],
@@ -25,7 +27,8 @@ const DEFEND: Array[Array] = [
 
 var _battle: Battle
 var _routes := {}
-var _searching := false
+var _asked := false  ## For a road.
+var _searches: Array[Dictionary] = []
 
 
 func _init(battle: Battle) -> void:
@@ -401,49 +404,89 @@ func _paced(path: PackedVector3Array) -> PackedVector3Array:
 ## Whether dig_in() knows the road the enemy takes to a flag. If not, the search for it starts and soon answers.
 func knows_road(side: String, flag: CapturePoint) -> bool:
 	var key := [_battle.bases[UnitCatalog.opponent(side)], flag.position]
-	if not _routes.has(key) and not _searching:
-		_searching = true
+	if not _routes.has(key) and not _asked:
+		_asked = true
 		_battle.navigator.request(key[0], key[1], func(path: PackedVector3Array) -> void:
-			_searching = false
+			_asked = false
 			_routes[key] = _paced(path))
 	return _routes.has(key)
 
 
-## Builds something around a flag during the battle.
+## Builds something around a flag during the battle. The search for a good place takes a few frames, see tick().
 func dig_in(id: String, side: String, flag: CapturePoint) -> void:
-	_dig_in(id, side, flag, flag)
+	if UnitCatalog.UNITS[id].get("inert", false):
+		_lay_across(id, side, flag, flag)
+	else:
+		_searches.append(_search(id, side, flag, flag))
+
+
+func searching() -> bool:
+	return not _searches.is_empty()
+
+
+func tick() -> void:
+	if searching() and _look(_searches[0], SPOTS_AT_ONCE):
+		_searches.pop_front()
 
 
 ## Guns go where they see most of the way the enemy has to take, traps lie across it.
 func _dig_in(id: String, side: String, point: CapturePoint, flag: CapturePoint = null) -> void:
-	var def: Dictionary = UnitCatalog.UNITS[id]
+	if UnitCatalog.UNITS[id].get("inert", false):
+		_lay_across(id, side, point, flag)
+	else:
+		_look(_search(id, side, point, flag), SPOTS)
+
+
+func _way_to(side: String, point: CapturePoint) -> PackedVector3Array:
 	var route := _route(_battle.bases[UnitCatalog.opponent(side)], point.position).duplicate()
 	route.reverse()
-	if def.get("inert", false):
-		for i in range(int(90.0 / STEP), int(40.0 / STEP), -1):
-			if i + 1 < route.size():
-				var to := route[i + 1] - route[i - 1]
-				if _settle(id, id, route[i], atan2(-to.x, -to.z), 4.0, flag):
-					return
+	return route
+
+
+func _lay_across(id: String, side: String, point: CapturePoint, flag: CapturePoint) -> void:
+	var route := _way_to(side, point)
+	for i in range(int(90.0 / STEP), int(40.0 / STEP), -1):
+		if i + 1 < route.size():
+			var to := route[i + 1] - route[i - 1]
+			if _settle(id, id, route[i], atan2(-to.x, -to.z), 4.0, flag):
+				return
+
+
+## The search for the best place for a gun, see _look().
+func _search(id: String, side: String, point: CapturePoint, flag: CapturePoint) -> Dictionary:
+	return {"id": id, "side": side, "flag": flag, "route": _way_to(side, point), "spots": _battle.navigator.formation(point.position, SPOTS, 13.0),
+		"next": 0, "best": Vector3.INF, "heading": 0.0, "score": 0.0}
+
+
+## Looks at some more places and builds at the best one after the last. Returns whether the search is over.
+func _look(search: Dictionary, count: int) -> bool:
+	for n in count:
+		if search.next >= search.spots.size():
+			break
+		_rate(search, search.spots[search.next])
+		search.next += 1
+	if search.next < search.spots.size():
+		return false
+	if search.best != Vector3.INF:
+		_settle(search.id, search.id, search.best, search.heading, NUDGE, search.flag)
+	return true
+
+
+func _rate(search: Dictionary, spot: Vector3) -> void:
+	if obstacle(search.id, spot, INF, [], search.flag) != "":
 		return
-	var best := Vector3.INF
-	var best_heading := 0.0
-	var best_score := 0.0
-	for spot in _battle.navigator.formation(point.position, 36, 13.0):
-		if obstacle(id, spot, INF, [], flag) != "":
-			continue
-		var seen := Vector3.ZERO
-		var score := randf() * 1.5
-		for i in range(int(30.0 / STEP), mini(int(def.weapons[0].range / STEP), route.size()), 2):
-			if route[i].distance_to(spot) < def.weapons[0].range and _battle.in_view(spot + Vector3.UP * 3.0, route[i] + Vector3.UP * 2.5):
-				seen += (route[i] - spot).normalized()
-				score += 1.0
-		for unit in _own(side):
-			if unit.fixed and unit.position.distance_to(spot) < 30.0:
-				score -= 3.0
-		if score > best_score:
-			best_score = score
-			best = spot
-			best_heading = atan2(-seen.x, -seen.z) if seen.length() > 0.1 else ahead(side, spot)
-	if best != Vector3.INF:
-		_settle(id, id, best, best_heading, NUDGE, flag)
+	var route: PackedVector3Array = search.route
+	var reach: float = UnitCatalog.UNITS[search.id].weapons[0].range
+	var seen := Vector3.ZERO
+	var score := randf() * 1.5
+	for i in range(int(30.0 / STEP), mini(int(reach / STEP), route.size()), 2):
+		if route[i].distance_to(spot) < reach and _battle.in_view(spot + Vector3.UP * 3.0, route[i] + Vector3.UP * 2.5):
+			seen += (route[i] - spot).normalized()
+			score += 1.0
+	for unit in _own(search.side):
+		if unit.fixed and unit.position.distance_to(spot) < 30.0:
+			score -= 3.0
+	if score > search.score:
+		search.score = score
+		search.best = spot
+		search.heading = atan2(-seen.x, -seen.z) if seen.length() > 0.1 else ahead(search.side, spot)

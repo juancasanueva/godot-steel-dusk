@@ -16,6 +16,7 @@ const DEFENCE_HINTS := {
 }
 const _BAGS := {"front": 60, "side": 60, "rear": 60}
 const _NEST := {"front": 320, "side": 110, "rear": 45}
+const _SKIN := {"front": 30, "side": 20, "rear": 20}
 const _SHIELD := {"front": 700, "side": 100, "rear": 45}
 const _NEST_GUN := {"kind": "autocannon", "damage": 16, "penetration": 200, "reload": 0.2, "range": 185.0, "velocity": 320.0, "spread": 0.8, "traverse": 70.0}
 const _TANK_GUN := {"kind": "cannon", "damage": 270, "penetration": 1050, "reload": 4.0, "range": 235.0, "velocity": 330.0, "spread": 0.5, "traverse": 20.0}
@@ -23,6 +24,7 @@ const _TANK_GUN := {"kind": "cannon", "damage": 270, "penetration": 1050, "reloa
 ## Defences are `fixed`: they never move and hold no points. During a battle it takes `build` seconds to set one up. The `inert` ones have no weapon and are no target of their own.
 ## `hidden` shortens the distance from which they are seen, `cover` is the share of the damage that gets through to a vehicle
 ## behind them, and `holds` slows down whoever drives through.
+## `cargo` marks the trucks of a convoy, see ConvoyMission. They drive by themselves and are no part of the force that a side buys.
 const UNITS := {
 	"fennek": {"name": "Fennek", "faction": "nato", "role": "scout", "cost": 90, "health": 260, "length": 5.7, "width": 2.5,
 		"armour": {"front": 60, "side": 30, "rear": 25}, "speed": 22.0, "turn": 95.0, "vision": 280.0, "wheeled": true,
@@ -87,6 +89,10 @@ const UNITS := {
 		"armour": _NEST, "speed": 0.0, "turn": 0.0, "vision": 200.0, "hidden": 0.7, "weapons": [_NEST_GUN]},
 	"gun_russia": {"name": "Anti-tank gun", "faction": "russia", "role": "gun", "model": "at_gun", "fixed": true, "cost": 140, "build": 15.0, "health": 800, "length": 4.6, "width": 4.2,
 		"armour": _SHIELD, "speed": 0.0, "turn": 0.0, "vision": 230.0, "hidden": 0.6, "weapons": [_TANK_GUN]},
+	"truck_nato": {"name": "Supply truck", "faction": "nato", "role": "truck", "model": "truck", "cargo": true, "cost": 100, "health": 700, "length": 8.4, "width": 2.6,
+		"armour": _SKIN, "speed": 10.0, "turn": 70.0, "vision": 160.0, "wheeled": true, "weapons": []},
+	"truck_russia": {"name": "Supply truck", "faction": "russia", "role": "truck", "model": "truck", "cargo": true, "cost": 100, "health": 700, "length": 8.4, "width": 2.6,
+		"armour": _SKIN, "speed": 10.0, "turn": 70.0, "vision": 160.0, "wheeled": true, "weapons": []},
 }
 
 const ROLE_ORDER: Array[String] = ["scout", "ifv", "mbt", "heavy", "artillery", "sam", "helicopter"]
@@ -119,9 +125,9 @@ static func roster(faction: String) -> Array[String]:
 	return out
 
 
-## What the player reads. Vehicles have proper names, defences have words.
+## What the player reads. Vehicles have proper names, defences and trucks have words.
 static func title(id: String) -> String:
-	return Words.t(UNITS[id].name) if UNITS[id].get("fixed", false) else UNITS[id].name
+	return Words.t(UNITS[id].name) if UNITS[id].get("fixed", false) or UNITS[id].get("cargo", false) else UNITS[id].name
 
 
 ## One line about what it is or does.

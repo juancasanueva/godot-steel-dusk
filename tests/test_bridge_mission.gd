@@ -7,7 +7,8 @@ func _begin(side := "nato") -> Battle:
 	for i in 3:
 		battle.points[i].id = "ABC"[i]
 		battle.points[i].title = "Bridge" if i == 1 else "Flag"
-	battle.take_on("B", side)
+	battle.mission = BridgeMission.new(battle, side, "B")
+	battle.hold_up_to(battle.mission.goal, side)
 	return battle
 
 
@@ -20,9 +21,10 @@ func _pass(battle: Battle, seconds: float, holder: String) -> void:
 		battle.mission.tick(0.1)
 
 
-func test_two_places_have_a_mission() -> void:
+func test_two_places_have_a_bridge_to_hold() -> void:
 	for id: String in ["dresden", "friedrichstadt"]:
-		var goal := Mission.at(id)
+		equal(Mission.at(id), "bridge")
+		var goal: String = BridgeMission.PLACES[id].point
 		var points: Array = MapFile.open(id).meta.objectives.filter(func(entry: Dictionary) -> bool: return entry.id == goal)
 		check(points.size() == 1 and points[0].name.to_lower().contains("brücke"), "%s has a bridge: %s" % [id, points])
 	equal(Mission.at("berlin"), "", "other places have none")
@@ -43,7 +45,7 @@ func test_help_arrives_when_the_time_is_up() -> void:
 	var battle := _begin()
 	var winners := []
 	battle.ended.connect(func(winner: String) -> void: winners.append(winner))
-	_pass(battle, Mission.TIME - 1.0, "nato")
+	_pass(battle, BridgeMission.TIME - 1.0, "nato")
 	check(not battle.over and is_equal_approx(snappedf(battle.mission.left, 0.1), 1.0), "one second is left: %.2f" % battle.mission.left)
 	_pass(battle, 2.0, "nato")
 	equal(winners, ["nato"])
@@ -54,20 +56,20 @@ func test_the_enemy_has_to_keep_the_bridge_for_a_while() -> void:
 	var battle := _begin()
 	var winners := []
 	battle.ended.connect(func(winner: String) -> void: winners.append(winner))
-	_pass(battle, Mission.GRACE - 1.0, "russia")
+	_pass(battle, BridgeMission.GRACE - 1.0, "russia")
 	check(not battle.over and battle.mission.grace < 1.5, "there is still a second")
 	_pass(battle, 5.0, "")
 	check(not battle.over and battle.mission.grace < 1.5, "a bridge without a flag wins nothing for anybody")
 	_pass(battle, 1.0, "nato")
-	equal(battle.mission.grace, Mission.GRACE, "taking it back starts anew")
-	_pass(battle, Mission.GRACE + 1.0, "russia")
+	equal(battle.mission.grace, BridgeMission.GRACE, "taking it back starts anew")
+	_pass(battle, BridgeMission.GRACE + 1.0, "russia")
 	equal(winners, ["russia"])
 	finish(battle)
 
 
 func test_a_lost_bridge_can_be_taken_back_after_the_time_is_up() -> void:
 	var battle := _begin()
-	_pass(battle, Mission.TIME - 1.0, "nato")
+	_pass(battle, BridgeMission.TIME - 1.0, "nato")
 	_pass(battle, 10.0, "russia")
 	check(not battle.over and battle.mission.left == 0.0, "help cannot cross")
 	_pass(battle, 30.0, "")
@@ -86,7 +88,7 @@ func test_tickets_do_not_decide_a_mission() -> void:
 	battle._tick_points(0.1)
 	check(not battle.over, "the bridge counts")
 	near(battle.sides.nato.supply, battle.sides.nato.income(2) * 0.1, 0.01, "flags still bring supply")
-	near(battle.mission.left, Mission.TIME - 0.1, 0.001, "the battle drives the countdown")
+	near(battle.mission.left, BridgeMission.TIME - 0.1, 0.001, "the battle drives the countdown")
 	finish(battle)
 	var other := make_battle()
 	other.start()
@@ -101,14 +103,14 @@ func test_waves_bring_supply_to_the_enemy() -> void:
 	var news := []
 	battle.notice.connect(func(text: String, side: String) -> void: news.append([text, side]))
 	var before: float = battle.sides.russia.supply
-	_pass(battle, Mission.WAVES[0].time - 1.0, "nato")
+	_pass(battle, BridgeMission.WAVES[0].time - 1.0, "nato")
 	equal(battle.sides.russia.supply, before)
 	_pass(battle, 2.0, "nato")
-	equal(battle.sides.russia.supply, before + Mission.WAVES[0].supply)
+	equal(battle.sides.russia.supply, before + BridgeMission.WAVES[0].supply)
 	equal(news.size(), 1, "the player hears about it: %s" % [news])
 	equal(news[0][1], "russia")
-	_pass(battle, Mission.TIME - Mission.WAVES[0].time - 2.0, "nato")
-	var all: float = Mission.WAVES.reduce(func(sum: float, wave: Dictionary) -> float: return sum + wave.supply, 0.0)
+	_pass(battle, BridgeMission.TIME - BridgeMission.WAVES[0].time - 2.0, "nato")
+	var all: float = BridgeMission.WAVES.reduce(func(sum: float, wave: Dictionary) -> float: return sum + wave.supply, 0.0)
 	equal(battle.sides.russia.supply, before + all, "every wave comes once")
 	equal(news.filter(func(entry: Array) -> bool: return entry[1] == "nato").size(), 1, "and help is announced once")
 	finish(battle)
@@ -116,12 +118,13 @@ func test_waves_bring_supply_to_the_enemy() -> void:
 
 func test_a_mission_goes_on_where_it_stopped() -> void:
 	var battle := _begin()
-	_pass(battle, Mission.WAVES[0].time + 1.0, "nato")
+	_pass(battle, BridgeMission.WAVES[0].time + 1.0, "nato")
 	_pass(battle, 10.0, "russia")
 	var saved: Dictionary = battle.mission.to_save()
 	var other := make_battle()
 	for i in 3:
 		other.points[i].id = "ABC"[i]
+	saved.erase("kind")  # Battles that were saved when there were no other missions.
 	other.mission = Mission.from_save(other, bytes_to_var(var_to_bytes(saved)))
 	equal(other.mission.goal, other.points[1])
 	equal(other.mission.side, "nato")
@@ -137,11 +140,11 @@ func test_a_mission_goes_on_where_it_stopped() -> void:
 func test_jets_clear_the_far_side_just_before_help_arrives() -> void:
 	var battle := make_battle_with_strikes()
 	battle.points[1].id = "B"
-	battle.take_on("B", "nato")
+	battle.mission = BridgeMission.new(battle, "nato", "B")
 	var supply: float = battle.sides.nato.supply
 	battle.spawn("t90m", battle.points[1].position + Vector3(70, 0, 0))
 	battle.spawn("t90m", Vector3(400, 0, 0))
-	_pass(battle, Mission.TIME - Mission.JETS_AT - 1.0, "nato")
+	_pass(battle, BridgeMission.TIME - BridgeMission.JETS_AT - 1.0, "nato")
 	equal(battle.supports.flyers.size(), 0)
 	_pass(battle, 2.0, "nato")
 	equal(battle.supports.flyers.filter(func(flyer: Flyer) -> bool: return flyer.kind == "jet" and flyer.side == "nato").size(), 1, "one for the enemy at the bridge, none for the one far away")
@@ -156,7 +159,8 @@ func test_both_sides_go_for_the_bridge() -> void:
 		for side: String in ["nato", "russia"]:
 			var battle := make_battle_at("dresden")
 			battle.points[2].id = "C"
-			battle.take_on("C", "nato")
+			battle.mission = BridgeMission.new(battle, "nato", "C")
+			battle.hold_up_to(battle.mission.goal, "nato")
 			battle.start()
 			var crowd: Array[Unit] = []
 			for slot in battle.navigator.formation(battle.bases[side], 8, 13.0):
@@ -182,7 +186,8 @@ func test_auto_sets_up_around_the_bridge() -> void:
 			var battle := make_battle_at(id)
 			battle.sides[side].supply = Deployment.BUDGET
 			battle.points[2].id = "C"
-			battle.take_on("C", side)
+			battle.mission = BridgeMission.new(battle, side, "C")
+			battle.hold_up_to(battle.mission.goal, side)
 			battle.deployment.auto(side)
 			var bridge := battle.points[2].position
 			var works := battle.units.filter(func(unit: Unit) -> bool: return unit.fixed)

@@ -16,7 +16,7 @@ func setup(running: Battle, player: PlayerControl) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	add_child(column)
-	var title := UiStyle.label(Words.t("Hold %s until help arrives") % battle.mission.goal.title if battle.mission else "Set up your force", 18, UiStyle.AMBER if battle.mission else UiStyle.MUTED)
+	var title := UiStyle.label(battle.mission.task() if battle.mission else "Set up your force", 18, UiStyle.AMBER if battle.mission else UiStyle.MUTED)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	var row := HBoxContainer.new()

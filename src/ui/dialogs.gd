@@ -152,7 +152,7 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 		result = Words.t("%s stays yours after %s")
 	_line(column, result % [battle.data.meta.name, UiStyle.clock(battle.clock)], UiStyle.MUTED)
 	if battle.mission:
-		_line(column, "The bridge is safe. Help has arrived." if won else Words.t("%s has taken the bridge.") % UnitCatalog.side_name(winner), UiStyle.MUTED)
+		_line(column, battle.mission.outcome(winner), UiStyle.MUTED)
 	if not skirmish:
 		for news in _news(campaign, all, defending, report):
 			_line(column, news[0], news[1])
@@ -215,10 +215,9 @@ static func _line(column: Container, text: String, colour: Color) -> void:
 
 ## What a mission is about, before the player sets up.
 static func briefing(battle: Battle, act: Callable) -> Control:
-	var enemy: String = UnitCatalog.side_name(UnitCatalog.opponent(battle.mission.side))
-	var parts := modal("Hold the bridge")
-	_note(parts[1], Words.t("Your spearhead has taken %s. Hold it for %d minutes until help arrives.") % [battle.mission.goal.title, roundi(Mission.TIME / 60.0)], UiStyle.TEXT)
-	_note(parts[1], Words.t("%s attacks in waves. If it keeps the bridge for %d seconds, the battle is lost. Other flags bring supply, but only the bridge counts.") % [enemy, roundi(Mission.GRACE)])
+	var parts := modal(battle.mission.title())
+	for text in battle.mission.briefing():
+		_note(parts[1], text, UiStyle.TEXT if parts[1].get_child_count() < 2 else UiStyle.MUTED)
 	button(parts[1], "Set up your force", act, true)
 	return parts[0]
 

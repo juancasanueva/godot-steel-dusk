@@ -2,7 +2,10 @@ class_name ScoreBar
 extends Control
 ## Tickets of both sides, battle clock and who holds which point. In a mission its goal and the countdown take the place of the tickets.
 
+const CONVOY := {"gathers": "The convoy sets off soon", "drives": "The convoy is on its way", "waits": "The convoy sees enemies ahead", "shut": "Take %s for the convoy", "halted": "The convoy waits for your order"}
+
 var battle: Battle
+var _truck := UiStyle.icon("truck")
 var _flash := {"nato": 0.0, "russia": 0.0}
 var _seen := {"nato": 0.0, "russia": 0.0}
 
@@ -11,6 +14,12 @@ func setup(running: Battle) -> void:
 	battle = running
 	custom_minimum_size = Vector2(500, 84)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if battle.mission is ConvoyMission:
+		custom_minimum_size.y = 98
+		var button := ConvoyButton.new()
+		add_child(button)
+		button.setup(battle.mission)
+		button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE)
 
 
 func _process(delta: float) -> void:
@@ -25,16 +34,17 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_style_box(UiStyle.box(UiStyle.GLASS, 16), Rect2(0, 0, size.x, 50))
-	if battle.mission:
-		_draw_mission()
+	if battle.mission is BridgeMission:
+		_draw_bridge(battle.mission)
+	elif battle.mission is ConvoyMission:
+		_draw_convoy(battle.mission)
 	else:
 		_draw_tickets()
 	_draw_points()
 
 
 ## What to do now, how much time is left for it, and when the next waves come.
-func _draw_mission() -> void:
-	var mission := battle.mission
+func _draw_bridge(mission: BridgeMission) -> void:
 	var lost := mission.goal.owner != mission.side
 	var struggle := lost or mission.goal.contested or mission.goal.progress < 1.0
 	var beat := 0.5 + 0.5 * sin(battle.clock * 7.0)
@@ -45,13 +55,47 @@ func _draw_mission() -> void:
 	draw_string(UiStyle.SEMIBOLD, Vector2(18, 25), Words.t(text), HORIZONTAL_ALIGNMENT_LEFT, reach, fitting(Words.t(text)), tone.lerp(Color.WHITE, beat * 0.4 if lost else 0.0))
 	draw_string(UiStyle.BOLD, Vector2(size.x - 98.0, 36), UiStyle.clock(ceilf(time)), HORIZONTAL_ALIGNMENT_RIGHT, 82, 30, UiStyle.BAD.lerp(Color.WHITE, beat) if mission.lost() else Color.WHITE)
 	var from := Vector2(18, 34)
-	var share := mission.grace / Mission.GRACE if mission.lost() else 1.0 - mission.left / Mission.TIME
+	var share := mission.grace / BridgeMission.GRACE if mission.lost() else 1.0 - mission.left / BridgeMission.TIME
 	draw_style_box(UiStyle.box(Color(0, 0, 0, 0.45), 4, Color.TRANSPARENT, 0), Rect2(from, Vector2(reach, 8)))
 	draw_style_box(UiStyle.box(UiStyle.BAD if mission.lost() else UnitCatalog.FACTION_COLOURS[mission.side], 4, Color.TRANSPARENT, 0), Rect2(from, Vector2(maxf(reach * share, 6.0), 8)))
 	if not mission.lost():
-		for wave in Mission.WAVES:
-			if wave.time > Mission.TIME - mission.left:
-				draw_circle(from + Vector2(reach * wave.time / Mission.TIME, 4), 4.0, UnitCatalog.FACTION_COLOURS[UnitCatalog.opponent(mission.side)].lightened(0.15), true, -1.0, true)
+		for wave in BridgeMission.WAVES:
+			if wave.time > BridgeMission.TIME - mission.left:
+				draw_circle(from + Vector2(reach * wave.time / BridgeMission.TIME, 4), 4.0, UnitCatalog.FACTION_COLOURS[UnitCatalog.opponent(mission.side)].lightened(0.15), true, -1.0, true)
+
+
+## What the convoy is doing, how much time is left for it, where it is on its road, and how its trucks fare.
+func _draw_convoy(mission: ConvoyMission) -> void:
+	var state := mission.state()
+	var text := Words.t(CONVOY[state])
+	if state == "shut":
+		text = text % mission.focus().title
+	elif mission.will == ConvoyMission.Will.DASH:
+		text = Words.t("The convoy breaks through")
+	var beat := 0.5 + 0.5 * sin(battle.clock * 7.0)
+	var late := mission.left < ConvoyMission.SOON
+	var reach := _reach()
+	draw_string(UiStyle.SEMIBOLD, Vector2(18, 25), text, HORIZONTAL_ALIGNMENT_LEFT, reach, fitting(text), UiStyle.TEXT if state in ["gathers", "drives"] else UiStyle.AMBER)
+	draw_string(UiStyle.BOLD, Vector2(size.x - 98.0, 36), UiStyle.clock(ceilf(mission.leaves if state == "gathers" else mission.left)), HORIZONTAL_ALIGNMENT_RIGHT, 82, 30,
+		UiStyle.MUTED if state == "gathers" else UiStyle.BAD.lerp(Color.WHITE, beat) if late else Color.WHITE)
+	var from := Vector2(18, 34)
+	var whole := float(mission.road.size() - 1)
+	draw_style_box(UiStyle.box(Color(0, 0, 0, 0.45), 4, Color.TRANSPARENT, 0), Rect2(from, Vector2(reach, 8)))
+	if not mission.trucks.is_empty():
+		var come := mission.place_at(mission.trucks[0].position) / whole
+		draw_style_box(UiStyle.box(Color(UnitCatalog.FACTION_COLOURS[mission.side], 0.7), 4, Color.TRANSPARENT, 0), Rect2(from, Vector2(maxf(reach * come, 6.0), 8)))
+	for flag in mission.flags:
+		var at := from + Vector2(reach * mission.place_of(flag) / whole, 4)
+		draw_circle(at, 7.0, UiStyle.INK, true, -1.0, true)
+		draw_circle(at, 5.5, UnitCatalog.FACTION_COLOURS.get(flag.owner, Color(0.62, 0.56, 0.74)), true, -1.0, true)
+	for truck in mission.trucks:
+		var at := from + Vector2(reach * mission.place_at(truck.position) / whole, 4)
+		draw_circle(at, 4.5, UiStyle.INK, true, -1.0, true)
+		draw_circle(at, 3.2, Color.WHITE, true, -1.0, true)
+	draw_style_box(UiStyle.box(Color(UiStyle.INK, 0.8), 14, Color.TRANSPARENT, 0), Rect2(0, 56, 150, 34))
+	for i in ConvoyMission.TRUCKS:
+		var tone := UiStyle.GOOD if i < mission.arrived else Color.WHITE if i < mission.arrived + mission.trucks.size() else Color(UiStyle.BAD, 0.55)
+		draw_texture_rect(_truck, Rect2(9 + i * 22.5, 62, 20, 20), false, tone)
 
 
 ## The room for the goal of a mission, beside the countdown.
@@ -96,7 +140,7 @@ func _draw_points() -> void:
 		var at := Vector2(middle + (i - (count - 1) * 0.5) * 38.0, 66)
 		var colour: Color = UnitCatalog.FACTION_COLOURS.get(point.owner, Color(0.45, 0.39, 0.56))
 		draw_circle(at, 16.5, Color(UiStyle.INK, 0.8), true, -1.0, true)
-		if battle.mission and point == battle.mission.goal:
+		if battle.mission and battle.mission.wants(point):
 			draw_arc(at, 18.0, 0, TAU, 32, UiStyle.AMBER, 2.5, true)
 		draw_circle(at, 13.5, colour.darkened(0.12), true, -1.0, true)
 		if point.taking != "" and point.progress < 1.0 and point.progress > 0.0:

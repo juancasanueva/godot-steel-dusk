@@ -16,6 +16,10 @@ const WORTH_A_MISSILE := 210.0  ## Supply that it should destroy at least.
 const MAY_LEAVE := 0.4  ## What a vehicle counts as a target of a missile. Guns and nests cannot drive away.
 const ENOUGH_VEHICLES := 6  ## Below that, it builds no defences.
 const WORTH_A_BRIDGE := 500.0  ## Metres that it goes out of its way for the goal of a mission.
+const ESCORTS := 3  ## Vehicles that stay with its convoy.
+const VANGUARD := 12  ## How far they drive ahead of it, in places of the road.
+const RAID := 300.0  ## Vehicles this close to a truck of the enemy go for it.
+const PRIZE := 3.0  ## How much more a truck is worth to a helicopter than it costs.
 const A_FEW_VEHICLES := 3  ## Below that, it does not save up for missiles either: every bit of supply goes into vehicles.
 
 var _battle: Battle
@@ -25,6 +29,7 @@ var _wait := 2.0
 var _saving := ""
 var _aim: Unit  ## The gun that it saves up for a missile against.
 var _missions := {}  ## Unit instance id to point index.
+var _escort: Array[Unit] = []
 
 
 func _init(battle: Battle, faction: String, difficulty: int) -> void:
@@ -157,14 +162,17 @@ func _flag_to_hold() -> CapturePoint:
 func _command() -> void:
 	var idle: Array[Unit] = []
 	var load_ := {}
+	_choose_escort()
 	for unit in _battle.units:
-		if unit.faction != side or unit.fixed:
+		if unit.faction != side or not unit.fights():
 			continue
 		var key := unit.get_instance_id()
 		if _rests(unit):
 			continue
 		if unit.airborne:
 			_hunt(unit)
+			continue
+		if _minds_the_convoy(unit):
 			continue
 		if unit.is_moving() and _missions.has(key) and _needs_us(_battle.points[_missions[key]]):
 			load_[_missions[key]] = load_.get(_missions[key], 0) + 1
@@ -182,6 +190,60 @@ func _command() -> void:
 		var slots := _battle.navigator.formation(_post(unit, _battle.points[pick].position), 8, 12.0)
 		unit.command_move(slots[load_[pick] % slots.size()], unit.def.role != "scout")
 
+
+# --- Convoys ----------------------------------------------------------------
+
+## The convoy that still has trucks on the road, or null.
+func _convoy() -> ConvoyMission:
+	var out := _battle.mission as ConvoyMission
+	return out if out and not out.trucks.is_empty() else null
+
+
+## Those closest to its own convoy stay with it for as long as they can fight.
+func _choose_escort() -> void:
+	var convoy := _convoy()
+	if convoy == null or convoy.side != side:
+		_escort.clear()
+		return
+	var able := _battle.units.filter(func(unit: Unit) -> bool:
+		return unit.faction == side and unit.alive and unit.fights() and unit.def.role in ["ifv", "mbt", "heavy"] and unit.health > unit.max_health * 0.4)
+	able.sort_custom(func(a: Unit, b: Unit) -> bool: return a.position.distance_squared_to(convoy.trucks[0].position) < b.position.distance_squared_to(convoy.trucks[0].position))
+	_escort = _escort.filter(func(unit: Variant) -> bool: return is_instance_valid(unit) and unit in able)
+	for unit: Unit in able:
+		if _escort.size() < ESCORTS and not unit in _escort:
+			_escort.append(unit)
+
+
+## Whether a convoy keeps this vehicle busy, as part of the escort or on the hunt for trucks.
+func _minds_the_convoy(unit: Unit) -> bool:
+	var convoy := _convoy()
+	if convoy == null or unit.def.role in ["artillery", "sam"]:
+		return false
+	var to := Vector3.INF
+	if convoy.side != side:
+		var truck := _truck_near(unit, convoy)
+		if truck:
+			to = truck.position
+	elif unit in _escort and convoy.state() != "shut":
+		to = convoy.road[mini(convoy.place_at(convoy.trucks[0].position) + VANGUARD - _escort.find(unit) * 3, convoy.road.size() - 1)]
+	if to == Vector3.INF:
+		return false
+	_missions.erase(unit.get_instance_id())
+	if unit.target == null and (unit.goal if unit.is_moving() else unit.position).distance_to(to) > 20.0:
+		unit.command_move(to, true)
+	return true
+
+
+func _truck_near(unit: Unit, convoy: ConvoyMission) -> Unit:
+	var best: Unit = null
+	for truck in convoy.trucks:
+		var gap := unit.position.distance_to(truck.position)
+		if gap < RAID and _battle.sees(side, truck) and (best == null or gap < unit.position.distance_to(best.position)):
+			best = truck
+	return best
+
+
+# --- Vehicles ---------------------------------------------------------------
 
 ## Sends a damaged vehicle back, and leaves it alone while it is repaired.
 func _rests(unit: Unit) -> bool:
@@ -219,7 +281,7 @@ func _flee() -> void:
 		for unit in _battle.units:
 			var way := Vector3(unit.position.x - goal.x, 0, unit.position.z - goal.z)
 			var reach: float = UnitCatalog.SUPPORTS.missile.radius
-			if unit.faction != side or unit.fixed or way.length() > reach + 4.0:
+			if unit.faction != side or not unit.fights() or way.length() > reach + 4.0:
 				continue
 			way = way.normalized() if way.length() > 1.0 else Vector3(_battle.bases[side].x - goal.x, 0, _battle.bases[side].z - goal.z).normalized()
 			var best := Vector3.INF
@@ -238,9 +300,9 @@ func _hunt(unit: Unit) -> void:
 	var best: Unit = null
 	var best_score := 0.0
 	for enemy in _battle.units:
-		if enemy.faction == side or enemy.airborne or enemy.inert or not _battle.sees(side, enemy):
+		if enemy.faction == side or enemy.airborne or enemy.inert or enemy.delivered or not _battle.sees(side, enemy):
 			continue
-		var score: float = enemy.def.cost / (120.0 + unit.position.distance_to(enemy.position))
+		var score: float = _prize(enemy) / (120.0 + unit.position.distance_to(enemy.position))
 		for guard in _battle.units:
 			if guard.faction != side and guard.def.has("radar") and _battle.sees(side, guard) and guard.position.distance_to(enemy.position) < 260.0:
 				score *= 0.35
@@ -253,13 +315,17 @@ func _hunt(unit: Unit) -> void:
 		unit.command_move(_battle.points[_choose_point(unit, {})].position + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60)), true)
 
 
+func _prize(enemy: Unit) -> float:
+	return enemy.def.cost * (PRIZE if enemy.cargo else 1.0)
+
+
 func _needs_us(point: CapturePoint) -> bool:
 	return _is_the_goal(point) or point.owner != side or point.progress < 1.0 or point.contested
 
 
 ## The point that a mission is about is never safe.
 func _is_the_goal(point: CapturePoint) -> bool:
-	return _battle.mission != null and point == _battle.mission.goal
+	return _battle.mission != null and point == _battle.mission.focus()
 
 
 func _choose_point(unit: Unit, load_: Dictionary) -> int:

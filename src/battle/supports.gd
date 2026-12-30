@@ -197,6 +197,11 @@ func missiles() -> Array[Vector3]:
 	return out
 
 
+## Whether a strike that has been called in will hit this place, or one as close as `margin`.
+func is_marked(at: Vector3, margin := 0.0) -> bool:
+	return _zones.any(func(zone: Dictionary) -> bool: return Vector2(at.x - zone.at.x, at.z - zone.at.z).length() < zone.radius + margin)
+
+
 ## Closest jet or drone of a side, or null. Missiles are too fast for air defence.
 func nearest_flyer(side: String, from: Vector3, reach: float) -> Flyer:
 	var best: Flyer = null

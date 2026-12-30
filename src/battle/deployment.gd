@@ -205,6 +205,8 @@ func obstacle(id: String, at: Vector3, facing := INF, ignoring: Array[Unit] = []
 			spots.append(corner.lerp(spots[0], 0.5 if def.get("inert", false) else 0.25))
 		if spots.any(func(p: Vector2) -> bool: return _battle.data.cost_at(Vector3(p.x, 0, p.y)) == 0):
 			return "There is no room here"
+		if def.get("fixed", false) and _battle.mission and _battle.mission.blocks(def, at):
+			return "The convoy needs this road"
 	for other in _battle.units + _battle.wrecks():
 		if other.airborne == air and not ignoring.has(other) and _battle.sees(side, other) and Vector2(other.position.x - at.x, other.position.z - at.z).length() < 30.0 \
 				and not Geometry2D.intersect_polygons(shape, outline(other.def, other.position, other.heading, GAP * 0.5)).is_empty():
@@ -341,10 +343,10 @@ func auto(side: String) -> void:
 		_line_up(force[n], side, goals[n % goals.size()])
 
 
-## The points to set up around. In a mission only one of them matters.
+## The points to set up around. In a mission only some of them matter.
 func _to_hold(side: String) -> Array[CapturePoint]:
 	if _battle.mission and _battle.mission.side == side:
-		return [_battle.mission.goal]
+		return _battle.mission.holds()
 	return _held(side)
 
 
@@ -392,11 +394,12 @@ func _settle(what: Variant, id: String, at: Vector3, facing: float, within: floa
 func _route(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var key := [from, to]
 	if not _routes.has(key):
-		_routes[key] = _paced(_battle.navigator.find_path(from, to))
+		_routes[key] = paced(_battle.navigator.find_path(from, to))
 	return _routes[key]
 
 
-func _paced(path: PackedVector3Array) -> PackedVector3Array:
+## The same path with a place every STEP metres.
+static func paced(path: PackedVector3Array) -> PackedVector3Array:
 	var out := PackedVector3Array(path.slice(0, 1))
 	var next := STEP
 	for i in range(1, path.size()):
@@ -415,7 +418,7 @@ func knows_road(side: String, flag: CapturePoint) -> bool:
 		_asked = true
 		_battle.navigator.request(key[0], key[1], func(path: PackedVector3Array) -> void:
 			_asked = false
-			_routes[key] = _paced(path))
+			_routes[key] = paced(path))
 	return _routes.has(key)
 
 

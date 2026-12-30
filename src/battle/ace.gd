@@ -64,7 +64,7 @@ func _remember() -> void:
 	_group = _group.filter(_is_there)
 	_wave = _wave.filter(_is_there)
 	for enemy in _battle.units:
-		if enemy.faction != side and enemy.alive and not enemy.inert and not enemy.airborne and _battle.sees(side, enemy):
+		if enemy.faction != side and enemy.alive and not enemy.inert and not enemy.delivered and not enemy.airborne and _battle.sees(side, enemy):
 			_known[enemy] = {"at": enemy.position, "time": _battle.clock}
 	for enemy: Variant in _known.keys():
 		if not _is_there(enemy) or (not enemy.fixed and _battle.clock - _known[enemy].time > REMEMBERS):
@@ -72,14 +72,14 @@ func _remember() -> void:
 
 
 func _is_there(unit: Variant) -> bool:
-	return is_instance_valid(unit) and unit.alive
+	return is_instance_valid(unit) and unit.alive and not unit.delivered
 
 
 ## What the known defenders around a place are worth.
 func _defence(at: Vector3) -> float:
 	var out := 0.0
 	for enemy: Unit in _known:
-		if _known[enemy].at.distance_to(at) < AROUND:
+		if _known[enemy].at.distance_to(at) < AROUND and not enemy.cargo:
 			out += enemy.def.cost * (GUNS_COUNT if enemy.fixed else 1.0)
 	return out
 
@@ -120,13 +120,16 @@ func _weakest() -> CapturePoint:
 func _command() -> void:
 	var load_ := {}
 	var idle: Array[Unit] = []
+	_choose_escort()
 	for unit in _battle.units:
-		if unit.faction != side or unit.fixed or not unit.alive:
+		if unit.faction != side or not unit.fights() or not unit.alive:
 			continue
 		if _rests(unit):
 			_group.erase(unit)
 		elif unit.airborne:
 			_hunt(unit)
+		elif _minds_the_convoy(unit):
+			_group.erase(unit)
 		elif unit in _group:
 			continue
 		elif _missions.has(unit.get_instance_id()) and _is_open(_battle.points[_missions[unit.get_instance_id()]]):
@@ -207,7 +210,7 @@ func _hunt(unit: Unit) -> void:
 		var at: Vector3 = _known[enemy].at
 		if not _battle.sees(side, enemy) or unit.weapon_for(enemy).is_empty() or _is_covered(at) or not (at.distance_to(home) < PREY or _battle.points.any(func(point: CapturePoint) -> bool: return point.owner == side and point.position.distance_to(at) < PREY * 0.5)):
 			continue
-		var score: float = enemy.def.cost / (120.0 + unit.position.distance_to(at))
+		var score: float = _prize(enemy) / (120.0 + unit.position.distance_to(at))
 		if score > most:
 			most = score
 			best = enemy

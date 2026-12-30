@@ -16,6 +16,7 @@ signal floated(at: Vector3, text: String, colour: Color)
 const DEPLOY_DELAY := 1.1
 const HQ_RADIUS := 62.0
 const WRECK_TIME := 38.0
+const APART := 1.0  ## Metres between two vehicles below which they push each other away.
 const SEEN_FOR := 1.6
 const DUG_IN := 2  ## Points that a defender holds from the start.
 const ASSAULT_SUPPLY := 300.0  ## What the attacker brings along in return.
@@ -55,7 +56,7 @@ var _lines := {}
 
 ## With `saved`, from to_save(), an earlier battle goes on. Its map must not have been fought over yet.
 ## `plan` can name a `defender`, who holds the points near its base, and the `veterans` of the player.
-## With `mission` set, the defender has to hold the bridge of the map until help arrives, see Mission.
+## With `mission` set, the defender has the task of the map instead, see Mission.
 ## A new battle waits for start(), so that the player can set up. Commanders do that at the last moment.
 func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null, saved := {}, plan := {}) -> void:
 	world = map_world
@@ -104,8 +105,7 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 		for side: String in ["nato", "russia"]:
 			sides[side].supply = Deployment.BUDGET
 		if plan.get("mission", false):
-			take_on(Mission.at(data.meta.id), plan.defender)
-			mission.strength = Mission.BRIDGES[data.meta.id][plan.defender]
+			mission = Mission.begin(self, data.meta.id, plan.defender)
 		elif plan.get("defender", "") != "":
 			_dig_in(plan.defender)
 		preparing = true
@@ -140,6 +140,8 @@ func start() -> void:
 	for unit in units:
 		_block(unit, true)
 		_book(unit, unit.rank > 0)
+	if mission:
+		mission.start()
 	started.emit()
 
 
@@ -203,11 +205,10 @@ func _dig_in(side: String) -> void:
 	sides[UnitCatalog.opponent(side)].supply += ASSAULT_SUPPLY
 
 
-## A side has to hold a point until help arrives. It is there already, and so are all the flags on the way to it.
-func take_on(point: String, side: String) -> void:
-	mission = Mission.new(self, point, side)
+## A side already has a point and all the flags on the way to it.
+func hold_up_to(point: CapturePoint, side: String) -> void:
 	var order := _from_base(side)
-	_hand_over(side, order.slice(0, order.find(mission.goal) + 1))
+	_hand_over(side, order.slice(0, order.find(point) + 1))
 
 
 ## The points, the nearest to the headquarters of a side first.
@@ -233,7 +234,7 @@ func _show_flags() -> void:
 func survivors(side: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for unit in units:
-		if unit.alive and unit.faction == side and not unit.fixed:
+		if unit.alive and unit.faction == side and unit.fights():
 			out.append({"id": unit.id, "rank": unit.rank, "dealt": unit.dealt})
 	return out
 
@@ -265,8 +266,6 @@ func _from_save(saved: Dictionary) -> void:
 	for i in points.size():
 		points[i].from_save(saved.points[i])
 	_show_flags()
-	if saved.get("mission", {}):
-		mission = Mission.from_save(self, saved.mission)
 	world.damage.from_save(saved.buildings)
 	for id: int in world.damage.collapsed:
 		navigator.open_building(id)
@@ -275,6 +274,8 @@ func _from_save(saved: Dictionary) -> void:
 		spawn(entry.id, entry.at, entry.heading).from_save(entry)
 	for i in units.size():
 		units[i].resume_orders(saved.units[i].tasks, units)
+	if saved.get("mission", {}):
+		mission = Mission.from_save(self, saved.mission)
 	supports.from_save(saved.supports)
 	shells.from_save(saved.shells, units)
 	if not preparing:
@@ -389,11 +390,11 @@ func _tick_points(delta: float) -> void:
 			return
 
 
-## Vehicles of each side that count at a point. Helicopters and defences do not.
+## Vehicles of each side that count at a point. Helicopters, defences and trucks do not.
 func crews(point: CapturePoint) -> Dictionary:
 	var out := {"nato": 0, "russia": 0}
 	for unit in units:
-		if unit.alive and not unit.airborne and not unit.fixed and Vector2(unit.position.x - point.position.x, unit.position.z - point.position.z).length() < CapturePoint.RADIUS:
+		if unit.alive and not unit.airborne and unit.fights() and Vector2(unit.position.x - point.position.x, unit.position.z - point.position.z).length() < CapturePoint.RADIUS:
 			out[unit.faction] += 1
 	return out
 
@@ -416,7 +417,7 @@ func finish(winner: String) -> void:
 func count(side: String) -> int:
 	var total := 0
 	for unit in units:
-		if unit.faction == side and unit.alive and not unit.fixed:
+		if unit.faction == side and unit.alive and unit.fights():
 			total += 1
 	return total
 
@@ -486,7 +487,7 @@ func pick_target(unit: Unit) -> Unit:
 	var best: Unit = null
 	var best_score := INF
 	for enemy in units:
-		if enemy.faction == unit.faction or not enemy.alive or enemy.inert or not sees(unit.faction, enemy):
+		if enemy.faction == unit.faction or not enemy.alive or enemy.inert or enemy.delivered or not sees(unit.faction, enemy):
 			continue
 		var weapon := unit.weapon_for(enemy)
 		if weapon.is_empty():
@@ -637,7 +638,7 @@ func _concerns_player(unit: Unit, shooter: Unit) -> bool:
 
 ## Returns the health that it takes.
 func _wound(unit: Unit, amount: float, shooter: Unit) -> float:
-	if amount <= 0.0 or not unit.alive:
+	if amount <= 0.0 or not unit.alive or unit.delivered:
 		return 0.0
 	var real := minf(amount, unit.health)
 	unit.suffer(amount, shooter)
@@ -750,13 +751,15 @@ func separation(unit: Unit) -> Vector3:
 			continue
 		var away := unit.position - other.position
 		away.y = 0.0
-		var limit := unit.radius + other.radius + 1.0
+		var limit := unit.radius + other.radius + APART
 		var distance := away.length()
 		if distance < limit:
 			if distance < 0.05:
 				away = Vector3(randf() - 0.5, 0, randf() - 0.5)
 				distance = maxf(away.length(), 0.01)
 			var yield_ := 1.0 if unit.is_moving() == other.is_moving() else (0.55 if unit.is_moving() else 1.5)
+			if unit.cargo != other.cargo and unit.faction == other.faction and not other.fixed:
+				yield_ = 0.25 if unit.cargo else 3.0  # Trucks have the right of way.
 			push += away / distance * (limit - distance) * 2.6 * yield_
 	return push.limit_length(9.0)
 
@@ -779,7 +782,8 @@ func bury_the_dead() -> void:
 			continue
 		units.remove_at(i)
 		_block(unit, false)
-		sides[unit.faction].ledger.lose(unit.id)
+		if not unit.cargo:  # The trucks of a convoy were not bought.
+			sides[unit.faction].ledger.lose(unit.id)
 		if unit.inert:
 			_break_up(unit)
 			continue

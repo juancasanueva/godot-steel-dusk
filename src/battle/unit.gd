@@ -8,6 +8,9 @@ const SCAN_TIME := 0.3
 const RANK_BONUS := 0.09
 const REPAIR_DELAY := 7.0
 const REPAIR_RATE := 0.035
+const REJOIN := 5  ## Places of a road that it leaves out when it cannot get on.
+const LOOKS := 20.0  ## Metres that have to be free of walls before it cuts a corner.
+const LEAVES_WALLS := 1.5  ## Metres per second.
 const BURIED := 0.8  ## Share of its height that is still in the ground when the work on a defence begins.
 const HALF_BUILT := 0.3  ## Share of its strength that a defence has when the work begins.
 
@@ -25,6 +28,9 @@ var order := Order.HOLD
 var airborne := false
 var fixed := false  ## A defence, which never moves.
 var inert := false  ## Without a weapon: sandbags and tank traps.
+var cargo := false  ## A truck of a convoy, see ConvoyMission.
+var held := false  ## Stands still until this ends, whatever its orders are.
+var delivered := false  ## A truck that has arrived, which nobody shoots at any more.
 var building := 0.0  ## Seconds until a defence that was ordered during the battle is ready.
 var flight: Flight  ## Only for helicopters.
 var bogey: Flyer  ## Jet or drone a SAM is tracking.
@@ -41,6 +47,7 @@ var rank := 0
 var view: VehicleView
 
 var _path := PackedVector3Array()
+var _road := PackedVector3Array()  ## Given by follow(). It returns to it after a detour.
 var _leg := 0
 var _waiting := false
 var _request := 0
@@ -59,6 +66,11 @@ var _beam: MeshInstance3D  ## Headlights on the ground.
 var _lights := 0.0
 
 
+## Half the room that a vehicle or defence takes up.
+static func girth(kind: Dictionary) -> float:
+	return kind.width * 0.62 * UnitCatalog.SCALE
+
+
 func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) -> void:
 	battle = owner_battle
 	id = unit_id
@@ -66,7 +78,7 @@ func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) ->
 	faction = def.faction
 	max_health = def.health
 	health = max_health
-	radius = def.width * 0.62 * UnitCatalog.SCALE
+	radius = girth(def)
 	heading = facing
 	position = battle.data.on_ground(at)
 	goal = position
@@ -80,6 +92,7 @@ func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) ->
 	airborne = def.get("air", false)
 	fixed = def.get("fixed", false)
 	inert = def.get("inert", false)
+	cargo = def.get("cargo", false)
 	if airborne:
 		flight = Flight.new(battle.data, at, facing)
 	_ring = Fx.make_ring(0, maxf(def.length, def.width) * 0.72 * UnitCatalog.SCALE, UnitCatalog.FACTION_COLOURS[faction])
@@ -98,6 +111,11 @@ func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) ->
 		_beam.visible = false
 		add_child(_beam)
 		_settle(1.0)
+
+
+## Whether it belongs to the force that a side can order about: no defence and no truck.
+func fights() -> bool:
+	return not fixed and not cargo
 
 
 ## Puts it somewhere else at once, while the battle is being set up.
@@ -263,6 +281,24 @@ func command_move(to: Vector3, attack := false, append := false) -> void:
 	_enqueue({"order": Order.ATTACK_MOVE if attack else Order.MOVE, "goal": to, "focus": null}, append)
 
 
+## Drives along a road, which has a place every few metres, from where it is now.
+func follow(road: PackedVector3Array) -> void:
+	command_move(road[-1])
+	_road = road
+	_path = road
+	_leg = mini(_next_on_road(), road.size() - 1)
+	_waiting = false
+	_request += 1
+
+
+func _next_on_road() -> int:
+	var best := 0
+	for i in _road.size():
+		if _road[i].distance_squared_to(position) < _road[best].distance_squared_to(position):
+			best = i
+	return best + 1
+
+
 ## Returns false when this vehicle has nothing that can hit such an enemy.
 func command_attack(enemy: Unit, append := false) -> bool:
 	if weapon_for(enemy).is_empty():
@@ -286,6 +322,7 @@ func _enqueue(task: Dictionary, append: bool) -> void:
 
 func _begin(task: Dictionary) -> void:
 	order = task.order
+	_road = PackedVector3Array()
 	focus = task.focus
 	goal = task.goal
 	if focus:
@@ -296,6 +333,7 @@ func _begin(task: Dictionary) -> void:
 func _finish() -> void:
 	order = Order.HOLD
 	focus = null
+	_road = PackedVector3Array()
 	_path = PackedVector3Array()
 	_leg = 0
 	_waiting = false
@@ -319,13 +357,18 @@ func _go(to: Vector3) -> void:
 	_waiting = true
 	_request += 1
 	var ticket := _request
+	var rest := PackedVector3Array()
+	if not _road.is_empty():
+		var back := mini(_next_on_road() + REJOIN, _road.size() - 1)
+		to = _road[back]
+		rest = _road.slice(back + 1)
 	battle.navigator.request(position, to, func(path: PackedVector3Array) -> void:
 		if ticket != _request or not alive:
 			return
 		_waiting = false
-		_path = path
+		_path = path + rest
 		_leg = 1 if path.size() > 1 else 0
-		if path.is_empty():
+		if _path.is_empty():
 			_finish())
 
 
@@ -347,7 +390,8 @@ func tick(delta: float) -> void:
 	else:
 		_drive(delta)
 		_shine(delta)
-	_aim(delta)
+	if not def.weapons.is_empty():
+		_aim(delta)
 	_repair(delta)
 	view.visible = spotted
 
@@ -423,12 +467,12 @@ func _drive(delta: float) -> void:
 	var wish := 0.0
 	var turn := 0.0
 	var reversing := false
-	if not _waiting and _leg < _path.size() and not _should_halt():
+	if not held and not _waiting and _leg < _path.size() and not _should_halt():
 		var to := _path[_leg] - position
 		to.y = 0.0
 		var distance := to.length()
 		var last := _leg == _path.size() - 1
-		if distance < (2.4 if last else 5.0) or (last and distance < 9.0 and _stuck > 0.8):
+		if distance < 2.4 or (distance < 9.0 and _stuck > 0.8 if last else distance < 5.0 and _is_free(_path[_leg + 1])):
 			_leg += 1
 			_stuck = 0.0
 			if _leg >= _path.size() and order != Order.ATTACK:
@@ -507,6 +551,10 @@ func _advance(step: Vector3, delta: float, wish: float) -> void:
 			next = along_z
 		else:
 			next = position
+		# The middle of its cell is where the way around the wall begins.
+		var middle := data.cell_centre(data.cell_of(position)) - position
+		middle.y = 0.0
+		next += middle.limit_length(LEAVES_WALLS * delta)
 	var limit := data.play - 4.0
 	next.x = clampf(next.x, -limit, limit)
 	next.z = clampf(next.z, -limit, limit)
@@ -541,9 +589,19 @@ func _dodge() -> float:
 		var dot := ahead.dot(to / distance)
 		if dot < 0.62 or (other.speed > speed - 1.0 and other.forward().dot(ahead) > 0.5 and other.speed > 2.0):
 			continue
-		var side := ahead.cross(to).y
-		return 0.75 if side <= 0.0 else -0.75
+		var turn := 0.75 if ahead.cross(to).y <= 0.0 else -0.75
+		return turn if battle.data.cost_at(position + ahead.rotated(Vector3.UP, turn) * (radius + 3.0)) > 0 else 0.0
 	return 0.0
+
+
+## Whether no wall is in the way on the next metres to a place.
+func _is_free(to: Vector3) -> bool:
+	var way := to - position
+	way.y = 0.0
+	for i in range(1, int(minf(way.length(), LOOKS))):
+		if battle.data.cost_at(position + way.normalized() * i) == 0:
+			return false
+	return true
 
 
 func _settle(weight: float) -> void:

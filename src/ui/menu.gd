@@ -333,7 +333,7 @@ func choose(id: String) -> void:
 		_state.add_theme_color_override("font_color", UiStyle.AMBER)
 	elif resumes and waiting.battle.get("mission", {}):
 		settings.map = id
-		_state.text = Words.t("Mission in progress. Help arrives in %s.") % UiStyle.clock(ceilf(waiting.battle.mission.left))
+		_state.text = Mission.news(waiting.battle.mission)
 		_state.add_theme_color_override("font_color", UiStyle.AMBER)
 	elif resumes:
 		settings.map = id
@@ -345,7 +345,7 @@ func choose(id: String) -> void:
 		settings.map = id
 		_show_weather()
 		if mission:
-			_about.text = Words.t("Mission: hold %s until help arrives.") % _bridge(id)
+			_about.text = Mission.about(MapFile.open(id), id, campaign.side)
 			_about.add_theme_color_override("font_color", UiStyle.AMBER)
 		if id == campaign.threat and not settings.skirmish:
 			_about.text = Words.t("%s is attacking. If you fight elsewhere first, this place falls.") % UnitCatalog.side_name(UnitCatalog.opponent(campaign.side))
@@ -356,15 +356,6 @@ func _resumes(id: String) -> bool:
 	if waiting.is_empty() or waiting.map != id or waiting.side != map.campaign.side or (waiting.kind == "skirmish") != settings.skirmish:
 		return false
 	return settings.skirmish or map.campaign.can_fight(id)
-
-
-func _bridge(id: String) -> String:
-	var battlefield := MapFile.open(id)
-	if battlefield:
-		for point: Dictionary in battlefield.meta.objectives:
-			if point.id == Mission.at(id):
-				return point.name
-	return ""
 
 
 ## Null when the map cannot be read.

@@ -1,100 +1,154 @@
 class_name Mission
 extends RefCounted
-## A battle that is not about tickets. One side holds a bridge from the start and has to keep it until help arrives.
+## A battle that is not about tickets. One side has a task, and its enemy gets supply for some waves. See BridgeMission and ConvoyMission.
 
-## The point to hold for each place that has a mission, and how strong the waves of the enemy are when this side holds it.
-## Rivers and roads favour one side or the other, which the waves make up for.
-const BRIDGES := {
-	"dresden": {"point": "C", "nato": 1.1, "russia": 0.6},
-	"friedrichstadt": {"point": "C", "nato": 0.95, "russia": 1.6},
-}
-const TIME := 360.0  ## Seconds until help arrives.
-const GRACE := 45.0  ## How long the enemy has to keep the bridge to win.
-const SOON := 60.0  ## Help is announced this long before it arrives.
-const WAVES: Array[Dictionary] = [{"time": 70.0, "supply": 400.0}, {"time": 150.0, "supply": 500.0}, {"time": 230.0, "supply": 600.0}]  ## Extra supply of the enemy.
-const JETS := 3
-const JETS_AT := 4.0  ## Seconds before the end at which the jets of the help appear.
-const JETS_REACH := 220.0  ## They look for enemies this close to the bridge.
-const JETS_SPARE := 55.0  ## They drop nothing this close to their own side.
-
-var side: String  ## Who holds the bridge at the start.
-var goal: CapturePoint
-var left := TIME
-var strength := 1.0  ## Of the waves, see BRIDGES.
-var grace := GRACE  ## What is left of it while the enemy has the bridge.
+var side: String  ## Who has the task.
+var goal: CapturePoint  ## The point that it is about.
+var left := 0.0  ## Seconds until it is decided.
+var strength := 1.0  ## Of the waves. Rivers and roads favour one side or the other, which this makes up for.
 
 var _battle: Battle
 
 
-func _init(battle: Battle, point: String, holder: String) -> void:
+func _init(battle: Battle, faction: String) -> void:
 	_battle = battle
-	side = holder
-	for each in battle.points:
-		if each.id == point:
-			goal = each
+	side = faction
 
 
-## The point to hold at a place, or an empty text when there is no mission.
+## The kind of mission that a place has: "bridge", "convoy" or an empty text.
 static func at(place: String) -> String:
-	return BRIDGES[place].point if BRIDGES.has(place) else ""
+	return "bridge" if BridgeMission.PLACES.has(place) else "convoy" if ConvoyMission.PLACES.has(place) else ""
 
 
-## Whether the enemy has the bridge and wins soon.
-func lost() -> bool:
-	return goal.owner == UnitCatalog.opponent(side)
+## The mission of a place for the side that attacks it.
+static func begin(battle: Battle, place: String, faction: String) -> Mission:
+	return BridgeMission.at_place(battle, place, faction) if at(place) == "bridge" else ConvoyMission.at_place(battle, place, faction)
 
 
-func tick(delta: float) -> void:
+## Battles stored before there were other missions are about a bridge.
+static func from_save(battle: Battle, saved: Dictionary) -> Mission:
+	var out: Mission = ConvoyMission.stored(battle, saved) if saved.get("kind", "bridge") == "convoy" else BridgeMission.stored(battle, saved)
+	out.left = saved.left
+	out.strength = saved.strength
+	return out
+
+
+func to_save() -> Dictionary:
+	return {"side": side, "left": left, "strength": strength}
+
+
+## Everybody has set up, and the clock starts.
+func start() -> void:
+	pass
+
+
+func tick(_delta: float) -> void:
+	pass
+
+
+## The point that matters most to both commanders right now.
+func focus() -> CapturePoint:
+	return goal
+
+
+## How long it takes, in seconds.
+func length() -> float:
+	return 0.0
+
+
+## When the enemy gets how much supply.
+func waves() -> Array[Dictionary]:
+	return []
+
+
+# --- What the player reads --------------------------------------------------
+
+## What the mission of a map is, on the card of the place.
+static func about(map: MapFile, place: String, faction: String) -> String:
+	var kind := at(place)
+	if map == null or kind == "":
+		return ""
+	var wanted: String = BridgeMission.PLACES[place].point if kind == "bridge" else ConvoyMission.PLACES[place][faction].road.right(1)
+	for point: Dictionary in map.meta.objectives:
+		if point.id == wanted:
+			return Words.t("Mission: hold %s until help arrives." if kind == "bridge" else "Mission: bring a convoy through to %s.") % point.name
+	return ""
+
+
+## How a stored one stands.
+static func news(saved: Dictionary) -> String:
+	if saved.get("kind", "bridge") == "convoy":
+		return ConvoyMission.tell(saved)
+	return Words.t("Mission in progress. Help arrives in %s.") % UiStyle.clock(ceilf(saved.left))
+
+
+func title() -> String:
+	return ""
+
+
+## The task in one line.
+func task() -> String:
+	return ""
+
+
+## What the player should know before setting up.
+func briefing() -> Array[String]:
+	return []
+
+
+## How it ended.
+func outcome(_winner: String) -> String:
+	return ""
+
+
+## The flags that its side sets up around. Without any, it sets up for an attack.
+func holds() -> Array[CapturePoint]:
+	return []
+
+
+## Whether a flag stands out because the mission is about it.
+func wants(point: CapturePoint) -> bool:
+	return point == goal or point == focus()
+
+
+## Whether a defence would stand in the way of the mission here.
+func blocks(_def: Dictionary, _at: Vector3) -> bool:
+	return false
+
+
+# --- Time -------------------------------------------------------------------
+
+## Lets time pass. Returns what was left before.
+func _count_down(delta: float) -> float:
 	var before := left
 	left = maxf(left - delta, 0.0)
-	for wave in WAVES:
-		if _passes(before, TIME - wave.time):
+	for wave in waves():
+		if _passes(before, length() - wave.time):
 			_reinforce(wave.supply)
-	if _passes(before, SOON):
-		_battle.notice.emit("Help arrives in one minute", side)
-	if _passes(before, JETS_AT) and not lost():
-		_send_jets()
-	if goal.owner == side:
-		grace = GRACE
-		if left <= 0.0:
-			_battle.finish(side)
-	elif lost():
-		grace -= delta
-		if grace <= 0.0:
-			_battle.finish(UnitCatalog.opponent(side))
+	return before
 
 
 func _passes(before: float, moment: float) -> bool:
 	return before > moment and left <= moment
 
 
-## A weak commander gets less out of a wave, as with everything else.
 func _reinforce(supply: float) -> void:
 	var enemy := UnitCatalog.opponent(side)
-	_battle.sides[enemy].supply += supply * strength * _battle.sides[enemy].income_factor
+	_battle.sides[enemy].supply += supply * strength * _share(_battle.sides[enemy].income_factor)
 	_battle.notice.emit(Words.t("%s sends reinforcements") % UnitCatalog.side_name(enemy), enemy)
 
 
-func _send_jets() -> void:
-	var enemies := _battle.units.filter(func(unit: Unit) -> bool:
-		return unit.alive and unit.faction != side and not unit.airborne and not unit.inert and _gap(unit, goal.position) < JETS_REACH \
-			and not _battle.units.any(func(other: Unit) -> bool: return other.alive and other.faction == side and _gap(unit, other.position) < JETS_SPARE))
-	enemies.sort_custom(func(a: Unit, b: Unit) -> bool: return _gap(a, goal.position) < _gap(b, goal.position))
-	for enemy: Unit in enemies.slice(0, JETS):
-		_battle.supports.send_jet(side, enemy.position)
+## A weak commander gets less out of a wave and a strong one more, as with everything else.
+func _share(factor: float) -> float:
+	return factor
 
 
-func _gap(unit: Unit, to: Vector3) -> float:
+func _flag(id: String) -> CapturePoint:
+	for point in _battle.points:
+		if point.id == id:
+			return point
+	return null
+
+
+static func _gap(unit: Unit, to: Vector3) -> float:
 	return Vector2(unit.position.x - to.x, unit.position.z - to.z).length()
-
-
-func to_save() -> Dictionary:
-	return {"point": goal.id, "side": side, "left": left, "grace": grace, "strength": strength}
-
-
-static func from_save(battle: Battle, saved: Dictionary) -> Mission:
-	var out := Mission.new(battle, saved.point, saved.side)
-	out.left = saved.left
-	out.grace = saved.grace
-	out.strength = saved.strength
-	return out

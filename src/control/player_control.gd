@@ -196,6 +196,8 @@ func _key(event: InputEventKey) -> void:
 			take_back()
 		KEY_F when not battle.preparing:
 			set_mode("" if mode == "attack" else "attack")
+		KEY_T when not battle.preparing and battle.mission is ConvoyMission:
+			battle.mission.press()
 		KEY_X:
 			stop()
 		KEY_C:
@@ -307,16 +309,16 @@ func _finish_box(from: Vector2, to: Vector2, add: bool) -> void:
 
 # --- Selecting --------------------------------------------------------------
 
-## Defences are left out unless asked for, so that nobody orders them about with the rest.
+## Defences are left out unless asked for, so that nobody orders them about with the rest. A convoy drives by itself.
 func own_units(with_defences := false) -> Array[Unit]:
-	return battle.units.filter(func(u: Unit) -> bool: return u.faction == side and u.alive and (with_defences or not u.fixed))
+	return battle.units.filter(func(u: Unit) -> bool: return u.faction == side and u.alive and not u.cargo and (with_defences or not u.fixed))
 
 
 func pick(at: Vector2) -> Unit:
 	var best: Unit = null
 	var best_gap := INF
 	for unit in battle.units:
-		if not unit.alive or not unit.spotted or camera.is_position_behind(unit.position) or (unit.inert and unit.faction == side and not battle.preparing):
+		if not unit.alive or not unit.spotted or camera.is_position_behind(unit.position) or (unit.faction == side and (unit.cargo or (unit.inert and not battle.preparing))):
 			continue
 		var centre := camera.unproject_position(unit.aim_point())
 		var edge := camera.unproject_position(unit.aim_point() + camera.global_basis.x * unit.def.length * 0.55 * UnitCatalog.SCALE)

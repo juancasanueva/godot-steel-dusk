@@ -157,7 +157,7 @@ func _tell_about_flags(_point: CapturePoint, change: String) -> void:
 
 
 func _tell_about_the_bridge(point: CapturePoint, change: String) -> void:
-	if battle.mission and point == battle.mission.goal and change == UnitCatalog.opponent(control.side):
+	if battle.mission is BridgeMission and point == battle.mission.goal and change == UnitCatalog.opponent(control.side):
 		toast(Words.t("Take the bridge back within %d seconds!") % roundi(battle.mission.grace), 6.0)
 
 
@@ -398,7 +398,7 @@ func _say(text: String) -> void:
 	_hint_panel.visible = text != ""
 	_hint_panel.reset_size()
 	_hint_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
-	var top := 116 if battle.preparing else 98
+	var top := 116.0 if battle.preparing else _score.custom_minimum_size.y + 14.0
 	_hint_panel.offset_top = top
 	_hint_panel.offset_bottom = top + _hint_panel.get_combined_minimum_size().y
 

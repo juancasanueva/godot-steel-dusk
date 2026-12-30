@@ -38,10 +38,10 @@ void fragment() {
 	if (fire) {
 		vec3 hot = vec3(2.6, 1.9, 0.9);
 		vec3 warm = vec3(2.0, 0.72, 0.16);
-		vec3 dark = vec3(0.16, 0.10, 0.16);
+		vec3 dark = vec3(0.052, 0.036, 0.062);  // The colour of the smoke that follows.
 		float t = clamp(age * 1.55 + (1.0 - round_) * 0.22, 0.0, 1.0);
 		colour = t < 0.35 ? mix(hot, warm, t / 0.35) : mix(warm, dark, smoothstep(0.35, 0.72, t));
-		colour *= mix(0.86, 1.06, lit);
+		colour *= mix(mix(0.86, 0.55, t), mix(1.06, 1.25, t), lit);
 	} else {
 		colour *= mix(0.55, 1.18, lit) * air_light.rgb;
 	}

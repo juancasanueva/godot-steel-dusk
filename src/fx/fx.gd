@@ -3,6 +3,11 @@ extends Node3D
 ## All battle effects. Each kind of particle is one global emitter, so a busy battle stays at a handful of draw calls.
 
 const MARK_LIMIT := 1400
+const HEAVY := 1.5  ## Explosions from this power on throw up earth and leave a crater that smokes. A howitzer shell has 1.8.
+const FIERCE := 2.2  ## From here on they scatter burning fragments as well.
+const SMOULDERS := 24  ## Places that smoke at the same time.
+const EARTH := Color(0.40, 0.29, 0.25)
+const EARTH_PULL := 19.0
 const PUFF := preload("res://assets/shaders/puff.gdshader")
 const SPARK := preload("res://assets/shaders/spark.gdshader")
 const BURST := preload("res://assets/shaders/burst.gdshader")
@@ -10,12 +15,17 @@ const MARK := preload("res://assets/shaders/ground_mark.gdshader")
 
 var data: MapData
 var shake := Callable()  ## Receives (position, strength).
+var ground := func(dust: Color) -> Color: return dust  ## Turns the colour of dry dust into that of the ground in this weather.
 
 var _smoke: GPUParticles3D
 var _dust: GPUParticles3D
 var _fire: GPUParticles3D
 var _sparks: GPUParticles3D
 var _debris: GPUParticles3D
+var _earth: GPUParticles3D
+var _haze: GPUParticles3D
+var _smoulders: Array[Dictionary] = []
+var _embers: Array[Dictionary] = []
 var _marks: MultiMesh
 var _mark_next := 0
 var _lights: Array[OmniLight3D] = []
@@ -27,6 +37,8 @@ func _ready() -> void:
 	_smoke = _emitter(900, 4.2, _puff_material(false), Vector3(1.2, 1.1, 0), 0.7, Vector3(0.45, 1.0, 1.25))
 	_dust = _emitter(700, 1.5, _puff_material(false), Vector3(0.6, 0.5, 0), 1.6, Vector3(0.5, 1.0, 1.15))
 	_fire = _emitter(500, 0.95, _puff_material(true), Vector3(0, 3.0, 0), 2.6, Vector3(0.55, 1.0, 1.1))
+	_earth = _emitter(1100, 2.3, _puff_material(false), Vector3(0, -EARTH_PULL, 0), 0.12, Vector3(0.75, 1.0, 0.6))
+	_haze = _emitter(900, 6.5, _puff_material(false), Vector3(1.0, 0.5, 0), 0.3, Vector3(0.5, 1.0, 1.35))
 	var spark := ShaderMaterial.new()
 	spark.shader = SPARK
 	_sparks = _emitter(600, 0.75, spark, Vector3(0, -22, 0), 0.4, Vector3(1.0, 0.8, 0.2), true)
@@ -139,22 +151,86 @@ func explosion(at: Vector3, power: float, dirt := true) -> void:
 		smoke(at + Vector3.UP * power, power * 1.7, Color(0.27, 0.23, 0.31), _rng.randf_range(2.0, 6.0))
 	sparks(at, int(10 * power), 17.0 * sqrt(power))
 	if dirt:
-		debris(at, int(8 * power), 13.0 * sqrt(power), Color(0.34, 0.27, 0.27))
+		debris(at, int(8 * power), 13.0 * sqrt(power), EARTH * 0.85)
+		var tone: Color = ground.call(Color(0.56, 0.47, 0.48))
 		for i in 12:
 			var a := TAU * i / 12.0
-			dust(at + Vector3(cos(a), 0.2, sin(a)) * power, 1.3 * power, Vector3(cos(a), 0.12, sin(a)) * 13.0 * power, Color(0.56, 0.47, 0.48))
+			dust(at + Vector3(cos(a), 0.2, sin(a)) * power, 1.3 * power, Vector3(cos(a), 0.12, sin(a)) * 13.0 * power, tone)
 		scorch(at, 3.4 * power)
 	flash(at + Vector3.UP * 2.0, 4.0 * power, 0.3)
 	if dirt:
 		shockwave(at, 11.0 * power)
+		if power >= HEAVY:
+			_throw_earth(at, power)
+			smoulder(at, power, 5.0 + power * 3.5)
+		if power >= FIERCE:
+			_scatter_embers(at, power)
 	if shake.is_valid():
 		shake.call(at, power)
+
+
+## Spikes of earth that rise, spread and fall back, and what they leave on the ground around the crater.
+func _throw_earth(at: Vector3, power: float) -> void:
+	var fresh: Color = ground.call(EARTH)
+	var count := int(4 + power * 2)
+	var first := _rng.randf() * TAU
+	for i in count:
+		var turn := first + TAU * (i + _rng.randf_range(-0.3, 0.3)) / count
+		var lean := deg_to_rad(_rng.randf_range(4.0, 30.0))
+		var way := Vector3(sin(lean) * cos(turn), cos(lean), sin(lean) * sin(turn))
+		var pace := sqrt(2.0 * EARTH_PULL * power * _rng.randf_range(5.0, 11.0))
+		for n in 10:
+			var share := (n + 1) / 10.0
+			var tone := (fresh if _rng.randf() < 0.45 else EARTH) * _rng.randf_range(0.72, 1.12)
+			_emit(_earth, at + way * power * share * 1.6, power * lerpf(1.3, 0.42, share) * _rng.randf_range(0.8, 1.15),
+				way * pace * lerpf(0.3, 1.0, share) + _scatter(0.35 * power), Color(tone, 1.0))
+		var reach := power * _rng.randf_range(2.6, 4.6)
+		_mark(at + Vector3(cos(turn), 0, sin(turn)) * reach, -turn - PI / 2, Vector2(power * 0.9, reach * 1.1), Color(0.10, 0.07, 0.09, 0.5))
+
+
+## Lets a place smoke for some seconds, less and less.
+func smoulder(at: Vector3, power: float, seconds: float, tone := Color(0.24, 0.20, 0.27)) -> void:
+	if _smoulders.size() >= SMOULDERS:
+		_smoulders.pop_front()
+	_smoulders.append({"at": at, "power": power, "time": seconds, "left": seconds, "wait": 0.5, "tone": tone})
+
+
+## Burning pieces that fly in an arc and trail smoke.
+func _scatter_embers(at: Vector3, power: float) -> void:
+	for i in int(power * 2.5):
+		var a := _rng.randf() * TAU
+		_embers.append({"at": at + Vector3.UP * power, "wait": 0.0,
+			"velocity": Vector3(cos(a), _rng.randf_range(1.0, 2.2), sin(a)) * _rng.randf_range(6.0, 10.0) * sqrt(power)})
+
+
+func _process(delta: float) -> void:
+	for place in _smoulders:
+		place.left -= delta
+		place.wait -= delta
+		if place.wait <= 0.0:
+			var heat: float = maxf(place.left / place.time, 0.0)
+			place.wait = lerpf(0.5, 0.26, heat)
+			_emit(_haze, place.at + _scatter(place.power * 0.35) + Vector3.UP * 0.6, place.power * lerpf(0.55, 1.2, heat) * _rng.randf_range(0.8, 1.2),
+				Vector3(_rng.randf_range(-0.4, 0.4), 3.4 + place.power * 0.5, _rng.randf_range(-0.4, 0.4)), place.tone.lerp(Color(0.50, 0.45, 0.54), 1.0 - heat))
+			if heat > 0.6 and place.power >= FIERCE:
+				flame(place.at + Vector3.UP * 0.5, place.power * 0.3)
+	_smoulders = _smoulders.filter(func(place: Dictionary) -> bool: return place.left > 0.0)
+	for piece in _embers:
+		piece.velocity.y -= 20.0 * delta
+		piece.at += piece.velocity * delta
+		piece.wait -= delta
+		if piece.wait <= 0.0:
+			piece.wait = 0.045
+			flame(piece.at, 0.5)
+			_emit(_smoke, piece.at, 0.55, Vector3.UP, Color(0.30, 0.26, 0.33))
+	_embers = _embers.filter(func(piece: Dictionary) -> bool: return piece.at.y > data.height(piece.at.x, piece.at.z))
 
 
 ## Smoke and dust drift with the wind. `gale` runs from 0 to 1.
 func blow(gale: float) -> void:
 	(_smoke.process_material as ShaderMaterial).set_shader_parameter("gravity", Vector3(1.2 + gale * 4.0, 1.1, gale * 1.5))
 	(_dust.process_material as ShaderMaterial).set_shader_parameter("gravity", Vector3(0.6 + gale * 6.0, 0.5, gale * 2.3))
+	(_haze.process_material as ShaderMaterial).set_shader_parameter("gravity", Vector3(1.0 + gale * 3.5, 0.5, gale * 1.3))
 
 
 ## Burning decoys falling away from an aircraft.
@@ -176,6 +252,7 @@ func collapse(at: Vector3, radius: float, height: float) -> void:
 		if i % 2 == 0:
 			_emit(_smoke, p, _rng.randf_range(2.5, 4.5), Vector3(cos(a) * 3.0, _rng.randf_range(2, 5), sin(a) * 3.0), Color(0.58, 0.50, 0.54))
 	debris(at + Vector3.UP * height * 0.6, 26, 15.0, Color(0.52, 0.42, 0.40), 0.9)
+	smoulder(at, clampf(radius * 0.16, 1.4, 3.0), 18.0, Color(0.44, 0.37, 0.42))
 	if shake.is_valid():
 		shake.call(at, 1.0 + radius * 0.05)
 
@@ -198,7 +275,10 @@ func shockwave(at: Vector3, radius: float) -> void:
 		if ring.visible:
 			continue
 		ring.visible = true
-		ring.position = at + Vector3.UP * 0.6
+		var up := data.normal(at.x, at.z)
+		ring.basis = Basis(up.cross(Vector3.BACK).normalized(), up, Vector3.BACK)
+		ring.basis.z = ring.basis.x.cross(up)
+		ring.position = at + up * 0.6
 		ring.scale = Vector3.ONE * radius * 0.2
 		ring.set_instance_shader_parameter("progress", 0.0)
 		var tween := create_tween().set_parallel()

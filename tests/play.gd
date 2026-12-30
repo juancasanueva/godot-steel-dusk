@@ -6,7 +6,8 @@ extends Node
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
 ##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
 ##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius |
-##        weather hour kind [cold] | turn kind | lightning | own point [side] | supply side n | card id | hover x y | autopilot
+##        weather hour kind [cold] | turn kind | lightning | own point [side] | supply side n | card id | hover x y | autopilot |
+##        blast metres place (an explosion with this splash) | frames s (how long they take, with --disable-vsync)
 
 var main: Main
 
@@ -174,6 +175,17 @@ func _run(step: PackedStringArray) -> void:
 			motion.global_position = motion.position
 			Input.parse_input_event(motion)
 			await get_tree().create_timer(0.3).timeout
+		"frames":
+			var times := PackedFloat32Array()
+			var until := Time.get_ticks_msec() + int(float(step[1]) * 1000.0)
+			while Time.get_ticks_msec() < until:
+				var from := Time.get_ticks_usec()
+				await get_tree().process_frame
+				times.append((Time.get_ticks_usec() - from) / 1000.0)
+			times.sort()
+			print("%d frames, middle %.1f ms, slowest hundredth %.1f ms" % [times.size(), times[times.size() / 2], times[int(times.size() * 0.99)]])
+		"blast":
+			main.battle.burst(_place(step[2]), {"damage": 300, "penetration": 480, "splash": float(step[1])}, null, "")
 		"autopilot":
 			main.battle.commanders.append(Commander.new(main.battle, main.settings.side, 1))
 		"supply":

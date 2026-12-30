@@ -64,6 +64,7 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 	navigator = Navigator.new(data)
 	fx = Fx.new()
 	fx.data = data
+	fx.ground = kicked_up
 	add_child(fx)
 	shells = Shells.new()
 	shells.battle = self

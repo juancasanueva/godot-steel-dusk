@@ -20,7 +20,7 @@ func _ready() -> void:
 	for side: String in ["nato", "russia"]:
 		first.sides[side].supply = 1500.0
 		first.sides[side].cooldowns.clear()
-		for kind: String in ["drone", "barrage", "airstrike"]:
+		for kind: String in ["drone", "barrage", "airstrike", "missile"]:
 			first.supports.call_in(side, kind, first.points[2].position)
 	first.world.damage.hit(first.data.building_at(_roof(first)), 9000.0)
 	await _run(first, 2.7)
@@ -29,6 +29,7 @@ func _ready() -> void:
 		before.units.filter(func(u: Dictionary) -> bool: return not u.tasks.is_empty()).size(), before.supports.flyers.size(), before.shells.size(),
 		before.buildings.size(), first.world.damage.collapsed.size(), before.props.size() / 4])
 	_expect(before.units.any(func(u: Dictionary) -> bool: return UnitCatalog.UNITS[u.id].get("fixed", false)), "there are defences to store")
+	_expect(before.supports.flyers.any(func(f: Dictionary) -> bool: return f.kind == "missile"), "a missile is in the air")
 	_expect(before.units.size() > 4 and before.supports.flyers.size() > 1 and before.supports.events.size() > 1 and before.props.size() > 0 and before.buildings.size() > 0, "there is something to store")
 	var started := Time.get_ticks_usec()
 	_expect(BattleSave.keep({"map": id, "battle": before}, PATH), "it can be stored")

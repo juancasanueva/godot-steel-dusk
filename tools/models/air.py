@@ -120,4 +120,23 @@ def drone(v):
     v.empty("EngineR", (0.98, -0.96, 0.05))
 
 
-BUILDERS = {f.__name__: f for f in (f35, su34, drone)}
+def missile(v):
+    hull = v.node("Hull")
+    # Ballistic missile: ringed body, ogive nose with a coloured tip, stubby wings and tail fins.
+    hull.lathe((0, -4.0, 0), (0, 1, 0), [(0.0, 0.5), (0.25, 0.62), (0.9, 0.62), (1.05, 0.56), (4.3, 0.56), (4.42, 0.6), (4.75, 0.6), (4.87, 0.55), (6.3, 0.47), (7.3, 0.3), (8.0, 0.1), (8.12, 0.0)],
+               [DARK, SLATE, SLATE, GREY, SLATE, TEAM, SLATE, GREY, GREY, TEAM, TEAM], seg=14, caps=(True, False), cap=SOOT)
+    hull.lathe((0, -2.0, 0), (0, 1, 0), [(0.0, 0.57), (0.02, 0.585), (0.5, 0.585), (0.52, 0.57)], [DARK, DARK, DARK], seg=14, caps=(False, False))
+    jet_nozzle(hull, 0, -3.95, 0, 0.42, 0.75, mirror=False)
+    for quarter in range(4):
+        turn = math.radians(45 + 90 * quarter)
+        out = (math.cos(turn), math.sin(turn))
+
+        def at(r, y):
+            return (out[0] * r, y, out[1] * r)
+        fin(hull, (at(0.5, -2.3), at(0.5, -3.9)), (at(1.55, -3.3), at(1.55, -4.15)), 0.14, [(0.62, SLATE), (1.0, TEAM)], mirror=False)
+        fin(hull, (at(0.5, 0.1), at(0.5, -1.0)), (at(1.0, -0.6), at(1.0, -1.05)), 0.12, [(1.0, SLATE)], mirror=False)
+    v.empty("EngineL", (0, -4.7, 0))
+    v.empty("EngineR", (0, -4.7, 0))
+
+
+BUILDERS = {f.__name__: f for f in (f35, su34, drone, missile)}

@@ -46,12 +46,38 @@ func _battle_on(data: MapData, west: Vector3, east: Vector3, spots: Array) -> Ba
 	for side: String in ["nato", "russia"]:
 		battle.sides[side] = SideState.new(side)
 	battle.deployment = Deployment.new(battle)
+	battle.supports = Supports.new()
+	battle.supports.battle = battle
 	battle.preparing = true
 	return battle
 
 
+## A battle that can call in strikes, without anything to see or hear.
+func make_battle_with_strikes() -> Battle:
+	var battle := make_battle()
+	battle.start()
+	battle.bases.russia = Vector3(400, 0, 0)
+	battle.sound = AudioBank.new()
+	battle.fx = Fx.new()
+	battle.fx.data = battle.data
+	(Engine.get_main_loop() as SceneTree).root.add_child(battle.fx)
+	battle.fx._ready()  # The tree of the test runner has not started yet.
+	battle.world.props = PropField.new()
+	battle.world.add_child(battle.world.props)
+	for side: String in battle.sides:
+		battle.sides[side].supply = 2000.0
+	return battle
+
+
+func finish_strikes(battle: Battle) -> void:
+	battle.sound.free()
+	battle.fx.free()
+	finish(battle)
+
+
 func finish(battle: Battle) -> void:
 	battle.navigator.finish()
+	battle.supports.free()
 	battle.world.free()
 	battle.free()
 

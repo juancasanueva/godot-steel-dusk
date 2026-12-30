@@ -22,6 +22,7 @@ const ASSAULT_SUPPLY := 300.0  ## What the attacker brings along in return.
 const FLARES_WORK := 0.28  ## Chance that decoys fool a SAM.
 const BREAK_THROUGH := 130.0  ## Damage per second to tank traps from a vehicle that pushes against them.
 const BEHIND := 14.0  ## Sandbags protect vehicles up to this far behind them.
+const HUGE := 30.0  ## Explosions that reach this far are seen and heard everywhere.
 const FOR_GOOD := 1.0e9  ## Walls stay on the map once they have been seen.
 
 var data: MapData
@@ -617,9 +618,9 @@ func _wound(unit: Unit, amount: float, shooter: Unit) -> float:
 func burst(at: Vector3, weapon: Dictionary, shooter: Unit, side: String) -> void:
 	var radius: float = weapon.get("splash", 6.0)
 	at = data.on_ground(at)
-	if player == "" or _visible_spot(at):
+	if player == "" or _visible_spot(at) or radius >= HUGE:
 		fx.explosion(at, radius / 8.5)
-		sound.at("explosion", at, 2.0)
+		sound.at(weapon.get("sound", "explosion"), at, 2.0)
 	for unit in units:
 		if not unit.alive or (unit.faction == side and weapon.get("safe", false)):
 			continue
@@ -630,12 +631,19 @@ func burst(at: Vector3, weapon: Dictionary, shooter: Unit, side: String) -> void
 			if weapon.has("strike") and unit.faction != side and not unit.inert:
 				sides[side].ledger.deal(weapon.strike, _worth(unit, real))
 	world.props.crush(at, radius * 0.7, Vector3.ZERO)
-	for n in 5:
-		var a := TAU * n / 5.0
-		var p := at + (Vector3(cos(a), 0, sin(a)) * radius * 0.6 if n > 0 else Vector3.ZERO)
-		var id := data.building_at(p)
-		if id > 0:
-			_damage_building(id, weapon.damage * 0.45)
+	_shake_buildings(at, weapon.damage * 0.45, radius)
+
+
+## Hits the buildings around an explosion at a few places. Huge ones reach every house, those further away less.
+func _shake_buildings(at: Vector3, amount: float, radius: float) -> void:
+	var huge := radius >= HUGE
+	var rings := {0.3: 4, 0.55: 8, 0.8: 12} if huge else {0.6: 4}
+	_damage_building(data.building_at(at), amount)
+	for share: float in rings:
+		var count: int = rings[share]
+		for n in count:
+			var a := TAU * (n + 1) / (count + 1)
+			_damage_building(data.building_at(at + Vector3(cos(a), 0, sin(a)) * radius * share), Ballistics.splash(amount, share, 1.0) if huge else amount)
 
 
 func _visible_spot(at: Vector3) -> bool:

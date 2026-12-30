@@ -30,7 +30,7 @@ import studio   # noqa: E402
 ASSETS = HERE.parents[1] / "assets"
 BUILDERS = {**nato.BUILDERS, **russia.BUILDERS, **air.BUILDERS, **helicopters.BUILDERS, **defences.BUILDERS}
 TEAMS = {**{k: "nato" for k in nato.BUILDERS}, **{k: "russia" for k in russia.BUILDERS},
-         "f35": "nato", "drone": "nato", "ah64": "nato", "su34": "russia", "ka52": "russia",
+         "f35": "nato", "drone": "nato", "missile": "nato", "ah64": "nato", "su34": "russia", "ka52": "russia",
          **{k: "nato" for k in defences.BUILDERS}}
 PREVIEWS = {"front": (38, 24), "rear": (215, 30), "side": (90, 3), "top": (0, 88), "rts": (60, 48), "low": (62, 9), "nose": (12, 12)}
 
@@ -115,7 +115,7 @@ def main():
 
 # Missile launchers are exported level like every gun, but pose better raised.
 SHOWN_ELEVATION = {"iris_t": 38, "pantsir": 24}
-ICON_VIEWS = {"f35": (32, 28), "su34": (32, 28), "drone": (32, 26), "ah64": (40, 16), "ka52": (40, 16),
+ICON_VIEWS = {"f35": (32, 28), "su34": (32, 28), "drone": (32, 26), "missile": (60, 14), "ah64": (40, 16), "ka52": (40, 16),
               "sandbags": (24, 24), "traps": (24, 24), "nest": (34, 30), "at_gun": (42, 24)}
 
 if __name__ == "__main__":

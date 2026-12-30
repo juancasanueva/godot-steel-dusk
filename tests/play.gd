@@ -126,6 +126,7 @@ func _run(step: PackedStringArray) -> void:
 		"set":
 			main.settings.set(step[1], str_to_var(step[2]))
 			main.settings.apply(get_viewport(), main.dusk)
+			Words.apply(main.settings.language)
 		"run":
 			for i in int(float(step[1]) * 20.0):
 				main.battle._process(0.05)

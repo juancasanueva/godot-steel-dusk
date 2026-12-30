@@ -60,7 +60,7 @@ func _play() -> void:
 	_tap(_flag.position + Vector3(0, 0, 120))
 	_expect(control.site == null and control.mode == "" and battle.units.size() == before + 2, "a click outside the area closes it")
 	await get_tree().process_frame
-	_expect(_area() == null and _defence_cards() == 0 and _find(SupportButton).size() == 3, "the strikes are back")
+	_expect(_area() == null and _defence_cards() == 0 and _find(SupportButton).size() == UnitCatalog.SUPPORTS.size(), "the strikes are back")
 
 	gun.building = 0.1
 	await _until(func() -> bool: return gun.building == 0.0, "after a while the gun is ready")

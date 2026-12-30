@@ -1,6 +1,6 @@
 class_name Supports
 extends Node3D
-## Off-map help: recon drone, artillery barrage and air strike.
+## Off-map help: recon drone, artillery barrage, air strike and missile.
 
 const DRONE_TIME := 25.0
 const JET_SPEED := 250.0
@@ -10,6 +10,9 @@ const CRASH := {"kind": "howitzer", "damage": 260, "penetration": 300, "splash":
 const HEALTH := {"drone": 60.0, "jet": 200.0}
 const SHELL := {"strike": "barrage", "kind": "howitzer", "damage": 300, "penetration": 480, "splash": 15.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
 const BOMB := {"strike": "airstrike", "kind": "howitzer", "damage": 620, "penetration": 900, "splash": 21.0, "velocity": 90.0, "range": 900.0, "arch": 0.0, "safe": false}
+const WARHEAD := {"strike": "missile", "kind": "howitzer", "damage": 1250, "penetration": 1600, "splash": 34.0, "safe": false, "sound": "blast"}
+const MISSILE_TIME := 7.0  ## Seconds from the launch to the impact.
+const DIVE_TIME := 1.7  ## The last part, when it can be heard.
 
 var battle: Battle
 
@@ -56,16 +59,25 @@ func call_in(side: String, id: String, at: Vector3) -> bool:
 		"airstrike":
 			_zone(side, at, def.radius, 5.5)
 			_launch_jet(side, at)
+		"missile":
+			_zone(side, at, def.radius, MISSILE_TIME, true)
+			_launch_missile(side, at)
 	if side != battle.player and battle.player != "":
 		battle.notice.emit(def.warning, side)
 	return true
 
 
-func _zone(side: String, at: Vector3, radius: float, time: float) -> void:
-	var ring := Fx.make_ring(2, radius, UnitCatalog.FACTION_COLOURS[side] if side == battle.player else Color(1.0, 0.4, 0.25))
+## Marks where a strike will hit. A `closing` one has a second ring that reaches the middle when it does.
+func _zone(side: String, at: Vector3, radius: float, time: float, closing := false) -> void:
+	var colour: Color = UnitCatalog.FACTION_COLOURS[side] if side == battle.player else Color(1.0, 0.4, 0.25)
+	var ring := Fx.make_ring(2, radius, colour)
 	ring.position = at + Vector3.UP * 1.2
 	add_child(ring)
-	_zones.append({"node": ring, "time": time, "side": side, "at": at, "radius": radius})
+	if closing:
+		var clock := Fx.make_ring(4, 1.2, colour.lightened(0.35))
+		clock.position.y = 0.2
+		ring.add_child(clock)
+	_zones.append({"node": ring, "time": time, "side": side, "at": at, "radius": radius, "closing": closing})
 
 
 func _model(id: String, side: String, factor: float) -> VehicleView:
@@ -95,12 +107,46 @@ func _launch_jet(side: String, at: Vector3) -> void:
 	jet.view.position = at + way * jet.along + Vector3.UP * JET_HEIGHT
 
 
+func _launch_missile(side: String, at: Vector3) -> void:
+	var missile := _flyer("missile", side, 1.0)
+	missile.goal = at
+	missile.time = MISSILE_TIME
+	_steer(missile)
+	battle.fx.muzzle(missile.view.position, Vector3.UP, 1.8)
+	battle.sound.at("missile", battle.bases[side], 6.0)
+	if side != battle.player and battle.player != "":
+		battle.sound.ui("siren", -13.0)
+
+
+## Straight up from the headquarters, over the battle and steeply down. `share` runs from 0 to 1.
+static func missile_at(from: Vector3, to: Vector3, share: float) -> Vector3:
+	var back := Vector3(from.x - to.x, 0, from.z - to.z).normalized() * 80.0
+	return from.bezier_interpolate(from + Vector3.UP * 380.0, to + back + Vector3.UP * 430.0, to, pow(share, 1.7))
+
+
+## Puts a missile where it belongs at this time, with its nose ahead.
+func _steer(missile: Flyer) -> void:
+	var from: Vector3 = battle.bases[missile.side] + Vector3.UP * 4.0
+	var share := clampf(1.0 - missile.time / MISSILE_TIME, 0.0, 1.0)
+	var way := missile_at(from, missile.goal, minf(share + 0.01, 1.0)) - missile_at(from, missile.goal, maxf(share - 0.01, 0.0))
+	var flat := Vector3(missile.goal.x - from.x, 0, missile.goal.z - from.z)
+	var right := flat.cross(Vector3.UP).normalized() if flat.length() > 1.0 else Vector3.RIGHT
+	missile.view.position = missile_at(from, missile.goal, share)
+	missile.view.basis = Basis.looking_at(way, right.cross(way))
+
+
 func _flyer(kind: String, side: String, health: float) -> Flyer:
 	var flyer := Flyer.new()
 	flyer.kind = kind
 	flyer.side = side
 	flyer.health = health
-	flyer.view = _model("drone", side, 2.4) if kind == "drone" else _model("f35" if side == "nato" else "su34", side, 1.5)
+	match kind:
+		"drone":
+			flyer.view = _model("drone", side, 2.4)
+		"missile":
+			flyer.view = _model("missile", side, 1.7)
+		_:
+			flyer.view = _model("f35" if side == "nato" else "su34", side, 1.5)
 	flyers.append(flyer)
 	return flyer
 
@@ -109,7 +155,7 @@ func _flyer(kind: String, side: String, health: float) -> Flyer:
 func to_save() -> Dictionary:
 	return {
 		"events": _events.map(func(event: Dictionary) -> Dictionary: return {"time": event.time, "side": event.side, "at": event.at}),
-		"zones": _zones.map(func(zone: Dictionary) -> Dictionary: return {"time": zone.time, "side": zone.side, "at": zone.at, "radius": zone.radius}),
+		"zones": _zones.map(func(zone: Dictionary) -> Dictionary: return {"time": zone.time, "side": zone.side, "at": zone.at, "radius": zone.radius, "closing": zone.closing}),
 		"flyers": flyers.filter(func(flyer: Flyer) -> bool: return flyer.alive).map(func(flyer: Flyer) -> Dictionary: return flyer.to_save()),
 	}
 
@@ -118,7 +164,7 @@ func from_save(saved: Dictionary) -> void:
 	for event: Dictionary in saved.events:
 		_events.append({"time": event.time, "side": event.side, "at": event.at, "weapon": SHELL})
 	for zone: Dictionary in saved.zones:
-		_zone(zone.side, zone.at, zone.radius, zone.time)
+		_zone(zone.side, zone.at, zone.radius, zone.time, zone.get("closing", false))
 	for entry: Dictionary in saved.flyers:
 		_flyer(entry.kind, entry.side, entry.health).from_save(entry)
 
@@ -136,11 +182,20 @@ func drone_reach() -> float:
 	return UnitCatalog.SUPPORTS.drone.radius * battle.weather.sight()
 
 
-## Closest jet or drone of a side, or null.
+## Where missiles of both sides are about to hit.
+func missiles() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for flyer in flyers:
+		if flyer.kind == "missile":
+			out.append(flyer.goal)
+	return out
+
+
+## Closest jet or drone of a side, or null. Missiles are too fast for air defence.
 func nearest_flyer(side: String, from: Vector3, reach: float) -> Flyer:
 	var best: Flyer = null
 	for flyer in flyers:
-		if flyer.side != side or not flyer.alive:
+		if flyer.side != side or not flyer.alive or flyer.kind == "missile":
 			continue
 		var distance := from.distance_to(flyer.view.position)
 		if distance < reach:
@@ -167,6 +222,8 @@ func tick(delta: float) -> void:
 			done = _fall(flyer, delta)
 		elif flyer.kind == "drone":
 			done = _patrol(flyer, delta)
+		elif flyer.kind == "missile":
+			done = _dive(flyer, delta)
 		else:
 			done = _attack_run(flyer, delta)
 		if done:
@@ -182,6 +239,8 @@ func tick(delta: float) -> void:
 			_drop(event.side, SHELL, from, event.at, 210.0)
 	for i in range(_zones.size() - 1, -1, -1):
 		_zones[i].time -= delta
+		if _zones[i].closing:
+			_zones[i].node.get_child(0).set_instance_shader_parameter("progress", 1.0 - _zones[i].time / MISSILE_TIME)
 		if _zones[i].time <= 0.0:
 			_zones[i].node.queue_free()
 			_zones.remove_at(i)
@@ -224,6 +283,20 @@ func _attack_run(jet: Flyer, delta: float) -> bool:
 		_drop(jet.side, BOMB, jet.view.position, battle.data.on_ground(mark), 110.0)
 		jet.dropped += 1
 	return jet.along > 900.0
+
+
+func _dive(missile: Flyer, delta: float) -> bool:
+	var before := missile.view.position
+	missile.time -= delta
+	_steer(missile)
+	battle.fx.exhaust(before, missile.view.position, 1.5)
+	if not missile.heard and missile.time < DIVE_TIME:
+		missile.heard = true
+		battle.sound.at("dive", missile.goal, 5.0)
+	if missile.time > 0.0:
+		return false
+	battle.burst(missile.goal, WARHEAD, null, missile.side)
+	return true
 
 
 ## Shot down: trail smoke to the ground and blow up.

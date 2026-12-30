@@ -103,8 +103,6 @@ func test_sandbags_count_what_they_keep_off() -> void:
 func test_strikes_count_like_vehicles() -> void:
 	var battle := make_battle()
 	battle.bases.nato = Vector3(-900, 0, 0)  # Out of sight, so there is nothing to draw.
-	battle.supports = Supports.new()
-	battle.supports.battle = battle
 	battle.world.props = PropField.new()
 	battle.world.add_child(battle.world.props)
 	var enemy := _quiet(battle, "bmp3", Vector3(60, 0, 0))
@@ -119,14 +117,11 @@ func test_strikes_count_like_vehicles() -> void:
 	enemy.alive = true
 	battle.burst(enemy.position, Supports.BOMB, null, "nato")
 	check(_ledger(battle, "nato").of("airstrike").dealt > 0.0, "an air strike")
-	battle.supports.free()
 	finish(battle)
 
 
 func test_shooting_down_a_jet_saves_the_price_of_the_strike() -> void:
 	var battle := make_battle()
-	battle.supports = Supports.new()
-	battle.supports.battle = battle
 	var sam := _quiet(battle, "iris_t", Vector3(-60, 0, 0))
 	for kind: String in ["jet", "drone"]:
 		var flyer := Flyer.new()
@@ -139,7 +134,6 @@ func test_shooting_down_a_jet_saves_the_price_of_the_strike() -> void:
 		battle.supports.shot_at(flyer, 5000.0, sam)
 		check(not flyer.alive, "shot down")
 		near(_ledger(battle, "nato").of("iris_t").dealt - before, UnitCatalog.SUPPORTS["airstrike" if kind == "jet" else "drone"].cost, 0.01, "worth of a " + kind)
-	battle.supports.free()
 	finish(battle)
 
 

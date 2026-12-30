@@ -32,6 +32,7 @@ AIR = {
     "f35": (15.7, 10.7, 4.0),
     "su34": (23.3, 14.7, 4.9),
     "drone": (3.0, 3.0, 1.1),
+    "missile": (8.8, 2.3, 2.3),
 }
 # Sizes include the blades as parked, so the width is less than the rotor disc.
 HELICOPTERS = {

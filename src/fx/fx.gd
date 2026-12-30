@@ -5,6 +5,8 @@ extends Node3D
 const MARK_LIMIT := 1400
 const HEAVY := 1.5  ## Explosions from this power on throw up earth and leave a crater that smokes. A howitzer shell has 1.8.
 const FIERCE := 2.2  ## From here on they scatter burning fragments as well.
+const TOWERING := 3.4  ## And from here on a column of fire and smoke rises, and dust rolls over the ground as far as they reach.
+const FIREBALL := 0.6  ## Seconds that it goes on burning while it rises.
 const SMOULDERS := 24  ## Places that smoke at the same time.
 const EARTH := Color(0.40, 0.29, 0.25)
 const EARTH_PULL := 19.0
@@ -26,6 +28,7 @@ var _earth: GPUParticles3D
 var _haze: GPUParticles3D
 var _smoulders: Array[Dictionary] = []
 var _embers: Array[Dictionary] = []
+var _fireballs: Array[Dictionary] = []
 var _marks: MultiMesh
 var _mark_next := 0
 var _lights: Array[OmniLight3D] = []
@@ -118,6 +121,16 @@ func flame(at: Vector3, size: float) -> void:
 	_emit(_fire, at + _scatter(size * 0.35), size * _rng.randf_range(0.7, 1.2), Vector3(0, 2.4, 0) + _scatter(0.8), Color.WHITE)
 
 
+## Fire and smoke behind a rocket that flew from one place to another since the last frame.
+func exhaust(from: Vector3, to: Vector3, size: float) -> void:
+	var steps := clampi(int(from.distance_to(to) / (size * 1.6)), 1, 6)
+	for i in steps:
+		var at := from.lerp(to, float(i) / steps)
+		_emit(_smoke, at, size * _rng.randf_range(0.8, 1.2), _scatter(0.6), Color(0.66, 0.59, 0.66))
+	for i in 2:
+		_emit(_fire, from.lerp(to, i * 0.5), size * _rng.randf_range(0.5, 0.8), (from - to).normalized() * 6.0, Color.WHITE)
+
+
 func muzzle(at: Vector3, direction: Vector3, power: float) -> void:
 	for i in int(5 + power * 4):
 		var push := direction * _rng.randf_range(6, 26) * power + _scatter(2.4 * power)
@@ -147,7 +160,7 @@ func debris(at: Vector3, count: int, speed: float, colour: Color, size := 0.4) -
 func explosion(at: Vector3, power: float, dirt := true) -> void:
 	for i in int(10 * power) + 6:
 		_emit(_fire, at + _scatter(0.8 * power), power * _rng.randf_range(1.0, 2.1), (_scatter(1.0).normalized() + Vector3.UP * 0.5) * 8.0 * power * _rng.randf_range(0.3, 1.0), Color.WHITE)
-	for i in int(7 * power) + 3:
+	for i in int(7 * power) + 3 if power < TOWERING else 0:
 		smoke(at + Vector3.UP * power, power * 1.7, Color(0.27, 0.23, 0.31), _rng.randf_range(2.0, 6.0))
 	sparks(at, int(10 * power), 17.0 * sqrt(power))
 	if dirt:
@@ -165,6 +178,8 @@ func explosion(at: Vector3, power: float, dirt := true) -> void:
 			smoulder(at, power, 5.0 + power * 3.5)
 		if power >= FIERCE:
 			_scatter_embers(at, power)
+		if power >= TOWERING:
+			_tower(at, power)
 	if shake.is_valid():
 		shake.call(at, power)
 
@@ -186,6 +201,34 @@ func _throw_earth(at: Vector3, power: float) -> void:
 				way * pace * lerpf(0.3, 1.0, share) + _scatter(0.35 * power), Color(tone, 1.0))
 		var reach := power * _rng.randf_range(2.6, 4.6)
 		_mark(at + Vector3(cos(turn), 0, sin(turn)) * reach, -turn - PI / 2, Vector2(power * 0.9, reach * 1.1), Color(0.10, 0.07, 0.09, 0.5))
+
+
+## A fireball that rises and turns into a mushroom of smoke.
+func _tower(at: Vector3, power: float) -> void:
+	_fireballs.append({"at": at, "power": power, "age": 0.0, "wait": 0.0})
+	for i in 30:
+		var share := i / 30.0
+		var out := _scatter(1.0) * Vector3(1, 0.2, 1)
+		_emit(_fire, at + Vector3.UP * share * power * 3.0 + out * power, power * _rng.randf_range(1.6, 2.6), out * power * 3.0 + Vector3.UP * share * power * 11.0, Color.WHITE)
+	var tone: Color = ground.call(Color(0.60, 0.51, 0.51))
+	for i in 44:
+		var a := TAU * i / 44.0
+		var way := Vector3(cos(a), 0.05, sin(a))
+		_emit(_dust, at + way * power * 1.5, power * _rng.randf_range(0.8, 1.3), way * power * _rng.randf_range(11.0, 17.0), tone * _rng.randf_range(0.9, 1.08))
+
+
+## One moment of a rising fireball. `share` runs from 0 to 1, and the smoke takes over in the second half.
+func _boil(at: Vector3, power: float, share: float) -> void:
+	var core := at + Vector3.UP * power * (1.2 + share * 5.0)
+	_emit(_fire, core + _scatter(power * 1.1), power * _rng.randf_range(1.2, 2.0) * (1.15 - share * 0.5), Vector3.UP * power * 4.0 + _scatter(power * 1.5), Color.WHITE)
+	if share < 0.35:
+		return
+	var a := _rng.randf() * TAU
+	var cap := smoothstep(0.5, 0.75, share)
+	var out := Vector3(cos(a), 0, sin(a)) * power * lerpf(0.5, 3.0, cap) * _rng.randf_range(0.4, 1.0)
+	for low: float in [0.35, 1.0]:
+		_emit(_smoke, at.lerp(core, low) + out * 0.5, power * lerpf(1.2, 2.1, cap * low) * _rng.randf_range(0.85, 1.15),
+			out * 0.8 * low + Vector3.UP * power * lerpf(1.2, 3.6, low), Color(0.25, 0.21, 0.28).lerp(Color(0.38, 0.32, 0.38), _rng.randf()))
 
 
 ## Lets a place smoke for some seconds, less and less.
@@ -223,6 +266,13 @@ func _process(delta: float) -> void:
 			piece.wait = 0.045
 			flame(piece.at, 0.5)
 			_emit(_smoke, piece.at, 0.55, Vector3.UP, Color(0.30, 0.26, 0.33))
+	for ball in _fireballs:
+		ball.wait += delta
+		while ball.wait > 0.016:
+			ball.wait -= 0.016
+			ball.age += 0.016
+			_boil(ball.at, ball.power, ball.age / FIREBALL)
+	_fireballs = _fireballs.filter(func(ball: Dictionary) -> bool: return ball.age < FIREBALL)
 	_embers = _embers.filter(func(piece: Dictionary) -> bool: return piece.at.y > data.height(piece.at.x, piece.at.z))
 
 

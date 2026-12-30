@@ -2,6 +2,8 @@ class_name LedgerView
 extends RefCounted
 ## The battle report: everything both sides bought, what it did for its price and what was lost.
 
+const HALF := 539.0  ## Width of the cards of one side.
+
 
 static func page(battle: Battle, closed: Callable) -> Control:
 	var parts := Dialogs.modal("Battle report")
@@ -61,5 +63,5 @@ static func _half(battle: Battle, side: String, name: String, tops: Array) -> Co
 		row.add_theme_constant_override("separation", 1)
 		out.add_child(row)
 		for id: String in rows[i]:
-			row.add_child(LedgerCard.of(id, ledger, tops[i]))
+			row.add_child(LedgerCard.of(id, ledger, tops[i], floorf((HALF + 1.0) / rows[i].size()) - 1.0))
 	return out

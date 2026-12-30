@@ -97,6 +97,8 @@ const SUPPORTS := {
 		"warning": "Enemy artillery barrage incoming"},
 	"airstrike": {"name": "Air strike", "cost": 260, "cooldown": 80.0, "radius": 26.0, "hint": "A jet drops a line of guided bombs",
 		"warning": "Enemy air strike incoming"},
+	"missile": {"name": "Missile strike", "cost": 320, "cooldown": 120.0, "radius": 34.0, "hint": "One huge warhead that nothing can stop, but it takes a while",
+		"warning": "Enemy missile incoming"},
 }
 
 ## What the player reads. The ids stay as they are, because map files and saved campaigns contain them.

@@ -109,6 +109,39 @@ def explosion(seed):
     return level(room(glue(crack * 0.9 + body * 1.8 + thump * 1.7 + gravel * np.minimum(t / 0.25, 1), 1.9), 1.7, 0.34, seed))
 
 
+def blast(seed):
+    """The warhead of a missile: a crack, a long low roar and earth that comes down again."""
+    length = 4.2
+    t = seconds(length)
+    crack = band(noise(length, seed), 500, 6000) * decay(t, 13, 0.001)
+    body = band(noise(length, seed + 1), 35, 480) * decay(t, 1.7, 0.006)
+    second = band(noise(length, seed + 3), 60, 900) * np.exp(-np.maximum(t - 0.16, 0) * 3.2) * (t > 0.16)
+    thump = sweep(t, 78, 21, 5) * decay(t, 1.5)
+    gravel = band(noise(length, seed + 2), 1200, 6500) * (np.random.default_rng(seed).random(len(t)) > 0.982) * np.exp(-np.abs(t - 1.3) * 1.5) * 1.8
+    return fade_out(level(room(glue(crack * 0.9 + body * 2.0 + second * 0.8 + thump * 2.1 + gravel * np.minimum(t / 0.5, 1), 2.1), 2.4, 0.42, seed)), 1.0)
+
+
+def dive(seed):
+    """A missile coming down: the roar swells until the impact cuts it off."""
+    t = seconds(1.75)
+    near = (t / 1.75) ** 2.6
+    roar = band(noise(1.75, seed), 120, 2600) * near
+    tear = band(noise(1.75, seed + 1), 2200, 8500) * near * 0.4
+    pitch = 1500 - 850 * (t / 1.75) ** 1.4
+    howl = np.sin(2 * np.pi * np.cumsum(pitch) / RATE) * near * 0.24
+    return fade_out(level(glue(roar * 1.6 + tear + howl, 1.5), 0.85), 0.05)
+
+
+def siren(seed):
+    """Two swells of an air-raid siren far away."""
+    length = 4.4
+    t = seconds(length)
+    swell = 0.5 - 0.5 * np.cos(2 * np.pi * t / 2.2)
+    phase = 2 * np.pi * np.cumsum(330 + 210 * swell ** 0.8) / RATE
+    horn = sum(np.sin(phase * k) / k ** 1.3 for k in range(1, 7)) + 0.6 * sum(np.sin(phase * k * 1.2) / k ** 1.5 for k in range(1, 5))
+    return fade_out(level(room(band(horn, 200, 2400) * (0.25 + 0.75 * swell) * np.minimum(t / 0.25, 1), 1.6, 0.5, seed), 0.7), 0.9)
+
+
 def impact(seed):
     t = seconds(0.9)
     body = band(noise(0.9, seed), 90, 1600) * decay(t, 11)
@@ -399,7 +432,7 @@ def battle(seed):
 
 TAKES = {"cannon": (cannon, 4), "howitzer": (howitzer, 2), "autocannon": (autocannon, 4), "missile": (missile, 2), "explosion": (explosion, 4),
          "impact": (impact, 3), "hit": (hit, 3), "ricochet": (ricochet, 3), "collapse": (collapse, 2), "destroyed": (destroyed, 2),
-         "crush": (crush, 3), "branch": (branch, 3), "jet": (jet, 1), "drone": (drone, 1), "engine": (engine, 1),
+         "crush": (crush, 3), "branch": (branch, 3), "jet": (jet, 1), "drone": (drone, 1), "blast": (blast, 2), "dive": (dive, 1), "siren": (siren, 1), "engine": (engine, 1),
          "rain": (rain, 1), "wind": (wind, 1), "thunder": (thunder, 3),
          **{name: (make, 1) for name, make in INTERFACE.items()}, "theme": (theme, 1), "battle": (battle, 1)}
 

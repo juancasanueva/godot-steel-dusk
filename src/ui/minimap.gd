@@ -76,6 +76,10 @@ func _draw() -> void:
 		draw_circle(at, 3.4 if unit.selected else 2.7, Color.WHITE if unit.selected else colour, true, -1.0, true)
 	for flyer in battle.supports.flyers:
 		draw_circle(_place(flyer.view.position), 2.6, UnitCatalog.FACTION_COLOURS[flyer.side].lightened(0.4), true, -1.0, true)
+	for at in battle.supports.missiles():
+		var beat := fmod(battle.clock * 1.6, 1.0)
+		draw_circle(_place(at), 5.0, Color(1.0, 0.45, 0.25, 0.75), true, -1.0, true)
+		draw_arc(_place(at), 6.0 + beat * 9.0, 0, TAU, 28, Color(1.0, 0.72, 0.45, 1.0 - beat), 2.5, true)
 	for p in _pings:
 		draw_arc(_place(p.at), 4.0 + p.age * 12.0, 0, TAU, 24, Color(p.colour, 1.0 - p.age / 2.4), 2.0, true)
 	if battle.preparing:

@@ -80,7 +80,7 @@ func _play() -> void:
 	await get_tree().create_timer(0.3).timeout
 	_expect(battle.clock > 0.0 and battle.count("russia") >= 4, "time runs and the enemy is there")
 	_expect(battle.units.all(func(u: Unit) -> bool: return u.faction == "nato" or battle.deployment.owns("russia", u.position)), "behind its own line")
-	_expect(not _shows("Set up your force") and _find(ScoreBar).size() == 1 and _find(SupportButton).size() == 3, "the tools make way for the score and the strikes")
+	_expect(not _shows("Set up your force") and _find(ScoreBar).size() == 1 and _find(SupportButton).size() == UnitCatalog.SUPPORTS.size(), "the tools make way for the score and the strikes")
 	_expect(_find(UnitCard).size() == UnitCatalog.roster("nato").size(), "and for reinforcements")
 	_expect(control.find_children("*", "SetupLine", true, false).is_empty() and battle.find_children("*", "SetupLine", true, false).is_empty(), "the line is gone")
 	var gun: Unit = battle.units.filter(func(u: Unit) -> bool: return u.fixed and u.faction == "nato")[0]

@@ -27,7 +27,7 @@ What the user agreed to: "Next, I'd build the third mission, **a raid**. You'd g
 - [x] T3 (S5, S11) Quiet garrison, patrols, alarm and hunt, a commander that leads a raid, balance. Route: inline. Commit 045ef71. Evidence: `test_warden.gd`, 7 tests, and the balance in the log.
 - [x] T4 (S7) Display and briefing. Route: inline. Commit c8eff8d. Evidence: pictures of both places, `tests/raid.tscn`.
 - [x] T5 (S8, S9) Menu, campaign map, result, medals. Route: inline. Commits c8eff8d and the one of `tests/raid.tscn`.
-- [ ] T6 (S10) Languages, README, pictures, all tests, exports. Route: inline. Done: languages, README, pictures, tests. Open: independent check, review, exports.
+- [x] T6 (S10) Languages, README, pictures, all tests, exports. Route: inline. Commits: b410201, 5d2ec15, b98cd2e, f6c3c74.
 
 ## Log
 
@@ -51,3 +51,5 @@ What the user agreed to: "Next, I'd build the third mission, **a raid**. You'd g
 - Native review (2026-12-31), agreed to by the user twice: all code (three lenses) and the whole branch up to the tests of the last moment (four lenses). Both approved without a blocker. Of their remarks these were accepted and fixed with tests: a raid without vehicles is lost at once instead of after eight minutes, the news say "Vehicles out: 3, needed: 2" instead of "3 of 2", one rule for what known enemies can see, who blocks the way out is drawn once per vehicle, no test depends on luck any more, veterans at home are checked after leaving and coming back.
 - Balance after that: normal 64 % of 100, hard 8 % of 100.
 - Tests: 281 unit tests, 116 of the tools, 24 models, nine scene tests, storing on two maps, five parts of the language test pass.
+- Exports (2026-12-31): Linux, Windows and macOS built from f6c3c74 without errors; the Linux build starts.
+- Next step: the user tries the raid in the Linux version. Merge and push only after their OK.

@@ -30,4 +30,4 @@ Test runners: `godot --headless --path . -s tests/run_tests.gd`, scene tests in 
 - Risk: none for T1 to T3. Shared code (`Commander`, `Navigator`, `Deployment.road`) keeps its behaviour for the other levels, see S3.
 - Commits (2026-12-30): 919b292 (the crash risk), 2e6d437 (Ace). Assessed together with the mission since c25288a: medium, `under_budget`, no review due.
 - Checks: 220 unit tests, 116 pipeline tests, 22 of 22 vehicles, scene tests bridge, field, setup, flow, war, skirmish, medals, resume leer and berlin, languages in five parts: 0 failed. Linux, Windows and macOS exported.
-- Next: the user tries it, then merge and push of both branches, if they want.
+- 2026-12-30, user, verbatim, after trying it: "merge both into main and push". `feat/bridge-mission` and `feat/harder-ace` merged into `main` by fast-forward and pushed.

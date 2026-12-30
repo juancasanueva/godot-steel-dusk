@@ -3,6 +3,8 @@ extends RefCounted
 ## Weighted grid search. Requests run one at a time on a worker thread and answer on the main thread.
 
 const RUBBLE := 34
+const POSITION := 60  ## Ground around a gun position.
+const TRAPS := 120  ## Ground full of tank traps. Worth a long way round, but never closed for good.
 const BASE_COST := 8.0
 
 var _data: MapData
@@ -10,7 +12,8 @@ var _grid := AStarGrid2D.new()
 var _queue: Array[Dictionary] = []
 var _task := -1
 var _current: Dictionary
-var _opened: Array[int] = []
+var _changes: Array[Callable] = []  ## Wait here while a search is running.
+var _covered := {}  ## Cells under defences: their cost without them and how many lie there.
 
 
 func _init(data: MapData) -> void:
@@ -50,9 +53,9 @@ func tick() -> void:
 		var done: Callable = _current.done
 		if done.is_valid():
 			done.call(_current.path)
-	for id in _opened:
-		_open_now(id)
-	_opened.clear()
+	for change in _changes:
+		change.call()
+	_changes.clear()
 	if not _queue.is_empty():
 		_current = _queue.pop_front()
 		_task = WorkerThreadPool.add_task(func() -> void: _current.path = find_path(_current.from, _current.to))
@@ -157,12 +160,47 @@ func formation(centre: Vector3, count: int, spacing: float) -> PackedVector3Arra
 	return out
 
 
+func _change(action: Callable) -> void:
+	if _task == -1:
+		action.call()
+	else:
+		_changes.append(action)
+
+
+## Makes vehicles avoid a defence. `size` is its width and length.
+func cover(at: Vector3, heading: float, size: Vector2, cost: int) -> void:
+	_change(_cover_now.bind(at, heading, size, cost, true))
+
+
+## Undoes cover() with the same values.
+func uncover(at: Vector3, heading: float, size: Vector2, cost: int) -> void:
+	_change(_cover_now.bind(at, heading, size, cost, false))
+
+
+func _cover_now(at: Vector3, heading: float, size: Vector2, cost: int, on: bool) -> void:
+	var reach := int(size.length() * 0.5 / _data.nav_cell) + 2
+	var middle := _data.cell_of(at)
+	for y in range(middle.y - reach, middle.y + reach + 1):
+		for x in range(middle.x - reach, middle.x + reach + 1):
+			var cell := Vector2i(x, y)
+			var away := (_data.cell_centre(cell) - at).rotated(Vector3.UP, -heading)
+			if _cost(cell) == 0 or absf(away.x) > (size.x + _data.nav_cell) * 0.5 or absf(away.z) > (size.y + _data.nav_cell) * 0.5:
+				continue
+			var under: Array = _covered.get_or_add(cell, [_cost(cell), 0])
+			under[1] += 1 if on else -1
+			_weigh(cell, maxi(_cost(cell), cost) if on else _cost(cell) if under[1] > 0 else under[0])
+			if under[1] <= 0:
+				_covered.erase(cell)
+
+
+func _weigh(cell: Vector2i, cost: int) -> void:
+	_data.costs[cell.y * _data.nav_size + cell.x] = cost
+	_grid.set_point_weight_scale(cell, cost / BASE_COST)
+
+
 ## Rubble can be driven over, slowly.
 func open_building(id: int) -> void:
-	if _task == -1:
-		_open_now(id)
-	else:
-		_opened.append(id)
+	_change(_open_now.bind(id))
 
 
 func _open_now(id: int) -> void:
@@ -181,6 +219,5 @@ func _open_now(id: int) -> void:
 					mine = mine or owner == id
 					other = other or (owner != 0 and owner != id)
 			if mine and not other:
-				_data.costs[y * _data.nav_size + x] = RUBBLE
 				_grid.set_point_solid(Vector2i(x, y), false)
-				_grid.set_point_weight_scale(Vector2i(x, y), RUBBLE / BASE_COST)
+				_weigh(Vector2i(x, y), RUBBLE)

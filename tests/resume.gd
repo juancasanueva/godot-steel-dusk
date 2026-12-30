@@ -12,7 +12,10 @@ func _ready() -> void:
 	var id := args[0] if args.size() > 0 else "leer"
 	var limit := float(args[1]) if args.size() > 1 else 150.0
 	seed(int(args[2]) if args.size() > 2 else 7)
+	await _leave_the_setup(id)
 	var first := await _battle(id)
+	for side: String in ["nato", "russia"]:
+		_dig_in(first, side)
 	await _run(first, limit)
 	for side: String in ["nato", "russia"]:
 		first.sides[side].supply = 1500.0
@@ -25,6 +28,7 @@ func _ready() -> void:
 	print("%d vehicles, %d with orders, %d flyers, %d shells, %d buildings hit, %d down, %d props flattened" % [before.units.size(),
 		before.units.filter(func(u: Dictionary) -> bool: return not u.tasks.is_empty()).size(), before.supports.flyers.size(), before.shells.size(),
 		before.buildings.size(), first.world.damage.collapsed.size(), before.props.size() / 4])
+	_expect(before.units.any(func(u: Dictionary) -> bool: return UnitCatalog.UNITS[u.id].get("fixed", false)), "there are defences to store")
 	_expect(before.units.size() > 4 and before.supports.flyers.size() > 1 and before.supports.events.size() > 1 and before.props.size() > 0 and before.buildings.size() > 0, "there is something to store")
 	var started := Time.get_ticks_usec()
 	_expect(BattleSave.keep({"map": id, "battle": before}, PATH), "it can be stored")
@@ -40,6 +44,7 @@ func _ready() -> void:
 	_compare(second.to_save(), before, "battle")
 	_expect(second.world.damage.collapsed == down, "the same buildings are down")
 	_expect(_standing(second) == standing, "the same trees and cars are standing")
+	_expect(second.units.all(func(u: Unit) -> bool: return not u.fixed or second.data.cost_at(u.position) >= Navigator.POSITION), "vehicles still drive around the defences")
 	var dealt: float = second.sides.nato.damage_dealt + second.sides.russia.damage_dealt
 	await _run(second, 120.0)  # a quiet minute happens in any battle
 	_expect(second.over or second.sides.nato.damage_dealt + second.sides.russia.damage_dealt > dealt, "the fight goes on")
@@ -47,7 +52,36 @@ func _ready() -> void:
 	get_tree().quit(mini(failures, 1))
 
 
-func _battle(id: String, saved := {}) -> Battle:
+## A battle can also be left while its vehicles are still being placed.
+func _leave_the_setup(id: String) -> void:
+	var first := await _battle(id, {}, "nato")
+	first.deployment.auto("nato")
+	_dig_in(first, "nato")
+	var before := first.to_save()
+	_free(first)
+	await get_tree().process_frame
+	_expect(BattleSave.keep({"map": id, "battle": before}, PATH), "a setup can be stored")
+	var saved := BattleSave.waiting(PATH)
+	BattleSave.erase(PATH)
+	var second := await _battle(id, saved.battle, "nato")
+	_compare(second.to_save(), before, "setup")
+	_expect(second.preparing and second.units.size() == before.units.size() and second.count("russia") == 0, "the setup goes on where it was")
+	second.start()
+	_expect(not second.preparing and second.count("russia") > 0, "and the battle can start")
+	_free(second)
+	await get_tree().process_frame
+
+
+## One of each kind of defence near the headquarters.
+func _dig_in(battle: Battle, side: String) -> void:
+	for work in UnitCatalog.defences(side):
+		var at := battle.deployment.fit(work, battle.bases[side], INF, [], 150.0)
+		var unit := battle.spawn(work, at, battle.deployment.ahead(side, at))
+		if not battle.preparing:
+			battle._block(unit, true)
+
+
+func _battle(id: String, saved := {}, player := "") -> Battle:
 	var file := MapFile.open(id)
 	var world := MapWorld.new()
 	add_child(world)
@@ -57,7 +91,7 @@ func _battle(id: String, saved := {}) -> Battle:
 	var battle := Battle.new()
 	add_child(battle)
 	battle.set_process(false)
-	battle.begin(world, "", 1, audio, Weather.new(21.0, "rain", false, 3), saved)
+	battle.begin(world, player, 1, audio, Weather.new(21.0, "rain", false, 3), saved)
 	return battle
 
 

@@ -2,7 +2,6 @@ class_name SideState
 extends RefCounted
 ## Supply, tickets and battle statistics of one faction.
 
-const START_SUPPLY := 420.0
 const START_TICKETS := 600.0
 const BASE_INCOME := 4.2
 const POINT_INCOME := 1.9
@@ -11,7 +10,7 @@ const TICKETS_PER_COST := 0.11
 const UNIT_LIMIT := 20
 
 var faction: String
-var supply := START_SUPPLY
+var supply := 0.0
 var tickets := START_TICKETS
 var income_factor := 1.0
 var cooldowns := {}

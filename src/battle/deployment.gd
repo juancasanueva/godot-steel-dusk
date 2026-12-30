@@ -1,0 +1,409 @@
+class_name Deployment
+extends RefCounted
+## Setting up before a battle: what a side can spend, where it may place things, and a plan for whoever does not want to do it.
+
+const BUDGET := 1400.0
+const DEPTH := 0.2  ## How far ahead an attacker sets up, as a share of the way between the headquarters.
+const BEYOND := 0.1  ## A defender's line runs this much past its outermost point.
+const FARTHEST := 0.6  ## The most it can be, which leaves a fifth of the way to the line of the attacker.
+const HEAD_START := 120.0  ## Metres along the road at which Auto lines up attackers, so that winding roads favour nobody.
+const MOST_DEFENCES := 12
+const EDGE := 6.0  ## Distance kept from the edge of the map.
+const GAP := 0.8  ## Metres between two vehicles.
+const NUDGE := 14.0  ## A place this close to the wanted one will do.
+const STEP := 6.0  ## Metres between two looks along a route.
+const ATTACK: Array[Array] = [
+	["mbt", "mbt", "ifv", "ifv", "scout"], ["heavy", "mbt", "ifv", "ifv", "scout"], ["mbt", "mbt", "mbt", "ifv", "scout"],
+	["mbt", "mbt", "ifv", "artillery", "scout"], ["mbt", "ifv", "ifv", "helicopter", "scout"],
+]
+const DEFEND: Array[Array] = [
+	["mbt", "mbt", "ifv", "scout", "gun", "gun", "nest", "traps", "traps"],
+	["heavy", "ifv", "ifv", "gun", "gun", "gun", "nest", "traps", "traps"],
+]
+
+var _battle: Battle
+var _routes := {}
+
+
+func _init(battle: Battle) -> void:
+	_battle = battle
+
+
+# --- Money ------------------------------------------------------------------
+
+## What a side may spend. Veterans cost nothing but take the place of ordinary vehicles, so a force does not grow with them.
+static func budget(side: String, veterans: Array) -> float:
+	var ordinary: Array[String] = []
+	for role: String in ATTACK[0]:
+		ordinary.append(_vehicle(side, role))
+	return BUDGET - _price(ordinary) + _price(without(ordinary, veterans))
+
+
+## The vehicles still to buy when these veterans join: one of the same type less for each of them, or else the cheapest.
+static func without(vehicles: Array[String], veterans: Array) -> Array[String]:
+	var out: Array[String] = vehicles.duplicate()
+	for veteran: Dictionary in veterans:
+		if out.is_empty():
+			break
+		var drop := out[0]
+		for id in out:
+			if UnitCatalog.UNITS[id].cost < UnitCatalog.UNITS[drop].cost:
+				drop = id
+		out.erase(veteran.id if veteran.id in out else drop)
+	return out
+
+
+static func _price(ids: Array[String]) -> float:
+	return ids.reduce(func(sum: float, id: String) -> float: return sum + UnitCatalog.UNITS[id].cost, 0.0)
+
+
+static func _vehicle(side: String, role: String) -> String:
+	for id: String in UnitCatalog.UNITS:
+		if UnitCatalog.UNITS[id].faction == side and UnitCatalog.UNITS[id].role == role:
+			return id
+	return ""
+
+
+# --- Ground -----------------------------------------------------------------
+
+## How far the ground of a side reaches: 0 is its own headquarters, 1 that of the enemy.
+func reach(side: String) -> float:
+	var out := DEPTH
+	for point in _held(side):
+		out = maxf(out, _share(side, point.position) + BEYOND)
+	return minf(out, FARTHEST)
+
+
+func _share(side: String, at: Vector3) -> float:
+	var way := _way(side)
+	return Vector2(at.x - _battle.bases[side].x, at.z - _battle.bases[side].z).dot(way) / way.length_squared()
+
+
+func _way(side: String) -> Vector2:
+	var to: Vector3 = _battle.bases[UnitCatalog.opponent(side)] - _battle.bases[side]
+	return Vector2(to.x, to.z)
+
+
+func _held(side: String) -> Array[CapturePoint]:
+	return _battle.points.filter(func(point: CapturePoint) -> bool: return point.owner == side)
+
+
+func owns(side: String, at: Vector3) -> bool:
+	var limit := _battle.data.play - EDGE
+	return absf(at.x) <= limit and absf(at.z) <= limit and _share(side, at) <= reach(side)
+
+
+## The whole ground of a side is in view while it sets up.
+func eyes(side: String) -> Array:
+	var out := []
+	var play := _battle.data.play
+	for x in 13:
+		for z in 13:
+			var at := Vector3(x - 6, 0, z - 6) / 6.0 * play
+			if _share(side, at) <= reach(side):
+				out.append([at, play * 0.19])
+	return out
+
+
+## The two ends of the line at the edges of the map.
+func line(side: String) -> PackedVector2Array:
+	var way := _way(side)
+	var middle := Vector2(_battle.bases[side].x, _battle.bases[side].z) + way * reach(side)
+	var along := way.orthogonal().normalized() * _battle.data.play * 3.0
+	var play := _battle.data.play
+	var cut := Geometry2D.intersect_polyline_with_polygon([middle - along, middle + along],
+		[Vector2(-play, -play), Vector2(play, -play), Vector2(play, play), Vector2(-play, play)])
+	return cut[0] if not cut.is_empty() else PackedVector2Array()
+
+
+## What the player wants to see first: the foremost point to hold, or else the ground between the headquarters and the line.
+func front(side: String) -> Vector3:
+	var held := _held(side)
+	if held.is_empty():
+		var base: Vector3 = _battle.bases[side]
+		return base.lerp(_battle.bases[UnitCatalog.opponent(side)], reach(side) * 0.5)
+	held.sort_custom(func(a: CapturePoint, b: CapturePoint) -> bool: return _share(side, a.position) > _share(side, b.position))
+	return held[0].position
+
+
+## Heading towards the enemy headquarters.
+func ahead(side: String, at: Vector3) -> float:
+	var to: Vector3 = _battle.bases[UnitCatalog.opponent(side)] - at
+	return atan2(-to.x, -to.z)
+
+
+## Why this cannot be bought and placed here, or an empty text.
+func problem(id: String, at: Vector3, facing := INF, ignoring: Array[Unit] = []) -> String:
+	var no := refusal(id)
+	return no if no != "" else obstacle(id, at, facing, ignoring)
+
+
+## Why this cannot be bought at all, or an empty text.
+func refusal(id: String) -> String:
+	var def: Dictionary = UnitCatalog.UNITS[id]
+	if _battle.sides[def.faction].supply < def.cost:
+		return "Not enough supply"
+	if def.get("fixed", false):
+		if defences(def.faction) >= MOST_DEFENCES:
+			return "No more defences fit in"
+	elif _battle.count(def.faction) >= SideState.UNIT_LIMIT:
+		return "No more vehicles fit in"
+	return ""
+
+
+## How many of a kind stand already.
+func placed(id: String) -> int:
+	return _battle.units.filter(func(unit: Unit) -> bool: return unit.id == id).size()
+
+
+func defences(side: String) -> int:
+	return _battle.units.filter(func(unit: Unit) -> bool: return unit.faction == side and unit.fixed).size()
+
+
+## Why nothing of this kind can stand here, or an empty text.
+func obstacle(id: String, at: Vector3, facing := INF, ignoring: Array[Unit] = []) -> String:
+	var def: Dictionary = UnitCatalog.UNITS[id]
+	var side: String = def.faction
+	if not owns(side, at):
+		return "Stay on your side of the line"
+	var air: bool = def.get("air", false)
+	if not air:
+		for point in _battle.points:
+			if point.owner != side and Vector2(at.x - point.position.x, at.z - point.position.z).length() < CapturePoint.RADIUS:
+				return "Control points have to be taken in battle"
+	if facing == INF:
+		facing = ahead(side, at)
+	var shape := outline(def, at, facing, GAP * 0.5)
+	if not air:
+		var spots := [Vector2(at.x, at.z)]
+		for corner in shape:
+			# Walls and rows of traps may touch a house, vehicles may not.
+			spots.append(corner.lerp(spots[0], 0.5 if def.get("inert", false) else 0.25))
+		if spots.any(func(p: Vector2) -> bool: return _battle.data.cost_at(Vector3(p.x, 0, p.y)) == 0):
+			return "There is no room here"
+	for other in _battle.units:
+		if other.alive and other.airborne == air and not ignoring.has(other) and Vector2(other.position.x - at.x, other.position.z - at.z).length() < 30.0 \
+				and not Geometry2D.intersect_polygons(shape, outline(other.def, other.position, other.heading, GAP * 0.5)).is_empty():
+			return "There is no room here"
+	return ""
+
+
+## The ground something stands on, seen from above.
+static func outline(def: Dictionary, at: Vector3, facing: float, margin := 0.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var p := corner * (Vector2(def.width, def.length) * 0.5 * UnitCatalog.SCALE + Vector2.ONE * margin)
+		out.append(Vector2(at.x, at.z) + p.rotated(-facing))
+	return out
+
+
+## The nearest place where this can stand, or Vector3.INF.
+func fit(id: String, at: Vector3, facing := INF, ignoring: Array[Unit] = [], within := NUDGE) -> Vector3:
+	var ring := 0.0
+	while ring <= within:
+		var spots := maxi(int(TAU * ring / 2.5), 1)
+		for n in spots:
+			var p := at + Vector3.RIGHT.rotated(Vector3.UP, TAU * n / spots) * ring
+			if obstacle(id, p, facing, ignoring) == "":
+				return _battle.data.on_ground(p)
+		ring += 2.0
+	return Vector3.INF
+
+
+# --- Placing ----------------------------------------------------------------
+
+## Buys something. Returns null when that is not possible, see problem().
+func place(id: String, at: Vector3, facing := INF) -> Unit:
+	var def: Dictionary = UnitCatalog.UNITS[id]
+	if facing == INF:
+		facing = ahead(def.faction, at)
+	if problem(id, at, facing) != "":
+		return null
+	_battle.sides[def.faction].spend(def.cost)
+	return _battle.spawn(id, at, facing)
+
+
+## Vehicles with a rank are veterans, who always come along.
+func take_back(unit: Unit) -> bool:
+	if unit.rank > 0:
+		return false
+	_battle.sides[unit.faction].supply += unit.def.cost
+	_battle.remove(unit)
+	return true
+
+
+## Moves a group, whose vehicles then stand side by side. Nothing moves when there is no room for all of them.
+func shift(units: Array[Unit], to: Vector3) -> bool:
+	var before := units.map(func(unit: Unit) -> Vector3: return unit.position)
+	var spots := _battle.navigator.formation(to, units.size(), 14.0) if units.size() > 1 else PackedVector3Array([to])
+	var waiting := units.duplicate()
+	for i in units.size():
+		var spot := fit(units[i].id, spots[i], units[i].heading, waiting)
+		if spot == Vector3.INF:
+			for k in units.size():
+				units[k].stand(before[k], units[k].heading)
+			return false
+		units[i].stand(spot, units[i].heading)
+		waiting.erase(units[i])
+	return true
+
+
+## Steps aside when there is no room to turn on the spot, or turns further when that does not help either.
+func turn(unit: Unit, angle: float) -> void:
+	for i in range(1, ceili(TAU / absf(angle)) + 1):
+		var facing := wrapf(unit.heading + angle * i, -PI, PI)
+		var spot := fit(unit.id, unit.position, facing, [unit] as Array[Unit], STEP)
+		if spot != Vector3.INF:
+			unit.stand(spot, facing)
+			return
+
+
+func clear(side: String) -> void:
+	for unit: Unit in _own(side):
+		take_back(unit)
+
+
+func _own(side: String) -> Array[Unit]:
+	return _battle.units.filter(func(unit: Unit) -> bool: return unit.faction == side)
+
+
+## Everything as it stands, for repeat().
+func plan(side: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for unit in _own(side):
+		out.append({"id": unit.id, "at": _battle.data.on_ground(unit.position), "heading": unit.heading, "veteran": unit.rank > 0})
+	return out
+
+
+## Sets up like the last time, as far as the budget and the veterans of today allow it.
+func repeat(side: String, old: Array[Dictionary]) -> void:
+	clear(side)
+	var veterans := _own(side)
+	for entry in old:
+		if not entry.veteran:
+			place(entry.id, entry.at, entry.heading)
+			continue
+		for unit in veterans:
+			if unit.id == entry.id:
+				unit.stand(entry.at, entry.heading)
+				veterans.erase(unit)
+				break
+
+
+# --- Plans ------------------------------------------------------------------
+
+## Sets up a side: vehicles along the ways to the nearest points, and defences around the points it holds.
+func auto(side: String) -> void:
+	clear(side)
+	_routes.clear()
+	var held := _held(side)
+	var plans := ATTACK if held.is_empty() else DEFEND
+	var vehicles: Array[String] = []
+	var works: Array[String] = []
+	for role: String in plans.pick_random():
+		(works if role in UnitCatalog.DEFENCE_HINTS else vehicles).append(_vehicle(side, role))
+	for id in works:
+		_dig_in(id, side, held)
+	var veterans := _own(side).filter(func(unit: Unit) -> bool: return not unit.fixed)
+	var force := []
+	force.append_array(veterans)
+	force.append_array(without(vehicles, veterans.map(func(unit: Unit) -> Dictionary: return {"id": unit.id})))
+	var goals := _goals(side, held)
+	for n in force.size():
+		_line_up(force[n], side, goals[n % goals.size()])
+
+
+## Where the vehicles are heading: the points that can be taken first, or the ones to hold.
+func _goals(side: String, held: Array[CapturePoint]) -> Array[Vector3]:
+	var points := held if not held.is_empty() else _battle.points
+	var out: Array[Vector3] = []
+	for point in points:
+		out.append(point.position)
+	var base: Vector3 = _battle.bases[side]
+	out.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(base) < b.distance_squared_to(base))
+	return out.slice(0, 3)
+
+
+## `what` is a veteran who is there already or the id of a vehicle to buy.
+func _line_up(what: Variant, side: String, goal: Vector3) -> void:
+	var id: String = what.id if what is Unit else what
+	var route := _route(_battle.bases[side], goal)
+	var back := 0.45 if UnitCatalog.UNITS[id].role in ["artillery", "sam", "helicopter"] else 1.0
+	var most := route.size() if not _held(side).is_empty() else mini(route.size(), int(HEAD_START / STEP))
+	var last := 0
+	while last < most and owns(side, route[last]):
+		last += 1
+	for i in range(int((last - 2) * back), 0, -1):
+		var to := route[mini(i + 2, route.size() - 1)] - route[i - 1]
+		if _settle(what, id, route[i], atan2(-to.x, -to.z), 0.0):
+			return
+	_settle(what, id, _battle.bases[side], ahead(side, _battle.bases[side]), 120.0)
+
+
+func _settle(what: Variant, id: String, at: Vector3, facing: float, within: float) -> bool:
+	var ignoring: Array[Unit] = []
+	if what is Unit:
+		ignoring.append(what)
+	var spot := fit(id, at, facing, ignoring, within)
+	if spot == Vector3.INF:
+		return false
+	if what is Unit:
+		what.stand(spot, facing)
+		return true
+	return place(id, spot, facing) != null
+
+
+## Places along the way from one place to another, STEP metres apart.
+func _route(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var key := [from, to]
+	if not _routes.has(key):
+		var path := _battle.navigator.find_path(from, to)
+		var out := PackedVector3Array(path.slice(0, 1))
+		var next := STEP
+		for i in range(1, path.size()):
+			var length := path[i - 1].distance_to(path[i])
+			while next <= length:
+				out.append(path[i - 1].lerp(path[i], next / length))
+				next += STEP
+			next -= length
+		_routes[key] = out
+	return _routes[key]
+
+
+## Guns go where they see most of the way the enemy has to take, traps lie across it.
+func _dig_in(id: String, side: String, held: Array[CapturePoint]) -> void:
+	var def: Dictionary = UnitCatalog.UNITS[id]
+	var alike := _own(side).filter(func(unit: Unit) -> bool: return unit.id == id).size()
+	var front := held.duplicate()
+	front.sort_custom(func(a: CapturePoint, b: CapturePoint) -> bool: return _share(side, a.position) > _share(side, b.position))
+	var point: CapturePoint = front[alike % front.size()]
+	var route := _route(_battle.bases[UnitCatalog.opponent(side)], point.position).duplicate()
+	route.reverse()
+	if def.get("inert", false):
+		for i in range(int(90.0 / STEP), int(40.0 / STEP), -1):
+			if i + 1 < route.size():
+				var to := route[i + 1] - route[i - 1]
+				if _settle(id, id, route[i], atan2(-to.x, -to.z), 4.0):
+					return
+		return
+	var best := Vector3.INF
+	var best_heading := 0.0
+	var best_score := 0.0
+	for spot in _battle.navigator.formation(point.position, 36, 13.0):
+		if obstacle(id, spot) != "":
+			continue
+		var seen := Vector3.ZERO
+		var score := randf() * 1.5
+		for i in range(int(30.0 / STEP), mini(int(def.weapons[0].range / STEP), route.size()), 2):
+			if route[i].distance_to(spot) < def.weapons[0].range and _battle.in_view(spot + Vector3.UP * 3.0, route[i] + Vector3.UP * 2.5):
+				seen += (route[i] - spot).normalized()
+				score += 1.0
+		for unit in _own(side):
+			if unit.fixed and unit.position.distance_to(spot) < 30.0:
+				score -= 3.0
+		if score > best_score:
+			best_score = score
+			best = spot
+			best_heading = atan2(-seen.x, -seen.z) if seen.length() > 0.1 else ahead(side, spot)
+	if best != Vector3.INF:
+		_settle(id, id, best, best_heading, NUDGE)

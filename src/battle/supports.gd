@@ -201,7 +201,7 @@ func _patrol(drone: Flyer, delta: float) -> bool:
 		view.rotation.y = lerp_angle(view.rotation.y, atan2(-way.x, -way.z), delta * 4.0)
 	for unit in battle.units:
 		if unit.faction != drone.side and Vector2(unit.position.x - view.position.x, unit.position.z - view.position.z).length() < drone_reach():
-			unit.seen_until[drone.side] = battle.clock + 1.0
+			unit.seen_until[drone.side] = maxf(unit.seen_until[drone.side], Battle.FOR_GOOD if unit.inert else battle.clock + 1.0)
 	return drone.time <= 0.0
 
 

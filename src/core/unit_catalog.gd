@@ -7,6 +7,22 @@ const SCALE := 1.45  ## Vehicles are drawn larger than life so they read from th
 const ROLE_NAMES := {"scout": "Scout", "ifv": "Infantry fighting vehicle", "mbt": "Main battle tank", "heavy": "Heavy tank",
 	"artillery": "Self-propelled howitzer", "sam": "Mobile air defence", "helicopter": "Attack helicopter"}
 
+## What a defence does. Both sides have the same ones.
+const DEFENCE_HINTS := {
+	"sandbags": "Vehicles parked behind them take far less damage from the front",
+	"traps": "Hold up every vehicle until it has broken through",
+	"nest": "Stops light vehicles and helicopters, but no tanks",
+	"gun": "Stops tanks and is hard to see until it fires. Weak from the side",
+}
+const _BAGS := {"front": 60, "side": 60, "rear": 60}
+const _NEST := {"front": 320, "side": 110, "rear": 45}
+const _SHIELD := {"front": 480, "side": 100, "rear": 45}
+const _NEST_GUN := {"kind": "autocannon", "damage": 15, "penetration": 120, "reload": 0.2, "range": 185.0, "velocity": 320.0, "spread": 0.8, "traverse": 70.0}
+const _TANK_GUN := {"kind": "cannon", "damage": 235, "penetration": 830, "reload": 5.0, "range": 235.0, "velocity": 330.0, "spread": 0.5, "traverse": 20.0}
+
+## Defences are `fixed`: they never move and hold no points. The `inert` ones have no weapon and are no target of their own.
+## `hidden` shortens the distance from which they are seen, `cover` is the share of the damage that gets through to a vehicle
+## behind them, and `holds` slows down whoever drives through.
 const UNITS := {
 	"fennek": {"name": "Fennek", "faction": "nato", "role": "scout", "cost": 90, "health": 260, "length": 5.7, "width": 2.5,
 		"armour": {"front": 60, "side": 30, "rear": 25}, "speed": 22.0, "turn": 95.0, "vision": 280.0, "wheeled": true,
@@ -55,6 +71,22 @@ const UNITS := {
 		"armour": {"front": 60, "side": 50, "rear": 40}, "speed": 30.0, "turn": 110.0, "vision": 250.0,
 		"weapons": [{"kind": "missile", "damage": 385, "penetration": 930, "reload": 7.0, "range": 235.0, "velocity": 110.0, "spread": 0.0, "traverse": 100.0},
 			{"kind": "autocannon", "damage": 19, "penetration": 120, "reload": 0.27, "range": 165.0, "velocity": 300.0, "spread": 1.0, "traverse": 100.0}]},
+	"sandbags_nato": {"name": "Sandbags", "faction": "nato", "role": "sandbags", "model": "sandbags", "fixed": true, "inert": true, "cost": 30, "health": 420, "length": 1.8, "width": 8.0,
+		"armour": _BAGS, "speed": 0.0, "turn": 0.0, "vision": 0.0, "cover": 0.55, "weapons": []},
+	"traps_nato": {"name": "Tank traps", "faction": "nato", "role": "traps", "model": "traps", "fixed": true, "inert": true, "cost": 30, "health": 600, "length": 3.4, "width": 9.0,
+		"armour": _BAGS, "speed": 0.0, "turn": 0.0, "vision": 0.0, "holds": true, "weapons": []},
+	"nest_nato": {"name": "Machine gun nest", "faction": "nato", "role": "nest", "model": "nest", "fixed": true, "cost": 90, "health": 420, "length": 4.4, "width": 4.2,
+		"armour": _NEST, "speed": 0.0, "turn": 0.0, "vision": 200.0, "hidden": 0.7, "weapons": [_NEST_GUN]},
+	"gun_nato": {"name": "Anti-tank gun", "faction": "nato", "role": "gun", "model": "at_gun", "fixed": true, "cost": 140, "health": 520, "length": 4.6, "width": 4.2,
+		"armour": _SHIELD, "speed": 0.0, "turn": 0.0, "vision": 230.0, "hidden": 0.6, "weapons": [_TANK_GUN]},
+	"sandbags_russia": {"name": "Sandbags", "faction": "russia", "role": "sandbags", "model": "sandbags", "fixed": true, "inert": true, "cost": 30, "health": 420, "length": 1.8, "width": 8.0,
+		"armour": _BAGS, "speed": 0.0, "turn": 0.0, "vision": 0.0, "cover": 0.55, "weapons": []},
+	"traps_russia": {"name": "Tank traps", "faction": "russia", "role": "traps", "model": "traps", "fixed": true, "inert": true, "cost": 30, "health": 600, "length": 3.4, "width": 9.0,
+		"armour": _BAGS, "speed": 0.0, "turn": 0.0, "vision": 0.0, "holds": true, "weapons": []},
+	"nest_russia": {"name": "Machine gun nest", "faction": "russia", "role": "nest", "model": "nest", "fixed": true, "cost": 90, "health": 420, "length": 4.4, "width": 4.2,
+		"armour": _NEST, "speed": 0.0, "turn": 0.0, "vision": 200.0, "hidden": 0.7, "weapons": [_NEST_GUN]},
+	"gun_russia": {"name": "Anti-tank gun", "faction": "russia", "role": "gun", "model": "at_gun", "fixed": true, "cost": 140, "health": 520, "length": 4.6, "width": 4.2,
+		"armour": _SHIELD, "speed": 0.0, "turn": 0.0, "vision": 230.0, "hidden": 0.6, "weapons": [_TANK_GUN]},
 }
 
 const ROLE_ORDER: Array[String] = ["scout", "ifv", "mbt", "heavy", "artillery", "sam", "helicopter"]
@@ -85,20 +117,27 @@ static func roster(faction: String) -> Array[String]:
 	return out
 
 
-## The vehicles a side starts a battle with: id, rank and dealt. Veterans take the place of the same type, or else of the cheapest.
-static func opening_force(faction: String, veterans: Array = []) -> Array[Dictionary]:
-	var team := roster(faction)
-	var ordinary: Array[String] = [team[2], team[2], team[1], team[1], team[0]]
-	var out: Array[Dictionary] = []
-	for veteran: Dictionary in veterans:
-		out.append(veteran)
-		if veteran.id in ordinary:
-			ordinary.erase(veteran.id)
-		else:
-			ordinary.pop_back()
-	for id in ordinary:
-		out.append({"id": id, "rank": 0, "dealt": 0.0})
+## What the player reads. Vehicles have proper names, defences have words.
+static func title(id: String) -> String:
+	return Words.t(UNITS[id].name) if UNITS[id].get("fixed", false) else UNITS[id].name
+
+
+## One line about what it is or does.
+static func about(id: String) -> String:
+	return Words.t(DEFENCE_HINTS[UNITS[id].role] if UNITS[id].get("fixed", false) else ROLE_NAMES[UNITS[id].role])
+
+
+## The fixed defences a side can set up before a battle.
+static func defences(faction: String) -> Array[String]:
+	var out: Array[String] = []
+	for role: String in DEFENCE_HINTS:
+		out.append("%s_%s" % [role, faction])
 	return out
+
+
+## Name of the model and the portrait.
+static func model_of(id: String) -> String:
+	return UNITS[id].get("model", id) if UNITS.has(id) else id
 
 
 ## Missiles for tanks stay on the ground, SAMs only look up, and autocannons do both.

@@ -25,7 +25,7 @@ var _flash := 0.0
 
 
 static func load_scene(id: String) -> PackedScene:
-	return load("res://assets/vehicles/%s.glb" % id)
+	return load("res://assets/vehicles/%s.glb" % UnitCatalog.model_of(id))
 
 
 func setup(id: String, colour: Color, factor: float) -> void:

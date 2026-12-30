@@ -235,13 +235,3 @@ func test_damaged_veterans_are_ignored() -> void:
 	var again := Campaign.new(LAND, "nato", PATH)
 	equal(again.veterans.map(func(v: Dictionary) -> String: return v.id), ["m1a2"], "only vehicles of this side with a rank")
 	equal(again.threat, "", "a place that is not held cannot be threatened")
-
-
-func test_veterans_take_the_place_of_ordinary_vehicles() -> void:
-	var ordinary := UnitCatalog.opening_force("nato")
-	equal(ordinary.size(), 5, "opening force")
-	var force := UnitCatalog.opening_force("nato", [{"id": "leopard2a7", "rank": 2, "dealt": 800.0}, {"id": "m1a2", "rank": 1, "dealt": 300.0}])
-	equal(force.size(), 5, "the force does not grow")
-	equal(force.map(func(v: Dictionary) -> String: return v.id), ["leopard2a7", "m1a2", "leopard2a7", "bradley", "bradley"], "the same type first, else the cheapest")
-	equal(force[0].rank, 2, "the veteran keeps its rank")
-	equal(force[2].rank, 0, "the others have none")

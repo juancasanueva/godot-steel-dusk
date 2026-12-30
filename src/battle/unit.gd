@@ -1,6 +1,6 @@
 class_name Unit
 extends Node3D
-## One vehicle: orders, driving, aiming and damage.
+## One vehicle or defence: orders, driving, aiming and damage.
 
 enum Order { HOLD, MOVE, ATTACK_MOVE, ATTACK }
 
@@ -21,6 +21,8 @@ var speed := 0.0
 var radius := 3.0
 var order := Order.HOLD
 var airborne := false
+var fixed := false  ## A defence, which never moves.
+var inert := false  ## Without a weapon: sandbags and tank traps.
 var flight: Flight  ## Only for helicopters.
 var bogey: Flyer  ## Jet or drone a SAM is tracking.
 var focus: Unit  ## Target the player ordered.
@@ -30,6 +32,7 @@ var queue: Array[Dictionary] = []
 var selected := false
 var spotted := true  ## Whether the player's side sees this unit.
 var seen_until := {"nato": 0.0, "russia": 0.0}
+var revealed := false  ## Has fired, so a gun that was hard to see no longer is.
 var dealt := 0.0
 var rank := 0
 var view: VehicleView
@@ -72,15 +75,19 @@ func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) ->
 	add_child(view)
 	view.setup(unit_id, UnitCatalog.FACTION_COLOURS[faction], UnitCatalog.SCALE)
 	airborne = def.get("air", false)
+	fixed = def.get("fixed", false)
+	inert = def.get("inert", false)
 	if airborne:
 		flight = Flight.new(battle.data, at, facing)
-	_ring = Fx.make_ring(0, def.length * 0.72 * UnitCatalog.SCALE, UnitCatalog.FACTION_COLOURS[faction])
+	_ring = Fx.make_ring(0, maxf(def.length, def.width) * 0.72 * UnitCatalog.SCALE, UnitCatalog.FACTION_COLOURS[faction])
 	_ring.position.y = 0.28
 	_ring.visible = false
 	add_child(_ring)
 	if airborne:
 		_ring.top_level = true
 		rotation.y = heading
+	elif fixed:
+		_settle(1.0)
 	else:
 		_beam = Fx.make_ring(5, 11.0, Color(1.0, 0.86, 0.58))
 		_beam.scale.z = 13.0
@@ -88,6 +95,33 @@ func setup(owner_battle: Battle, unit_id: String, at: Vector3, facing: float) ->
 		_beam.visible = false
 		add_child(_beam)
 		_settle(1.0)
+
+
+## Puts it somewhere else at once, while the battle is being set up.
+func stand(at: Vector3, facing: float) -> void:
+	heading = facing
+	position = battle.data.on_ground(at)
+	if airborne:
+		position.y += Flight.CRUISE
+		flight.position = position
+		flight.velocity = Vector3.ZERO
+		flight.goal = position
+		flight.heading = facing
+	else:
+		_settle(1.0)
+	goal = position
+	_track_from = position
+
+
+## Stands by while the battle is being set up.
+func wait(delta: float) -> void:
+	view.visible = true
+	if airborne:
+		_fly(delta)
+	elif not inert:
+		view.animate(delta, 0.0, 0.0)
+		if not fixed:
+			_shine(delta)
 
 
 ## `numbers` maps every living unit to its place in the list, so that orders can point at enemies.
@@ -102,7 +136,7 @@ func to_save(numbers: Dictionary) -> Dictionary:
 			tasks.append({"order": task.order, "goal": task.goal, "enemy": enemy})
 	return {"id": id, "at": position, "heading": heading, "speed": speed, "health": health, "dealt": dealt, "rank": rank, "hurt_at": _hurt_at,
 		"seen_until": seen_until.duplicate(), "reload": _reload.duplicate(), "turret": view.turret_yaw, "gun": view.gun_pitch,
-		"tasks": tasks, "flight": flight.to_save() if airborne else {}}
+		"tasks": tasks, "flight": flight.to_save() if airborne else {}, "revealed": revealed}
 
 
 ## Everything but the orders, which may point at units that are not there yet.
@@ -113,6 +147,7 @@ func from_save(saved: Dictionary) -> void:
 	speed = saved.speed
 	_hurt_at = saved.hurt_at
 	seen_until = saved.seen_until.duplicate()
+	revealed = saved.get("revealed", false)
 	_reload.assign(saved.reload)
 	view.turret_yaw = saved.turret
 	view.gun_pitch = saved.gun
@@ -131,11 +166,27 @@ func forward() -> Vector3:
 
 
 func aim_height() -> float:
-	return (2.2 if not airborne else 0.8) * UnitCatalog.SCALE
+	return (0.8 if airborne or inert else 2.2) * UnitCatalog.SCALE
 
 
 func aim_point() -> Vector3:
 	return position + Vector3.UP * aim_height() * 0.75
+
+
+## Whether a line from this place in this direction runs into the wall within `reach` metres.
+func stops(from: Vector3, way: Vector3, reach: float) -> bool:
+	var start := (from - position).rotated(Vector3.UP, -heading)
+	var step := Vector3(way.x, 0, way.z).normalized().rotated(Vector3.UP, -heading)
+	if absf(step.z) < 0.05:
+		return false
+	var distance := -start.z / step.z
+	return distance > 0.0 and distance < reach and absf(start.x + step.x * distance) < (def.width * 0.5 + 0.6) * UnitCatalog.SCALE
+
+
+## Whether a vehicle has driven into this wall.
+func touches(vehicle: Unit) -> bool:
+	var gap := (vehicle.position - position).rotated(Vector3.UP, -heading)
+	return absf(gap.x) < (def.width + vehicle.def.width) * 0.45 * UnitCatalog.SCALE and absf(gap.z) < (def.length + vehicle.def.length * 0.7) * 0.5 * UnitCatalog.SCALE
 
 
 func is_moving() -> bool:
@@ -159,6 +210,8 @@ func set_selected(on: bool) -> void:
 # --- Orders -----------------------------------------------------------------
 
 func command_move(to: Vector3, attack := false, append := false) -> void:
+	if fixed:
+		return
 	_enqueue({"order": Order.ATTACK_MOVE if attack else Order.MOVE, "goal": to, "focus": null}, append)
 
 
@@ -210,6 +263,8 @@ func _finish() -> void:
 
 
 func _go(to: Vector3) -> void:
+	if fixed:
+		return
 	if airborne:
 		flight.goal = to
 		return
@@ -229,9 +284,14 @@ func _go(to: Vector3) -> void:
 # --- Simulation -------------------------------------------------------------
 
 func tick(delta: float) -> void:
+	if inert:
+		view.visible = spotted
+		return
 	_think(delta)
 	if airborne:
 		_fly(delta)
+	elif fixed:
+		view.animate(delta, 0.0, 0.0)
 	else:
 		_drive(delta)
 		_shine(delta)
@@ -254,7 +314,7 @@ func _think(delta: float) -> void:
 	battle.look_around(self)
 	if def.has("radar"):
 		bogey = battle.supports.nearest_flyer(UnitCatalog.opponent(faction), position, def.weapons[0].range)
-	if order == Order.ATTACK and focus:
+	if order == Order.ATTACK and focus and not (fixed and not can_hit(focus)):
 		target = focus
 		var post := post_against(focus)
 		if not can_hit(focus) and (goal.distance_to(post) > 25.0 or not is_moving()):
@@ -411,7 +471,7 @@ func _advance(step: Vector3, delta: float, wish: float) -> void:
 
 func _terrain_pace() -> float:
 	var cost := battle.data.cost_at(position)
-	var pace := (1.0 if cost <= 9 else 0.88) if cost <= 13 else 0.72 if cost < 24 else 0.5
+	var pace := (1.0 if cost <= 9 else 0.88) if cost <= 13 else 0.72 if cost < 24 else 0.5 if cost < Navigator.TRAPS else 0.12
 	return pace * battle.weather.grip(cost, def.get("wheeled", false))
 
 
@@ -419,7 +479,7 @@ func _terrain_pace() -> float:
 func _dodge() -> float:
 	var ahead := forward()
 	for other in battle.units:
-		if other == self or not other.alive or other.airborne:
+		if other == self or not other.alive or other.airborne or other.inert:
 			continue
 		var to := other.position - position
 		to.y = 0.0
@@ -537,7 +597,8 @@ func suffer(amount: float, attacker: Unit) -> void:
 		return
 	_hurt_at = battle.clock
 	health -= amount
-	view.hit_flash()
+	if not inert:
+		view.hit_flash()
 	_rock_speed += amount * 0.0016
 	if order == Order.HOLD and target == null and attacker and is_instance_valid(attacker) and attacker.alive and can_hit(attacker):
 		target = attacker

@@ -124,10 +124,10 @@ func _fly_straight(shell: Dictionary, delta: float) -> bool:
 
 func _collide(shell: Dictionary, at: Vector3) -> bool:
 	for unit in battle.units:
-		if not unit.alive or unit.faction == shell.faction:
+		if not unit.alive or unit.faction == shell.faction or (unit.inert and unit != shell.target):
 			continue
 		var to := unit.aim_point() - at
-		var reach: float = unit.def.length * 0.36 * UnitCatalog.SCALE
+		var reach: float = maxf(unit.def.length, unit.def.width) * 0.36 * UnitCatalog.SCALE
 		if absf(to.y) < 3.4 and to.x * to.x + to.z * to.z < reach * reach:
 			battle.strike(unit, shell.weapon, shell.shooter, shell.faction, shell.direction, at, shell.travelled)
 			return true

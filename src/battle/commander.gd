@@ -10,16 +10,16 @@ const LEVELS := [
 const MIX := {"scout": 1.0, "ifv": 3.0, "mbt": 5.0, "heavy": 2.6, "artillery": 1.6, "sam": 0.35, "helicopter": 1.8}
 
 var _battle: Battle
-var _side: String
+var side: String
 var _level: Dictionary
 var _wait := 2.0
 var _saving := ""
 var _missions := {}  ## Unit instance id to point index.
 
 
-func _init(battle: Battle, side: String, difficulty: int) -> void:
+func _init(battle: Battle, faction: String, difficulty: int) -> void:
 	_battle = battle
-	_side = side
+	side = faction
 	_level = LEVELS[clampi(difficulty, 0, 2)]
 	battle.sides[side].income_factor = _level.income
 
@@ -46,15 +46,15 @@ func _buy() -> void:
 func _next_purchase() -> String:
 	var have := {}
 	for unit in _battle.units:
-		if unit.faction == _side:
+		if unit.faction == side:
 			have[unit.def.role] = have.get(unit.def.role, 0) + 1
 	var rivals := {}
 	for unit in _battle.units:
-		if unit.faction != _side:
+		if unit.faction != side:
 			rivals[unit.def.role] = rivals.get(unit.def.role, 0) + 1
 	var best := ""
 	var best_need := -INF
-	for id in UnitCatalog.roster(_side):
+	for id in UnitCatalog.roster(side):
 		var role: String = UnitCatalog.UNITS[id].role
 		var want: float = MIX[role]
 		if role == "sam":
@@ -72,12 +72,12 @@ func _command() -> void:
 	var idle: Array[Unit] = []
 	var load_ := {}
 	for unit in _battle.units:
-		if unit.faction != _side:
+		if unit.faction != side or unit.fixed:
 			continue
 		var key := unit.get_instance_id()
 		if _level.retreat and unit.health < unit.max_health * (0.45 if unit.airborne else 0.28) and not _battle.is_friendly_ground(unit):
 			_missions.erase(key)
-			unit.command_move(_battle.navigator.formation(_battle.bases[_side], 9, 13.0)[randi() % 9])
+			unit.command_move(_battle.navigator.formation(_battle.bases[side], 9, 13.0)[randi() % 9])
 			continue
 		if unit.health < unit.max_health * 0.7 and _battle.is_friendly_ground(unit) and unit.target == null and _level.retreat:
 			continue
@@ -100,7 +100,7 @@ func _command() -> void:
 		var goal := _battle.points[pick].position
 		if unit.def.role in ["artillery", "sam"]:
 			var behind := 210.0 if unit.def.role == "artillery" else 75.0
-			goal = goal.lerp(_battle.bases[_side], clampf(behind / maxf(goal.distance_to(_battle.bases[_side]), 1.0), 0.0, 1.0))
+			goal = goal.lerp(_battle.bases[side], clampf(behind / maxf(goal.distance_to(_battle.bases[side]), 1.0), 0.0, 1.0))
 		var slots := _battle.navigator.formation(goal, 8, 12.0)
 		unit.command_move(slots[load_[pick] % slots.size()], unit.def.role != "scout")
 
@@ -112,11 +112,11 @@ func _hunt(unit: Unit) -> void:
 	var best: Unit = null
 	var best_score := 0.0
 	for enemy in _battle.units:
-		if enemy.faction == _side or enemy.airborne or not _battle.sees(_side, enemy):
+		if enemy.faction == side or enemy.airborne or enemy.inert or not _battle.sees(side, enemy):
 			continue
 		var score: float = enemy.def.cost / (120.0 + unit.position.distance_to(enemy.position))
 		for guard in _battle.units:
-			if guard.faction != _side and guard.def.has("radar") and _battle.sees(_side, guard) and guard.position.distance_to(enemy.position) < 260.0:
+			if guard.faction != side and guard.def.has("radar") and _battle.sees(side, guard) and guard.position.distance_to(enemy.position) < 260.0:
 				score *= 0.35
 		if score > best_score:
 			best_score = score
@@ -128,7 +128,7 @@ func _hunt(unit: Unit) -> void:
 
 
 func _needs_us(point: CapturePoint) -> bool:
-	return point.owner != _side or point.progress < 1.0 or point.contested
+	return point.owner != side or point.progress < 1.0 or point.contested
 
 
 func _choose_point(unit: Unit, load_: Dictionary) -> int:
@@ -139,8 +139,8 @@ func _choose_point(unit: Unit, load_: Dictionary) -> int:
 		var score := unit.position.distance_to(point.position)
 		score += load_.get(i, 0) * 130.0
 		if not _needs_us(point):
-			score += 420.0 + point.position.distance_to(_battle.bases[_side]) * -0.35
-		if point.owner == UnitCatalog.opponent(_side):
+			score += 420.0 + point.position.distance_to(_battle.bases[side]) * -0.35
+		if point.owner == UnitCatalog.opponent(side):
 			score -= 90.0
 		score += _threat(point.position) * (45.0 if unit.def.role in ["heavy", "mbt"] else 110.0)
 		score *= randf_range(0.88, 1.12)
@@ -153,7 +153,7 @@ func _choose_point(unit: Unit, load_: Dictionary) -> int:
 func _threat(at: Vector3) -> int:
 	var total := 0
 	for enemy in _battle.units:
-		if enemy.faction != _side and _battle.sees(_side, enemy) and enemy.position.distance_to(at) < 130.0:
+		if enemy.faction != side and not enemy.inert and _battle.sees(side, enemy) and enemy.position.distance_to(at) < 130.0:
 			total += 1
 	return total
 
@@ -162,18 +162,18 @@ func _support() -> void:
 	var best: Unit = null
 	var crowd := 1
 	for enemy in _battle.units:
-		if enemy.faction == _side or not _battle.sees(_side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(_side, "airstrike", enemy.position):
+		if enemy.faction == side or enemy.inert or not _battle.sees(side, enemy) or enemy.speed > 5.0 or not _battle.supports.allows(side, "airstrike", enemy.position):
 			continue
 		var near := 0
 		for other in _battle.units:
-			if other.position.distance_to(enemy.position) < 34.0:
-				near += 1 if other.faction != _side else -2
+			if not other.inert and other.position.distance_to(enemy.position) < 34.0:
+				near += 1 if other.faction != side else -2
 		if near > crowd:
 			crowd = near
 			best = enemy
 	if best == null:
 		return
-	if crowd >= 3 and _battle.supports.can_call(_side, "airstrike"):
-		_battle.supports.call_in(_side, "airstrike", best.position)
-	elif _battle.supports.can_call(_side, "barrage"):
-		_battle.supports.call_in(_side, "barrage", best.position)
+	if crowd >= 3 and _battle.supports.can_call(side, "airstrike"):
+		_battle.supports.call_in(side, "airstrike", best.position)
+	elif _battle.supports.can_call(side, "barrage"):
+		_battle.supports.call_in(side, "barrage", best.position)

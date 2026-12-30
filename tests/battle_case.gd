@@ -1,0 +1,56 @@
+class_name BattleCase
+extends TestCase
+## A small battle without a scene, for testing its rules.
+
+const WEST := Vector3(-80, 0, 0)
+const EAST := Vector3(80, 0, 0)
+
+
+## A flat battlefield of 192 m with bases in the west and east, and one control point beside each base and one in the middle.
+func make_battle(size := 64) -> Battle:
+	var data := MapData.new()
+	var heights := PackedFloat32Array()
+	heights.resize(25 * 25)
+	var nav := PackedByteArray()
+	nav.resize(size * size)
+	nav.fill(8)
+	for y in range(20, 24):
+		nav[y * size + 10] = 0
+	var ids := PackedByteArray()
+	ids.resize(size * size * 2)
+	data.setup({"half": 96.0, "play": 96.0, "nav_size": size, "nav_cell": 192.0 / size, "height_step": 8.0, "name": "Test"}, heights, nav, ids, PackedFloat32Array([0, 0, 0, 0, 0, 0]))
+	return _battle_on(data, WEST, EAST, [Vector3(-60, 0, 60), Vector3(0, 0, 60), Vector3(60, 0, 60)])
+
+
+## A battle on one of the maps of the game.
+func make_battle_at(id: String) -> Battle:
+	var data := MapData.from_file(MapFile.open(id))
+	var spots: Array = data.meta.objectives.map(func(entry: Dictionary) -> Vector3: return data.on_ground(Vector3(entry.x, 0, entry.z)))
+	var spawns: Dictionary = data.meta.spawns
+	return _battle_on(data, data.on_ground(Vector3(spawns.nato[0], 0, spawns.nato[1])), data.on_ground(Vector3(spawns.russia[0], 0, spawns.russia[1])), spots)
+
+
+func _battle_on(data: MapData, west: Vector3, east: Vector3, spots: Array) -> Battle:
+	var battle := Battle.new()
+	battle.data = data
+	battle.player = "nato"
+	battle.navigator = Navigator.new(data)
+	battle.world = MapWorld.new()
+	battle.world.damage = BuildingDamage.new(data)
+	battle.weather = Weather.still()
+	battle.bases = {"nato": west, "russia": east}
+	for at: Vector3 in spots:
+		var point := CapturePoint.new()
+		point.position = at
+		battle.points.append(point)
+	for side: String in ["nato", "russia"]:
+		battle.sides[side] = SideState.new(side)
+	battle.deployment = Deployment.new(battle)
+	battle.preparing = true
+	return battle
+
+
+func finish(battle: Battle) -> void:
+	battle.navigator.finish()
+	battle.world.free()
+	battle.free()

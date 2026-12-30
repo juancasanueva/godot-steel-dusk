@@ -36,9 +36,9 @@ func _measure(world: MapWorld, side: String, guarded: bool, trials: int) -> void
 		var spots := battle.navigator.formation(battle.points[2].position, 5, 13.0)
 		var group: Array[Unit] = []
 		for n in 4:
-			group.append(battle._spawn(TANKS[side], spots[n]))
+			group.append(battle.spawn(TANKS[side], spots[n]))
 		if guarded:
-			battle._spawn(SAMS[side], spots[4])
+			battle.spawn(SAMS[side], spots[4])
 		for n in 40:
 			await get_tree().process_frame
 		battle.sides[enemy].supply = 1000.0

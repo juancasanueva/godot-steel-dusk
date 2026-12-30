@@ -2,7 +2,9 @@ class_name Battle
 extends Node3D
 ## Runs one battle: owns units, points, both sides and the rules that connect them.
 
+signal started
 signal unit_added(unit: Unit)
+signal unit_removed(unit: Unit)  ## Taken back before the battle, not lost.
 signal unit_lost(unit: Unit, killer: Unit)
 signal promoted(unit: Unit)
 signal point_changed(point: CapturePoint, change: String)
@@ -17,6 +19,9 @@ const SEEN_FOR := 1.6
 const DUG_IN := 2  ## Points that a defender holds from the start.
 const ASSAULT_SUPPLY := 300.0  ## What the attacker brings along in return.
 const FLARES_WORK := 0.28  ## Chance that decoys fool a SAM.
+const BREAK_THROUGH := 130.0  ## Damage per second to tank traps from a vehicle that pushes against them.
+const BEHIND := 14.0  ## Sandbags protect vehicles up to this far behind them.
+const FOR_GOOD := 1.0e9  ## Walls stay on the map once they have been seen.
 
 var data: MapData
 var world: MapWorld
@@ -33,6 +38,8 @@ var player := "nato"  ## Empty when both sides are played by commanders.
 var bases := {}
 var clock := 0.0
 var over := false
+var preparing := false  ## The player is still setting up, and time stands still.
+var deployment: Deployment
 var commanders: Array[Commander] = []
 var weather: Weather
 
@@ -45,6 +52,7 @@ var _lines := {}
 
 ## With `saved`, from to_save(), an earlier battle goes on. Its map must not have been fought over yet.
 ## `plan` can name a `defender`, who holds the points near its base, and the `veterans` of the player.
+## A new battle waits for start(), so that the player can set up. Commanders do that at the last moment.
 func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null, saved := {}, plan := {}) -> void:
 	world = map_world
 	weather = Weather.from_save(saved.weather) if saved else conditions if conditions else Weather.still()
@@ -84,24 +92,54 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 	for side: String in ["nato", "russia"]:
 		if side != player:
 			commanders.append(Commander.new(self, side, difficulty))
+	deployment = Deployment.new(self)
 	if saved:
 		_from_save(saved)
 	else:
 		for side: String in ["nato", "russia"]:
-			_opening_force(side, plan.get("veterans", []) if side == player else [])
+			sides[side].supply = Deployment.BUDGET
 		if plan.get("defender", "") != "":
 			_dig_in(plan.defender)
+		preparing = true
+		if player == "":
+			start()
+		else:
+			_welcome(plan.get("veterans", []))
 	if player == "":
 		fog.reveal_all()
 
 
-func _opening_force(side: String, veterans: Array) -> void:
-	var force := UnitCatalog.opening_force(side, veterans)
-	var slots := navigator.formation(bases[side], force.size(), 15.0)
-	for i in force.size():
-		var unit := _spawn(force[i].id, slots[i])
-		unit.rank = force[i].rank
-		unit.dealt = force[i].dealt
+func _welcome(veterans: Array) -> void:
+	sides[player].supply += Deployment.budget(player, veterans) - Deployment.BUDGET
+	var slots := navigator.formation(bases[player], veterans.size(), 15.0)
+	for i in veterans.size():
+		var unit := spawn(veterans[i].id, slots[i])
+		unit.rank = veterans[i].rank
+		unit.dealt = veterans[i].dealt
+
+
+## Everyone has set up: the clock starts.
+func start() -> void:
+	if not preparing:
+		return
+	preparing = false
+	for commander in commanders:
+		deployment.auto(commander.side)
+	for unit in units:
+		_block(unit, true)
+	started.emit()
+
+
+## Vehicles avoid the ground under a defence as long as it stands.
+func _block(unit: Unit, on: bool) -> void:
+	if not unit.fixed:
+		return
+	var size := Vector2(unit.def.width, unit.def.length) * UnitCatalog.SCALE
+	var cost := Navigator.TRAPS if unit.def.has("holds") else Navigator.POSITION
+	if on:
+		navigator.cover(unit.position, unit.heading, size, cost)
+	else:
+		navigator.uncover(unit.position, unit.heading, size, cost)
 
 
 func _dig_in(side: String) -> void:
@@ -118,7 +156,7 @@ func _dig_in(side: String) -> void:
 func survivors(side: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for unit in units:
-		if unit.alive and unit.faction == side:
+		if unit.alive and unit.faction == side and not unit.fixed:
 			out.append({"id": unit.id, "rank": unit.rank, "dealt": unit.dealt})
 	return out
 
@@ -133,7 +171,7 @@ func to_save() -> Dictionary:
 	for side: String in sides:
 		states[side] = sides[side].to_save()
 	return {
-		"clock": clock, "weather": weather.to_save(), "sides": states, "deploy_wait": _deploy_wait.duplicate(),
+		"clock": clock, "preparing": preparing, "weather": weather.to_save(), "sides": states, "deploy_wait": _deploy_wait.duplicate(),
 		"points": points.map(func(point: CapturePoint) -> Dictionary: return point.to_save()),
 		"units": living.map(func(unit: Unit) -> Dictionary: return unit.to_save(numbers)),
 		"supports": supports.to_save(), "shells": shells.to_save(numbers),
@@ -143,6 +181,7 @@ func to_save() -> Dictionary:
 
 func _from_save(saved: Dictionary) -> void:
 	clock = saved.clock
+	preparing = saved.get("preparing", false)
 	_deploy_wait = saved.deploy_wait.duplicate()
 	for side: String in sides:
 		sides[side].from_save(saved.sides[side])
@@ -154,14 +193,23 @@ func _from_save(saved: Dictionary) -> void:
 		navigator.open_building(id)
 	world.props.from_save(saved.props)
 	for entry: Dictionary in saved.units:
-		_spawn(entry.id, entry.at, entry.heading).from_save(entry)
+		spawn(entry.id, entry.at, entry.heading).from_save(entry)
 	for i in units.size():
 		units[i].resume_orders(saved.units[i].tasks, units)
 	supports.from_save(saved.supports)
 	shells.from_save(saved.shells, units)
+	if not preparing:
+		for unit in units:
+			_block(unit, true)
 
 
-func _spawn(id: String, at: Vector3, facing := INF) -> Unit:
+func remove(unit: Unit) -> void:
+	units.erase(unit)
+	unit_removed.emit(unit)
+	unit.queue_free()
+
+
+func spawn(id: String, at: Vector3, facing := INF) -> Unit:
 	var unit := Unit.new()
 	add_child(unit)
 	var side: String = UnitCatalog.UNITS[id].faction
@@ -177,6 +225,11 @@ func _process(delta: float) -> void:
 	if data == null:
 		return
 	delta = minf(delta, 0.05)
+	if preparing:
+		for unit in units:
+			unit.wait(delta)
+		fog.tick(delta, _eyes() + deployment.eyes(player))
+		return
 	clock += delta
 	weather.tick(delta)
 	navigator.tick()
@@ -186,7 +239,8 @@ func _process(delta: float) -> void:
 			unit.tick(delta)
 	shells.tick(delta)
 	supports.tick(delta)
-	_bury_the_dead()
+	tick_walls(delta)
+	bury_the_dead()
 	_tick_wrecks(delta)
 	if not over:
 		_tick_points(delta)
@@ -209,7 +263,7 @@ func _eyes() -> Array:
 	var sight := weather.sight()
 	var eyes := [[bases[player], 130.0 * sight]]
 	for unit in units:
-		if unit.faction == player:
+		if unit.faction == player and not unit.inert:
 			eyes.append([unit.position, unit.def.vision * sight])
 	for point in points:
 		if point.owner == player:
@@ -226,11 +280,7 @@ func _tick_points(delta: float) -> void:
 		sides[side].earn(held[side], delta)
 	SideState.bleed(sides.nato, sides.russia, held.nato, held.russia, delta)
 	for i in points.size():
-		var present := {"nato": 0, "russia": 0}
-		for unit in units:
-			if unit.alive and not unit.airborne and Vector2(unit.position.x - points[i].position.x, unit.position.z - points[i].position.z).length() < CapturePoint.RADIUS:
-				present[unit.faction] += 1
-		var change := points[i].advance(present, delta)
+		var change := points[i].advance(crews(points[i]), delta)
 		_markers[i].show_state(points[i].owner, points[i].taking, points[i].progress)
 		if change != "":
 			point_changed.emit(points[i], change)
@@ -243,6 +293,15 @@ func _tick_points(delta: float) -> void:
 		if crushed:
 			_finish(UnitCatalog.opponent(side))
 			return
+
+
+## Vehicles of each side that count at a point. Helicopters and defences do not.
+func crews(point: CapturePoint) -> Dictionary:
+	var out := {"nato": 0, "russia": 0}
+	for unit in units:
+		if unit.alive and not unit.airborne and not unit.fixed and Vector2(unit.position.x - point.position.x, unit.position.z - point.position.z).length() < CapturePoint.RADIUS:
+			out[unit.faction] += 1
+	return out
 
 
 func held_points() -> Dictionary:
@@ -263,14 +322,14 @@ func _finish(winner: String) -> void:
 func count(side: String) -> int:
 	var total := 0
 	for unit in units:
-		if unit.faction == side and unit.alive:
+		if unit.faction == side and unit.alive and not unit.fixed:
 			total += 1
 	return total
 
 
 func can_deploy(id: String) -> bool:
 	var def: Dictionary = UnitCatalog.UNITS[id]
-	return not over and sides[def.faction].supply >= def.cost and count(def.faction) < SideState.UNIT_LIMIT and _deploy_wait[def.faction] <= 0.0
+	return not over and not preparing and sides[def.faction].supply >= def.cost and count(def.faction) < SideState.UNIT_LIMIT and _deploy_wait[def.faction] <= 0.0
 
 
 func deploy(id: String) -> Unit:
@@ -289,7 +348,7 @@ func deploy(id: String) -> Unit:
 		if free:
 			at = slot
 			break
-	return _spawn(id, at)
+	return spawn(id, at)
 
 
 # --- Seeing -----------------------------------------------------------------
@@ -298,7 +357,7 @@ func sees(side: String, unit: Unit) -> bool:
 	return unit.faction == side or unit.seen_until[side] > clock
 
 
-func _clear(from: Vector3, to: Vector3) -> bool:
+func in_view(from: Vector3, to: Vector3) -> bool:
 	return data.building_between(from, to, world.damage.collapsed) == 0 and not data.hill_between(from, to)
 
 
@@ -309,7 +368,7 @@ func clear_shot(shooter: Unit, enemy: Unit) -> bool:
 		return known[1]
 	if _lines.size() > 1500:
 		_lines.clear()
-	var open := _clear(shooter.position + Vector3.UP * shooter.aim_height(), enemy.aim_point())
+	var open := in_view(shooter.position + Vector3.UP * shooter.aim_height(), enemy.aim_point())
 	_lines[key] = [clock + 0.25, open]
 	return open
 
@@ -322,15 +381,16 @@ func look_around(unit: Unit) -> void:
 			continue
 		var distance := unit.position.distance_to(enemy.position)
 		var on_radar: bool = enemy.airborne and distance < unit.def.get("radar", 0.0)
-		if on_radar or (distance < unit.def.vision * weather.sight(data.lamp_at(enemy.position)) and (distance < 40.0 or clear_shot(unit, enemy))):
-			enemy.seen_until[unit.faction] = clock + SEEN_FOR
+		var reach: float = unit.def.vision * weather.sight(data.lamp_at(enemy.position)) * (enemy.def.get("hidden", 1.0) if not enemy.revealed else 1.0)
+		if on_radar or (distance < reach and (distance < 40.0 or clear_shot(unit, enemy))):
+			enemy.seen_until[unit.faction] = FOR_GOOD if enemy.inert else clock + SEEN_FOR
 
 
 func pick_target(unit: Unit) -> Unit:
 	var best: Unit = null
 	var best_score := INF
 	for enemy in units:
-		if enemy.faction == unit.faction or not enemy.alive or not sees(unit.faction, enemy):
+		if enemy.faction == unit.faction or not enemy.alive or enemy.inert or not sees(unit.faction, enemy):
 			continue
 		var weapon := unit.weapon_for(enemy)
 		if weapon.is_empty():
@@ -368,6 +428,7 @@ func fire(unit: Unit, weapon: Dictionary, target: Unit) -> void:
 		error *= weather.scatter()
 		aim += Vector3(randfn(0.0, 0.5), randfn(0.0, 0.18) if weapon.kind != "howitzer" else 0.0, randfn(0.0, 0.5)) * error
 	shells.launch(unit, weapon, from, aim, target, weapon.kind == "sam" and randf() < FLARES_WORK)
+	unit.revealed = true
 	unit.seen_until[UnitCatalog.opponent(unit.faction)] = maxf(unit.seen_until[UnitCatalog.opponent(unit.faction)],
 		clock + (2.4 if _heard(unit) else 0.0))
 	if not unit.spotted:
@@ -421,6 +482,8 @@ func strike(unit: Unit, weapon: Dictionary, shooter: Unit, _side: String, travel
 	var side := Ballistics.facing(unit.forward(), travel)
 	var penetration: float = weapon.penetration if weapon.kind == "missile" else Ballistics.penetration_at(weapon.penetration, distance, weapon.range)
 	var amount := Ballistics.damage(weapon.damage, penetration, Ballistics.plate(unit.def.armour, side))
+	var cover := _cover(unit, travel)
+	amount *= cover
 	var big: bool = weapon.kind != "autocannon"
 	if unit.spotted:
 		if amount <= 0.0:
@@ -434,9 +497,34 @@ func strike(unit: Unit, weapon: Dictionary, shooter: Unit, _side: String, travel
 				fx.explosion(at, 0.75, false)
 				sound.at("hit", at, 0.0)
 				if _concerns_player(unit, shooter):
-					floated.emit(at, "-%d%s" % [int(amount), "  " + Words.t("FLANK") if side != Ballistics.Facing.FRONT else ""],
+					var why := "COVER" if cover < 1.0 else "FLANK" if side != Ballistics.Facing.FRONT and not unit.inert else ""
+					floated.emit(at, "-%d%s" % [int(amount), "  " + Words.t(why) if why else ""],
 						Color(1.0, 0.78, 0.35) if unit.faction != player else Color(1.0, 0.45, 0.4))
 	_wound(unit, amount, shooter)
+
+
+## Share of the damage that gets through to a vehicle standing behind sandbags.
+func _cover(unit: Unit, travel: Vector3) -> float:
+	if unit.inert or unit.airborne or absf(unit.speed) > 0.5:
+		return 1.0
+	for wall in units:
+		if wall.alive and wall.def.has("cover") and wall.stops(unit.position, -travel, BEHIND):
+			return wall.def.cover
+	return 1.0
+
+
+## Vehicles flatten the sandbags of the enemy and grind their way through tank traps of either side.
+func tick_walls(delta: float) -> void:
+	for wall in units:
+		if not wall.inert or not wall.alive:
+			continue
+		for unit in units:
+			if unit.fixed or unit.airborne or not unit.alive or absf(unit.speed) < 0.3 or not wall.touches(unit):
+				continue
+			if wall.def.has("holds"):
+				_wound(wall, BREAK_THROUGH * delta, unit)
+			elif unit.faction != wall.faction:
+				_wound(wall, wall.health, unit)
 
 
 func _concerns_player(unit: Unit, shooter: Unit) -> bool:
@@ -448,7 +536,7 @@ func _wound(unit: Unit, amount: float, shooter: Unit) -> void:
 		return
 	var real := minf(amount, unit.health)
 	unit.suffer(amount, shooter)
-	if is_instance_valid(shooter) and shooter.faction != unit.faction:
+	if is_instance_valid(shooter) and shooter.faction != unit.faction and not unit.inert:
 		shooter.credit(real)
 		sides[shooter.faction].damage_dealt += real
 	if not unit.alive:
@@ -541,7 +629,7 @@ func kicked_up(dust: Color) -> Color:
 func separation(unit: Unit) -> Vector3:
 	var push := Vector3.ZERO
 	for other in units:
-		if other == unit or not other.alive or other.airborne != unit.airborne:
+		if other == unit or not other.alive or other.inert or other.airborne != unit.airborne:
 			continue
 		var away := unit.position - other.position
 		away.y = 0.0
@@ -567,19 +655,38 @@ func is_friendly_ground(unit: Unit) -> bool:
 
 # --- Losses -----------------------------------------------------------------
 
-func _bury_the_dead() -> void:
+func bury_the_dead() -> void:
 	for i in range(units.size() - 1, -1, -1):
 		var unit := units[i]
 		if unit.alive:
 			continue
 		units.remove_at(i)
+		_block(unit, false)
+		if unit.inert:
+			_break_up(unit)
+			continue
 		var killer: Unit = unit.get_meta("killer") if unit.has_meta("killer") and is_instance_valid(unit.get_meta("killer")) else null
-		sides[unit.faction].lose_unit(unit.def.cost)
-		sides[UnitCatalog.opponent(unit.faction)].kills += 1
+		if not unit.fixed:
+			sides[unit.faction].lose_unit(unit.def.cost)
+			sides[UnitCatalog.opponent(unit.faction)].kills += 1
 		if unit.airborne:
 			sides[UnitCatalog.opponent(unit.faction)].helicopters += 1
 		unit_lost.emit(unit, killer)
 		_wreck(unit)
+
+
+## Sandbags and tank traps leave no wreck.
+func _break_up(wall: Unit) -> void:
+	if wall.spotted:
+		var steel: bool = wall.def.has("holds")
+		var along: Vector3 = wall.forward().cross(Vector3.UP) * wall.def.width * 0.3 * UnitCatalog.SCALE
+		for n: int in [-1, 0, 1]:
+			var at: Vector3 = wall.position + along * n + Vector3.UP
+			fx.debris(at, 7, 8.0, Color(0.30, 0.25, 0.27) if steel else Color(0.62, 0.52, 0.36), 0.5)
+			fx.dust(at, 1.6, Vector3.UP * 1.4, kicked_up(Color(0.6, 0.5, 0.42)))
+		sound.at("crush", wall.position, 0.0)
+	unit_removed.emit(wall)
+	wall.queue_free()
 
 
 func _wreck(unit: Unit) -> void:

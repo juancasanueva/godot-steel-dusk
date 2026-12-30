@@ -3,6 +3,8 @@ extends Control
 ## Everything drawn over the world: place names, capture points, unit bars, orders, damage numbers and the selection box.
 
 const LABEL_REACH := 760.0
+const BADGE_HEIGHT := 25.0  ## Metres above the ground at which a point shows its letter.
+const BADGE_SIZE := 27.0
 const FAR_ICONS := 300.0  ## Camera distance from which vehicles get a badge.
 
 var battle: Battle  ## Null until the battle starts.
@@ -144,7 +146,7 @@ func _draw_places() -> void:
 
 func _draw_points() -> void:
 	for point in battle.points:
-		var at := _screen(point.position + Vector3.UP * 25.0)
+		var at := _screen(point.position + Vector3.UP * BADGE_HEIGHT)
 		if at == Vector2.INF:
 			continue
 		var neutral := Color(0.62, 0.56, 0.74)
@@ -156,7 +158,24 @@ func _draw_points() -> void:
 		if point.contested:
 			draw_arc(at, 27.5, 0, TAU, 40, Color(UiStyle.AMBER, 0.5 + 0.5 * sin(battle.clock * 7.0)), 2.5, true)
 		_centred(at + Vector2(0, 9), point.id, 26, Color.WHITE, UiStyle.BOLD)
+		if control and point.belongs_to(control.side) and not point.contested and not battle.preparing:
+			_plus(at + Vector2(18, -17), control.site == point)
 		_centred(at + Vector2(0, 43), point.title, 18, UiStyle.TEXT)
+
+
+## Defences can be built at this flag.
+func _plus(at: Vector2, active: bool) -> void:
+	draw_circle(at, 10.5, UiStyle.INK, true, -1.0, true)
+	draw_circle(at, 9.0, Color.WHITE if active else UiStyle.AMBER, true, -1.0, true)
+	for arm: Vector2 in [Vector2(5, 0), Vector2(0, 5)]:
+		draw_line(at - arm, at + arm, UiStyle.INK, 2.6, true)
+
+
+## How far the work on a defence has come.
+func _dial(at: Vector2, share: float, alpha: float) -> void:
+	draw_circle(at, 11.0, Color(UiStyle.INK, 0.85 * alpha), true, -1.0, true)
+	draw_arc(at, 7.0, 0, TAU, 28, Color(1, 1, 1, 0.18 * alpha), 4.0, true)
+	draw_arc(at, 7.0, -PI / 2, -PI / 2 + TAU * share, 28, Color(UiStyle.AMBER, alpha), 4.0, true)
 
 
 func _draw_units() -> void:
@@ -176,6 +195,8 @@ func _draw_units() -> void:
 			_disc(at + Vector2(0, -20 * bars), 13.0, colour.darkened(0.12), _badges[unit.id], far)
 			if unit.selected:
 				draw_arc(at + Vector2(0, -20 * bars), 16.5, 0, TAU, 28, Color(1, 1, 1, far), 2.0, true)
+		if unit.building > 0.0 and bars > 0.0:
+			_dial(at + Vector2(0, -18), unit.work_done(), bars * (1.0 - far))
 		if bars > 0.0 and (unit.selected or unit.health < unit.max_health or not mine):
 			var width := 50.0 if unit.selected else 38.0
 			var frame := Rect2(at - Vector2(width * 0.5, 3), Vector2(width, 7.0 if unit.selected else 5.0))

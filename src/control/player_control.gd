@@ -4,6 +4,7 @@ extends Node
 
 signal selection_changed
 signal mode_changed
+signal site_changed
 signal hinted(text: String)
 signal acted(what: String)  ## "select", "move", "attack", "camera", "support" for the tutorial.
 signal pause_requested
@@ -18,6 +19,7 @@ var camera: RtsCamera
 var side := "nato"
 var selection: Array[Unit] = []
 var mode := ""  ## Empty, "attack", or the id of a strike, vehicle or defence waiting for a place.
+var site: CapturePoint  ## The flag at which the player is building, or null.
 var boxing := false
 var box := Rect2()
 var edge_scroll := false
@@ -36,6 +38,8 @@ var _flick := Vector2.ZERO
 var _markers: Array[Dictionary] = []
 var _preview: MeshInstance3D
 var _line: SetupLine
+var _area: BuildArea
+var _fresh: Unit  ## What fingers have just placed, and can still turn while it is being built.
 var _ghost: VehicleView  ## Shows where a click would put the vehicle.
 var _ghost_id := ""
 var _ghost_wait := 0.0
@@ -49,6 +53,7 @@ func setup(owner_battle: Battle, view: RtsCamera, player_side: String) -> void:
 	battle.unit_lost.connect(func(unit: Unit, _killer: Unit) -> void: _forget(unit))
 	battle.unit_removed.connect(_forget)
 	battle.started.connect(_end_setup)
+	battle.ended.connect(func(_winner: String) -> void: close_site())
 	_gestures.tapped.connect(func(at: Vector2) -> void: act(at))
 	_gestures.double_tapped.connect(select_same_type)
 	_gestures.panned.connect(_on_panned)
@@ -140,7 +145,9 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 				_right_from = event.position
 			else:
 				if not _turning and _right_from != Vector2.INF:
-					if mode != "":
+					if site:
+						close_site()
+					elif mode != "":
 						set_mode("")
 					else:
 						order(event.position, event.shift_pressed)
@@ -183,7 +190,7 @@ func _key(event: InputEventKey) -> void:
 			_recall(number)
 		return
 	match event.physical_keycode:
-		KEY_R when battle.preparing:
+		KEY_R when battle.preparing or site:
 			turn(-1.0 if event.shift_pressed else 1.0)
 		KEY_DELETE, KEY_BACKSPACE when battle.preparing:
 			take_back()
@@ -197,7 +204,9 @@ func _key(event: InputEventKey) -> void:
 			centre_on_selection()
 		KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
-			if mode != "":
+			if site:
+				close_site()
+			elif mode != "":
 				set_mode("")
 			elif not selection.is_empty():
 				select([])
@@ -212,6 +221,10 @@ func _process(delta: float) -> void:
 	_glide(delta)
 	_tick_markers(delta)
 	_show_ghost(delta)
+	if site and battle.deployment.closed(side, site) != "":
+		var why := battle.deployment.closed(side, site)
+		close_site()
+		_refuse(why)
 	var def: Dictionary = UnitCatalog.SUPPORTS.get(mode, {})
 	_preview.visible = not def.is_empty() and not touch_used
 	if _preview.visible:
@@ -315,6 +328,8 @@ func pick(at: Vector2) -> Unit:
 
 
 func select(units: Array[Unit]) -> void:
+	if not units.is_empty():
+		close_site()
 	for unit in selection:
 		if is_instance_valid(unit) and not units.has(unit):
 			unit.set_selected(false)
@@ -377,6 +392,8 @@ func set_mode(next: String) -> void:
 	if next != mode:
 		_turned = 0.0
 	mode = next
+	if next != "" and not UnitCatalog.UNITS.has(next):
+		close_site()
 	mode_changed.emit()
 
 
@@ -387,6 +404,8 @@ func act(at: Vector2, extra := false) -> void:
 		return
 	if UnitCatalog.UNITS.has(mode):
 		_place(at)
+		return
+	if mode == "" and not battle.preparing and _tap_badge(at, extra):
 		return
 	var unit := pick(at)
 	if mode == "" and unit and unit.faction == side:
@@ -399,6 +418,8 @@ func act(at: Vector2, extra := false) -> void:
 			select(next)
 		else:
 			select([unit])
+		return
+	if mode == "" and not battle.preparing and _movers().is_empty() and (unit == null or selection.is_empty()) and _tap_ground(ground(at)):
 		return
 	order(at, extra)
 
@@ -436,7 +457,7 @@ func attack(enemy: Unit, append := false) -> void:
 
 ## Everyone gets their own parking place, so a group arrives in formation instead of in a heap.
 func move(to: Vector3, attacking := false, append := false) -> void:
-	var movers := selection.filter(func(unit: Unit) -> bool: return not unit.fixed)
+	var movers := _movers()
 	if movers.is_empty():
 		_refuse("Defences cannot move")
 		return
@@ -453,10 +474,76 @@ func move(to: Vector3, attacking := false, append := false) -> void:
 	acted.emit("move")
 
 
+func _movers() -> Array[Unit]:
+	return selection.filter(func(unit: Unit) -> bool: return not unit.fixed)
+
+
 func stop() -> void:
 	for unit in selection:
 		unit.command_stop()
 	set_mode("")
+
+
+# --- Building at a flag -----------------------------------------------------
+
+## The letter of a flag opens the defences there. Vehicles are sent to flags where nothing can be built.
+func _tap_badge(at: Vector2, append: bool) -> bool:
+	for point in battle.points:
+		var badge := point.position + Vector3.UP * Overlay.BADGE_HEIGHT
+		if camera.is_position_behind(badge) or camera.unproject_position(badge).distance_to(at) > (PICK_REACH if touch_used else Overlay.BADGE_SIZE):
+			continue
+		if battle.deployment.closed(side, point) != "" and not _movers().is_empty():
+			move(point.position, false, append)
+		else:
+			open_site(point)
+		return true
+	return false
+
+
+## Without vehicles to send, a tap inside the circle of a flag opens the defences, and one beside the area closes them.
+func _tap_ground(at: Vector3) -> bool:
+	for point in battle.points:
+		if _apart(at, point) < CapturePoint.RADIUS:
+			open_site(point)
+			return true
+	if site == null:
+		return false
+	if _apart(at, site) > Deployment.FIELD:
+		close_site()
+	return true
+
+
+static func _apart(at: Vector3, point: CapturePoint) -> float:
+	return Vector2(at.x - point.position.x, at.z - point.position.z).length()
+
+
+func open_site(point: CapturePoint) -> void:
+	var no := battle.deployment.closed(side, point)
+	if no != "":
+		_refuse(no)
+		return
+	if site == point:
+		return
+	close_site()
+	select([])
+	site = point
+	_area = BuildArea.new()
+	battle.add_child(_area)
+	_area.setup(battle.data, point.position, Deployment.FIELD, UnitCatalog.FACTION_COLOURS[side])
+	battle.sound.ui("select", -10.0)
+	site_changed.emit()
+
+
+func close_site() -> void:
+	if site == null:
+		return
+	site = null
+	_area.queue_free()
+	_area = null
+	_fresh = null
+	if UnitCatalog.UNITS.has(mode):
+		set_mode("")
+	site_changed.emit()
 
 
 # --- Setting up -------------------------------------------------------------
@@ -475,18 +562,23 @@ func choose(id: String) -> void:
 func _place(at: Vector2) -> void:
 	var id := mode
 	var spot := ground(at)
+	if site and _apart(spot, site) > Deployment.FIELD:
+		close_site()
+		return
 	var facing := battle.deployment.ahead(side, spot) + _turned
-	var fitting := battle.deployment.fit(id, spot, facing)
-	var unit := battle.deployment.place(id, fitting, facing) if fitting != Vector3.INF else null
+	var fitting := battle.deployment.fit(id, spot, facing, [], Deployment.NUDGE, site)
+	var unit := battle.deployment.place(id, fitting, facing, site) if fitting != Vector3.INF else null
 	if unit == null:
-		_refuse(battle.deployment.problem(id, spot, facing))
+		_refuse(battle.deployment.problem(id, spot, facing, [], site))
 		return
 	battle.sound.ui("deploy", -6.0)
 	var turned := _turned
 	if battle.deployment.refusal(id) != "":
 		set_mode("")
 	# With a mouse, the next one can be turned before it is placed. Fingers turn the one they have just placed.
-	if touch_used or mode == "":
+	if site:
+		_fresh = unit if touch_used else null
+	elif touch_used or mode == "":
 		select([unit])
 	_turned = turned
 
@@ -503,6 +595,10 @@ func _rearrange(at: Vector2) -> void:
 
 func turn(steps: float) -> void:
 	_turned = wrapf(_turned - TURN * steps, -PI, PI)
+	if site:
+		if is_instance_valid(_fresh) and _fresh.alive and _fresh.building > 0.0:
+			battle.turn(_fresh, -TURN * steps, site)
+		return
 	for unit in selection:
 		battle.deployment.turn(unit, -TURN * steps)
 
@@ -533,7 +629,7 @@ func _end_setup() -> void:
 
 
 func _show_ghost(delta: float) -> void:
-	var shown: bool = battle.preparing and UnitCatalog.UNITS.has(mode) and not touch_used and get_viewport().gui_get_hovered_control() == null
+	var shown: bool = (battle.preparing or site != null) and UnitCatalog.UNITS.has(mode) and not touch_used and get_viewport().gui_get_hovered_control() == null
 	if _ghost and (not shown or _ghost_id != mode):
 		_ghost.queue_free()
 		_ghost = null
@@ -551,7 +647,7 @@ func _show_ghost(delta: float) -> void:
 	_ghost_wait = 0.04
 	var at := ground(pointer)
 	var facing := battle.deployment.ahead(side, at) + _turned
-	var spot := battle.deployment.fit(mode, at, facing)
+	var spot := battle.deployment.fit(mode, at, facing, [], Deployment.NUDGE, site)
 	_ghost.position = (spot if spot != Vector3.INF else at) + Vector3.UP * (Flight.CRUISE if UnitCatalog.UNITS[mode].get("air", false) else 0.25)
 	_ghost.rotation.y = facing
 	_ghost.paint("selected", 6.0 if spot != Vector3.INF else 0.0)

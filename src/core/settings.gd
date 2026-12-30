@@ -12,6 +12,7 @@ var quality := 2
 var edge_scroll := false
 var places := true
 var taught := false
+var told_flags := false  ## Knows that defences can be built at flags.
 var side := "nato"
 var difficulty := 1
 var map := "berlin"
@@ -54,7 +55,7 @@ func store(path := PATH) -> void:
 
 
 func _keys() -> Array[String]:
-	return ["music", "effects", "quality", "edge_scroll", "places", "taught", "side", "difficulty", "map", "window", "skirmish", "sky", "lightning", "language"]
+	return ["music", "effects", "quality", "edge_scroll", "places", "taught", "told_flags", "side", "difficulty", "map", "window", "skirmish", "sky", "lightning", "language"]
 
 
 func apply(viewport: Viewport, dusk: Dusk) -> void:

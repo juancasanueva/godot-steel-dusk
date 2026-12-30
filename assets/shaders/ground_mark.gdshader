@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, depth_draw_never, cull_disabled;
-// Rings and marks drawn on the ground. style 0: selection ring, 1: capture zone, 2: target zone, 3: shockwave, 4: order marker, 5: headlights.
+// Rings and marks drawn on the ground. style 0: selection ring, 1: capture zone, 2: target zone, 3: shockwave, 4: order marker, 5: headlights, 6: building ground.
 
 instance uniform vec4 colour : source_color = vec4(1.0);
 instance uniform vec4 rival : source_color = vec4(1.0);
@@ -38,6 +38,14 @@ void fragment() {
 		float left = smoothstep(spread * 0.62, 0.0, abs(p.x + 0.12 + ahead * 0.10));
 		float right = smoothstep(spread * 0.62, 0.0, abs(p.x - 0.12 - ahead * 0.10));
 		a = (left + right) * smoothstep(0.0, 0.06, ahead) * pow(1.0 - ahead, 1.4) * 0.62;
+	} else if (s == 6) {
+		float ring = smoothstep(0.972 - w, 0.972, r) * smoothstep(0.998 + w, 0.998, r);
+		float turn = atan(p.x, -p.y) / TAU + 0.5;
+		float dash = step(0.35, fract(turn * 72.0 + TIME * 0.12));
+		vec2 grid = abs(fract(p * 10.0) - 0.5);
+		vec2 thin = fwidth(p * 10.0);
+		float dots = smoothstep(0.075 + thin.x, 0.075, length(grid));
+		a = ring * (0.35 + 0.65 * dash) + step(r, 0.972) * (0.04 + 0.10 * smoothstep(0.75, 0.97, r)) + dots * step(r, 0.96) * 0.30;
 	} else {
 		float k = 1.0 - progress;
 		float ring = smoothstep(k * 0.8 - 0.12, k * 0.8 - 0.04, r) * smoothstep(k * 0.8 + 0.04, k * 0.8, r);

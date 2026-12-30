@@ -6,7 +6,7 @@ extends Node
 ##        pinch factor | box x1 y1 x2 y2 | click x y | rclick x y | key NAME | run s (fast forward) | set key value | press text | say |
 ##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
 ##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | crush radius |
-##        weather hour kind [cold] | turn kind | lightning
+##        weather hour kind [cold] | turn kind | lightning | own point [side] | supply side n | card id | hover x y
 
 var main: Main
 
@@ -160,6 +160,22 @@ func _run(step: PackedStringArray) -> void:
 			main.battle.weather.turn(step[1])
 		"lightning":
 			main.battle.weather.struck.emit()
+		"own":
+			var side: String = step[2] if step.size() > 2 else main.settings.side
+			main.battle.points[int(step[1])].from_save({"owner": side, "taking": side, "progress": 1.0})
+		"card":
+			for card: UnitCard in main.hud.find_children("*", "UnitCard", true, false):
+				if card.id == step[1] and card.is_visible_in_tree():
+					card.pressed.emit()
+			await get_tree().create_timer(0.3).timeout
+		"hover":
+			var motion := InputEventMouseMotion.new()
+			motion.position = _real(Vector2(float(step[1]), float(step[2])))
+			motion.global_position = motion.position
+			Input.parse_input_event(motion)
+			await get_tree().create_timer(0.3).timeout
+		"supply":
+			main.battle.sides[step[1]].supply = float(step[2])
 		"tickets":
 			main.battle.sides[step[1]].tickets = float(step[2])
 		"lens":

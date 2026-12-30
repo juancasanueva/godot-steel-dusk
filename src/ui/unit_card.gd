@@ -1,12 +1,13 @@
 class_name UnitCard
 extends Button
 ## Buys one vehicle. Fills up from the bottom while supply is being saved.
-## Before the battle it only arms the pointer, and the next tap on the map says where.
+## Before the battle it only arms the pointer, and the next tap on the map says where. Defences always do that.
 
 var id: String
 var battle: Battle
 var control: PlayerControl
 
+var _placed := false  ## Needs a place on the map.
 var _portrait: Texture2D
 var _shine := 0.0
 
@@ -16,6 +17,8 @@ func setup(unit_id: String, running: Battle, player: PlayerControl) -> void:
 	battle = running
 	control = player
 	_portrait = UiStyle.portrait(id)
+	_placed = battle.preparing or UnitCatalog.UNITS[id].get("fixed", false)
+	battle.started.connect(func() -> void: _placed = UnitCatalog.UNITS[id].get("fixed", false))
 	custom_minimum_size = Vector2(88, 104)
 	focus_mode = Control.FOCUS_NONE
 	tooltip_text = "%s\n%s" % [UnitCatalog.title(id), UnitCatalog.about(id)]
@@ -25,7 +28,7 @@ func setup(unit_id: String, running: Battle, player: PlayerControl) -> void:
 
 
 func _buy() -> void:
-	if battle.preparing:
+	if _placed:
 		control.choose(id)
 	elif battle.deploy(id):
 		_shine = 1.0
@@ -42,8 +45,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var def: Dictionary = UnitCatalog.UNITS[id]
 	var supply: float = battle.sides[def.faction].supply
-	var ready_ := battle.deployment.refusal(id) == "" if battle.preparing else battle.can_deploy(id)
-	var armed := battle.preparing and control.mode == id
+	var ready_ := battle.deployment.refusal(id) == "" if _placed else battle.can_deploy(id)
+	var armed := control.mode == id
 	var frame := Rect2(Vector2.ZERO, size)
 	var lift := 0.10 if is_hovered() and ready_ else 0.0
 	draw_style_box(UiStyle.box(Color(0.21, 0.165, 0.31, 0.9).lightened(0.25 if armed else lift + _shine * 0.4) if ready_ or armed else Color(0.12, 0.09, 0.18, 0.84), 13,
@@ -67,7 +70,7 @@ func _draw() -> void:
 	while points > 9 and UiStyle.SEMIBOLD.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > size.x - 8.0:
 		points -= 1
 	draw_string(UiStyle.SEMIBOLD, Vector2(4, 17), short, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, points, UiStyle.TEXT if ready_ else UiStyle.MUTED)
-	var number := battle.deployment.placed(id) if battle.preparing else 0
+	var number := battle.deployment.placed(id) if _placed else 0
 	if number > 0:
 		draw_string_outline(UiStyle.BOLD, Vector2(0, size.y - 32), "×%d" % number, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7.0, 18, 6, UiStyle.INK)
 		draw_string(UiStyle.BOLD, Vector2(0, size.y - 32), "×%d" % number, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 7.0, 18, Color.WHITE)

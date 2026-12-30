@@ -214,15 +214,19 @@ static func make_ring(style: int, radius: float, colour: Color) -> MeshInstance3
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(2, 2)
 	node.mesh = plane
-	var material := ShaderMaterial.new()
-	material.shader = MARK
-	material.render_priority = 1
-	node.material_override = material
+	node.material_override = ground_mark()
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.scale = Vector3(radius, 1, radius)
 	node.set_instance_shader_parameter("style", float(style))
 	node.set_instance_shader_parameter("colour", colour)
 	return node
+
+
+static func ground_mark() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = MARK
+	material.render_priority = 1
+	return material
 
 
 func _make_marks() -> void:

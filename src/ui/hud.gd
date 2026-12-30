@@ -18,6 +18,7 @@ var control: PlayerControl
 var settings: Settings
 
 var _frame: MarginContainer
+var _score: ScoreBar
 var _supply: Label
 var _income: Label
 var _count: Label
@@ -27,6 +28,9 @@ var _notices: VBoxContainer
 var _commands: GridContainer
 var _fighting: Array[Control] = []  ## Only there during the battle.
 var _preparing: Array[Control] = []  ## Only there while the player sets up.
+var _digging: Array[Control] = []  ## Only there while the player sets up or builds at a flag.
+var _close: Button  ## Ends building at a flag.
+var _deselect: Button
 var _need_selection: Array[Button] = []
 var _attack: Button
 var _hint: Label
@@ -65,6 +69,7 @@ func setup(running: Battle, player: PlayerControl, file: MapFile, camera: RtsCam
 		elif killer and killer.faction == control.side:
 			notify(Words.t("%s destroyed") % UnitCatalog.title(unit.id), control.side))
 	control.hinted.connect(toast)
+	control.site_changed.connect(_show_phase)
 	control.mode_changed.connect(func() -> void:
 		_attack.set_pressed_no_signal(control.mode == "attack")
 		_advise())
@@ -75,43 +80,79 @@ func setup(running: Battle, player: PlayerControl, file: MapFile, camera: RtsCam
 	battle.unit_added.connect(func(unit: Unit) -> void:
 		if unit.faction == control.side:
 			_learn("deploy"))
-	battle.unit_added.connect(func(_unit: Unit) -> void: _advise())
-	battle.unit_removed.connect(func(_unit: Unit) -> void: _advise())
-	battle.started.connect(_show_phase)
+	battle.unit_added.connect(func(_unit: Unit) -> void: _advise_setup())
+	battle.unit_removed.connect(func(_unit: Unit) -> void: _advise_setup())
+	battle.built.connect(func(unit: Unit) -> void:
+		if unit.faction == control.side and not unit.inert:
+			notify(Words.t("%s ready") % UnitCatalog.title(unit.id), control.side))
+	battle.point_changed.connect(_tell_about_flags)
+	battle.started.connect(_start_lessons)
+	if battle.preparing:
+		_show_phase()
+	else:
+		_start_lessons()
+
+
+## Setting up, fighting and building at a flag need different tools.
+func _show_phase() -> void:
+	var building := control.site != null
+	_score.visible = not battle.preparing
+	for node in _fighting:
+		node.visible = not battle.preparing and not building
+	for node in _preparing:
+		node.visible = battle.preparing
+	for node in _digging:
+		node.visible = battle.preparing or building
+	_close.visible = building
+	_deselect.visible = not building
 	_show_commands()
+	_toast_left = 0.0
+	_say(_advice())
+
+
+func _start_lessons() -> void:
+	if not settings.taught:
+		_next_lesson(0)
 	_show_phase()
 
 
-## Setting up and fighting need different tools.
-func _show_phase() -> void:
-	for node in _fighting:
-		node.visible = not battle.preparing
-	for node in _preparing:
-		node.visible = battle.preparing
+## Follows what the player does while setting up or building.
+func _advise() -> void:
+	if battle.preparing or control.site:
+		_toast_left = 0.0
+		_say(_advice())
+
+
+func _advise_setup() -> void:
 	if battle.preparing:
 		_advise()
-	elif not settings.taught:
-		_next_lesson(0)
-	else:
-		_say("")
 
 
-## The next step while setting up.
-func _advise() -> void:
-	if not battle.preparing:
-		return
-	_toast_left = 0.0
+## The next step, or an empty text.
+func _advice() -> String:
+	if not battle.preparing and control.site == null:
+		return _lesson_text()
 	var touch := DisplayServer.is_touchscreen_available()
-	if not control.mode.is_empty():
+	if UnitCatalog.UNITS.has(control.mode):
 		var title := UnitCatalog.title(control.mode)
 		var works: bool = UnitCatalog.UNITS[control.mode].get("fixed", false)
-		_say("%s: %s" % [title, UnitCatalog.about(control.mode)] if works else Words.t("%s: choose a place behind the line") % title)
-	elif not control.selection.is_empty():
-		_say("Tap the map to move it" if touch else "Click the map to move it, R turns it")
-	elif battle.count(control.side) > 0:
-		_say("Tap a vehicle to move or turn it" if touch else "Click a vehicle to move or turn it")
-	else:
-		_say("Choose vehicles and defences below and place them behind the line, or let Auto do it")
+		return "%s: %s" % [title, UnitCatalog.about(control.mode)] if works else Words.t("%s: choose a place behind the line") % title
+	if control.site:
+		return "Choose a defence below and place it inside the ring"
+	if not control.selection.is_empty():
+		return "Tap the map to move it" if touch else "Click the map to move it, R turns it"
+	if battle.count(control.side) > 0:
+		return "Tap a vehicle to move or turn it" if touch else "Click a vehicle to move or turn it"
+	return "Choose vehicles and defences below and place them behind the line, or let Auto do it"
+
+
+## The first flag a player captures is the moment to learn what else it is good for.
+func _tell_about_flags(_point: CapturePoint, change: String) -> void:
+	if change != control.side or settings.told_flags:
+		return
+	settings.told_flags = true
+	settings.store()
+	toast("Tap the circle of a flag you hold to build defences there" if DisplayServer.is_touchscreen_available() else "Click the circle of a flag you hold to build defences there", 8.0)
 
 
 func _layout() -> void:
@@ -127,11 +168,10 @@ func _pin(node: Control, preset: Control.LayoutPreset) -> void:
 
 
 func _build_top(area: Control) -> void:
-	var score := ScoreBar.new()
-	score.setup(battle)
-	area.add_child(score)
-	_pin(score, Control.PRESET_CENTER_TOP)
-	_fighting.append(score)
+	_score = ScoreBar.new()
+	_score.setup(battle)
+	area.add_child(_score)
+	_pin(_score, Control.PRESET_CENTER_TOP)
 	var tools := SetupPanel.new()
 	area.add_child(tools)
 	tools.setup(battle, control)
@@ -233,11 +273,13 @@ func _build_left(area: Control, file: MapFile, camera: RtsCamera) -> void:
 	var stop := _command("stop", "Stop (X)", func() -> void: control.stop())
 	var turn := _command("restart", "Turn (R)", func() -> void: control.turn(1.0))
 	var remove := _command("remove", "Take back (Delete)", func() -> void: control.take_back())
+	_close = _command("deselect", "Close (Esc)", func() -> void: control.close_site())
 	_command("select_all", "Select everything (C)", func() -> void: control.select_all())
-	var deselect := _command("deselect", "Clear selection (Esc)", func() -> void: control.select([]))
+	_deselect = _command("deselect", "Clear selection (Esc)", func() -> void: control.select([]))
 	_fighting.append_array([_attack, stop])
-	_preparing.append_array([turn, remove])
-	_need_selection = [_attack, stop, turn, remove, deselect]
+	_preparing.append(remove)
+	_digging.append(turn)
+	_need_selection = [_attack, stop, turn, remove, _deselect]
 	_pin(stack, Control.PRESET_BOTTOM_LEFT)
 
 
@@ -251,8 +293,8 @@ func _command(name_: String, hint: String, action: Callable) -> Button:
 func _show_commands() -> void:
 	var some := not control.selection.is_empty()
 	for button in _need_selection:
-		button.disabled = not some
-		button.modulate.a = 1.0 if some else 0.45
+		button.disabled = not some and not (control.site and _digging.has(button))
+		button.modulate.a = 0.45 if button.disabled else 1.0
 
 
 func _build_right(area: Control) -> void:
@@ -260,7 +302,7 @@ func _build_right(area: Control) -> void:
 	var defences := _card_row(area, UnitCatalog.defences(control.side))
 	defences.offset_top -= 112
 	defences.offset_bottom -= 112
-	_preparing.append(defences)
+	_digging.append(defences)
 	var strikes := HBoxContainer.new()
 	strikes.add_theme_constant_override("separation", 10)
 	strikes.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -313,10 +355,7 @@ func _process(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
 		if _toast_left <= 0.0:
-			if battle.preparing:
-				_advise()
-			else:
-				_say(_lesson_text())
+			_say(_advice())
 
 
 # --- Messages ---------------------------------------------------------------
@@ -343,9 +382,9 @@ func notify(text: String, side: String) -> void:
 	fade.tween_callback(line.queue_free)
 
 
-func toast(text: String) -> void:
+func toast(text: String, seconds := 2.4) -> void:
 	_say(text)
-	_toast_left = 2.4
+	_toast_left = seconds
 
 
 func _say(text: String) -> void:

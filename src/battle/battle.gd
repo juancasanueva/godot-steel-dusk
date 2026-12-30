@@ -5,6 +5,7 @@ extends Node3D
 signal started
 signal unit_added(unit: Unit)
 signal unit_removed(unit: Unit)  ## Taken back before the battle, not lost.
+signal built(unit: Unit)  ## A defence that was ordered during the battle is ready.
 signal unit_lost(unit: Unit, killer: Unit)
 signal promoted(unit: Unit)
 signal point_changed(point: CapturePoint, change: String)
@@ -130,9 +131,40 @@ func start() -> void:
 	started.emit()
 
 
-## Vehicles avoid the ground under a defence as long as it stands.
+## Work on a defence begins while the battle goes on.
+func build(unit: Unit) -> void:
+	unit.start_building()
+	_block(unit, true)
+	_make_way(unit)
+
+
+## Turns something that is still being built around a flag.
+func turn(unit: Unit, angle: float, flag: CapturePoint) -> void:
+	_block(unit, false)
+	deployment.turn(unit, angle, flag)
+	_block(unit, true)
+
+
+## The work is done.
+func complete(unit: Unit) -> void:
+	if unit.def.has("holds"):
+		_block(unit, true)
+		_make_way(unit)
+	if unit.spotted:
+		fx.dust(unit.position + Vector3.UP, 2.2, Vector3.UP * 1.5, kicked_up(Color(0.6, 0.5, 0.42)))
+	built.emit(unit)
+
+
+## Vehicles that were about to drive through a new defence of their own side look for another way.
+func _make_way(defence: Unit) -> void:
+	for unit in units:
+		if unit.alive and unit.faction == defence.faction and unit.crosses(defence.position, defence.def.width * 0.6 * UnitCatalog.SCALE):
+			unit.find_another_way()
+
+
+## Vehicles avoid the ground under a defence as long as it stands. Tank traps are in nobody's way until they are ready.
 func _block(unit: Unit, on: bool) -> void:
-	if not unit.fixed:
+	if not unit.fixed or (unit.building > 0.0 and unit.def.has("holds")):
 		return
 	var size := Vector2(unit.def.width, unit.def.length) * UnitCatalog.SCALE
 	var cost := Navigator.TRAPS if unit.def.has("holds") else Navigator.POSITION
@@ -203,6 +235,15 @@ func _from_save(saved: Dictionary) -> void:
 			_block(unit, true)
 
 
+## Vehicles that burn where they were destroyed.
+func wrecks() -> Array[Unit]:
+	var out: Array[Unit] = []
+	for wreck in _wrecks:
+		if not wreck.falling:
+			out.append(wreck.unit)
+	return out
+
+
 func remove(unit: Unit) -> void:
 	units.erase(unit)
 	unit_removed.emit(unit)
@@ -263,7 +304,7 @@ func _eyes() -> Array:
 	var sight := weather.sight()
 	var eyes := [[bases[player], 130.0 * sight]]
 	for unit in units:
-		if unit.faction == player and not unit.inert:
+		if unit.faction == player and not unit.inert and unit.building <= 0.0:
 			eyes.append([unit.position, unit.def.vision * sight])
 	for point in points:
 		if point.owner == player:
@@ -508,12 +549,12 @@ func _cover(unit: Unit, travel: Vector3) -> float:
 	if unit.inert or unit.airborne or absf(unit.speed) > 0.5:
 		return 1.0
 	for wall in units:
-		if wall.alive and wall.def.has("cover") and wall.stops(unit.position, -travel, BEHIND):
+		if wall.alive and wall.def.has("cover") and wall.building <= 0.0 and wall.stops(unit.position, -travel, BEHIND):
 			return wall.def.cover
 	return 1.0
 
 
-## Vehicles flatten the sandbags of the enemy and grind their way through tank traps of either side.
+## Vehicles flatten the sandbags of the enemy, and its tank traps while they are being built. Those that are ready hold up either side.
 func tick_walls(delta: float) -> void:
 	for wall in units:
 		if not wall.inert or not wall.alive:
@@ -521,7 +562,7 @@ func tick_walls(delta: float) -> void:
 		for unit in units:
 			if unit.fixed or unit.airborne or not unit.alive or absf(unit.speed) < 0.3 or not wall.touches(unit):
 				continue
-			if wall.def.has("holds"):
+			if wall.def.has("holds") and wall.building <= 0.0:
 				_wound(wall, BREAK_THROUGH * delta, unit)
 			elif unit.faction != wall.faction:
 				_wound(wall, wall.health, unit)

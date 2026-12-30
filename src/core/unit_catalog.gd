@@ -20,7 +20,7 @@ const _SHIELD := {"front": 700, "side": 100, "rear": 45}
 const _NEST_GUN := {"kind": "autocannon", "damage": 16, "penetration": 200, "reload": 0.2, "range": 185.0, "velocity": 320.0, "spread": 0.8, "traverse": 70.0}
 const _TANK_GUN := {"kind": "cannon", "damage": 270, "penetration": 1050, "reload": 4.0, "range": 235.0, "velocity": 330.0, "spread": 0.5, "traverse": 20.0}
 
-## Defences are `fixed`: they never move and hold no points. The `inert` ones have no weapon and are no target of their own.
+## Defences are `fixed`: they never move and hold no points. During a battle it takes `build` seconds to set one up. The `inert` ones have no weapon and are no target of their own.
 ## `hidden` shortens the distance from which they are seen, `cover` is the share of the damage that gets through to a vehicle
 ## behind them, and `holds` slows down whoever drives through.
 const UNITS := {
@@ -71,21 +71,21 @@ const UNITS := {
 		"armour": {"front": 60, "side": 50, "rear": 40}, "speed": 30.0, "turn": 110.0, "vision": 250.0,
 		"weapons": [{"kind": "missile", "damage": 385, "penetration": 930, "reload": 7.0, "range": 235.0, "velocity": 110.0, "spread": 0.0, "traverse": 100.0},
 			{"kind": "autocannon", "damage": 19, "penetration": 120, "reload": 0.27, "range": 165.0, "velocity": 300.0, "spread": 1.0, "traverse": 100.0}]},
-	"sandbags_nato": {"name": "Sandbags", "faction": "nato", "role": "sandbags", "model": "sandbags", "fixed": true, "inert": true, "cost": 30, "health": 420, "length": 1.8, "width": 8.0,
+	"sandbags_nato": {"name": "Sandbags", "faction": "nato", "role": "sandbags", "model": "sandbags", "fixed": true, "inert": true, "cost": 30, "build": 5.0, "health": 420, "length": 1.8, "width": 8.0,
 		"armour": _BAGS, "speed": 0.0, "turn": 0.0, "vision": 0.0, "cover": 0.55, "weapons": []},
-	"traps_nato": {"name": "Tank traps", "faction": "nato", "role": "traps", "model": "traps", "fixed": true, "inert": true, "cost": 30, "health": 600, "length": 3.4, "width": 9.0,
+	"traps_nato": {"name": "Tank traps", "faction": "nato", "role": "traps", "model": "traps", "fixed": true, "inert": true, "cost": 30, "build": 5.0, "health": 600, "length": 3.4, "width": 9.0,
 		"armour": _BAGS, "speed": 0.0, "turn": 0.0, "vision": 0.0, "holds": true, "weapons": []},
-	"nest_nato": {"name": "Machine gun nest", "faction": "nato", "role": "nest", "model": "nest", "fixed": true, "cost": 90, "health": 600, "length": 4.4, "width": 4.2,
+	"nest_nato": {"name": "Machine gun nest", "faction": "nato", "role": "nest", "model": "nest", "fixed": true, "cost": 90, "build": 15.0, "health": 600, "length": 4.4, "width": 4.2,
 		"armour": _NEST, "speed": 0.0, "turn": 0.0, "vision": 200.0, "hidden": 0.7, "weapons": [_NEST_GUN]},
-	"gun_nato": {"name": "Anti-tank gun", "faction": "nato", "role": "gun", "model": "at_gun", "fixed": true, "cost": 140, "health": 800, "length": 4.6, "width": 4.2,
+	"gun_nato": {"name": "Anti-tank gun", "faction": "nato", "role": "gun", "model": "at_gun", "fixed": true, "cost": 140, "build": 15.0, "health": 800, "length": 4.6, "width": 4.2,
 		"armour": _SHIELD, "speed": 0.0, "turn": 0.0, "vision": 230.0, "hidden": 0.6, "weapons": [_TANK_GUN]},
-	"sandbags_russia": {"name": "Sandbags", "faction": "russia", "role": "sandbags", "model": "sandbags", "fixed": true, "inert": true, "cost": 30, "health": 420, "length": 1.8, "width": 8.0,
+	"sandbags_russia": {"name": "Sandbags", "faction": "russia", "role": "sandbags", "model": "sandbags", "fixed": true, "inert": true, "cost": 30, "build": 5.0, "health": 420, "length": 1.8, "width": 8.0,
 		"armour": _BAGS, "speed": 0.0, "turn": 0.0, "vision": 0.0, "cover": 0.55, "weapons": []},
-	"traps_russia": {"name": "Tank traps", "faction": "russia", "role": "traps", "model": "traps", "fixed": true, "inert": true, "cost": 30, "health": 600, "length": 3.4, "width": 9.0,
+	"traps_russia": {"name": "Tank traps", "faction": "russia", "role": "traps", "model": "traps", "fixed": true, "inert": true, "cost": 30, "build": 5.0, "health": 600, "length": 3.4, "width": 9.0,
 		"armour": _BAGS, "speed": 0.0, "turn": 0.0, "vision": 0.0, "holds": true, "weapons": []},
-	"nest_russia": {"name": "Machine gun nest", "faction": "russia", "role": "nest", "model": "nest", "fixed": true, "cost": 90, "health": 600, "length": 4.4, "width": 4.2,
+	"nest_russia": {"name": "Machine gun nest", "faction": "russia", "role": "nest", "model": "nest", "fixed": true, "cost": 90, "build": 15.0, "health": 600, "length": 4.4, "width": 4.2,
 		"armour": _NEST, "speed": 0.0, "turn": 0.0, "vision": 200.0, "hidden": 0.7, "weapons": [_NEST_GUN]},
-	"gun_russia": {"name": "Anti-tank gun", "faction": "russia", "role": "gun", "model": "at_gun", "fixed": true, "cost": 140, "health": 800, "length": 4.6, "width": 4.2,
+	"gun_russia": {"name": "Anti-tank gun", "faction": "russia", "role": "gun", "model": "at_gun", "fixed": true, "cost": 140, "build": 15.0, "health": 800, "length": 4.6, "width": 4.2,
 		"armour": _SHIELD, "speed": 0.0, "turn": 0.0, "vision": 230.0, "hidden": 0.6, "weapons": [_TANK_GUN]},
 }
 

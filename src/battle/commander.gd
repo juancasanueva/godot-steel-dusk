@@ -1,13 +1,16 @@
 class_name Commander
 extends RefCounted
-## Plays one side: buys vehicles, sends groups to points, calls support and pulls damaged vehicles back.
+## Plays one side: buys vehicles, sends groups to points, digs in at its flags, calls support and pulls damaged vehicles back.
 
 const LEVELS := [
-	{"think": 4.0, "income": 0.75, "retreat": false, "supports": 0.15},
-	{"think": 2.4, "income": 1.0, "retreat": true, "supports": 0.5},
-	{"think": 1.4, "income": 1.3, "retreat": true, "supports": 1.0},
+	{"think": 4.0, "income": 0.75, "retreat": false, "supports": 0.15, "digs": 0.1},
+	{"think": 2.4, "income": 1.0, "retreat": true, "supports": 0.5, "digs": 0.2},
+	{"think": 1.4, "income": 1.3, "retreat": true, "supports": 1.0, "digs": 0.3},
 ]
 const MIX := {"scout": 1.0, "ifv": 3.0, "mbt": 5.0, "heavy": 2.6, "artillery": 1.6, "sam": 0.35, "helicopter": 1.8}
+const WORKS := ["gun", "gun", "gun", "nest", "traps"]  ## One of these at random when it digs in.
+const WORKS_AT_A_FLAG := 3
+const ENOUGH_VEHICLES := 6  ## Below that, every bit of supply goes into vehicles.
 
 var _battle: Battle
 var side: String
@@ -38,12 +41,21 @@ func tick(delta: float) -> void:
 func _buy() -> void:
 	if _saving == "":
 		_saving = _next_purchase()
-	if _saving != "" and _battle.can_deploy(_saving):
+	if _saving != "" and UnitCatalog.UNITS[_saving].get("fixed", false):
+		if _dig_in(_saving):
+			_saving = ""
+	elif _saving != "" and _battle.can_deploy(_saving):
 		_battle.deploy(_saving)
 		_saving = ""
 
 
+## `digs` is the share of its purchases that are defences, as long as a flag needs some.
 func _next_purchase() -> String:
+	var full := _battle.count(side) >= SideState.UNIT_LIMIT
+	if (full or randf() < _level.digs) and _flag_to_hold() != null:
+		return Deployment.of(side, WORKS.pick_random())
+	if full:
+		return ""
 	var have := {}
 	for unit in _battle.units:
 		if unit.faction == side:
@@ -65,6 +77,32 @@ func _next_purchase() -> String:
 		if need > best_need:
 			best_need = need
 			best = id
+	return best
+
+
+## Returns false as long as it has to wait for supply or for a look at the map.
+func _dig_in(id: String) -> bool:
+	var flag := _flag_to_hold()
+	if flag == null or _battle.deployment.defences(side) >= Deployment.MOST_DEFENCES:
+		return true
+	if _battle.sides[side].supply < UnitCatalog.UNITS[id].cost or not _battle.deployment.knows_road(side, flag):
+		return false
+	_battle.deployment.dig_in(id, side, flag)
+	return true
+
+
+## The held flag closest to the enemy that is quiet and has few defences, or null.
+func _flag_to_hold() -> CapturePoint:
+	if _battle.count(side) < ENOUGH_VEHICLES:
+		return null
+	var best: CapturePoint = null
+	var rival: Vector3 = _battle.bases[UnitCatalog.opponent(side)]
+	for flag in _battle.points:
+		if _battle.deployment.closed(side, flag) != "" or _threat(flag.position) > 0:
+			continue
+		var works := _battle.units.filter(func(unit: Unit) -> bool: return unit.fixed and unit.faction == side and unit.position.distance_to(flag.position) < Deployment.FIELD + 10.0)
+		if works.size() < WORKS_AT_A_FLAG and (best == null or flag.position.distance_squared_to(rival) < best.position.distance_squared_to(rival)):
+			best = flag
 	return best
 
 

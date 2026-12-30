@@ -181,7 +181,7 @@ func test_a_defender_digs_in_on_every_map() -> void:
 			for i in near_first.slice(0, Battle.DUG_IN).size():
 				var road := battle.navigator.find_path(battle.bases[UnitCatalog.opponent(side)], near_first[i].position)
 				check(traps.any(func(u: Unit) -> bool: return u.position.distance_to(near_first[i].position) < 110.0), "%s: %s has traps in front of its point %d" % [id, side, i])
-				check(guns.any(func(u: Unit) -> bool: return _covers(battle, u, road)), "%s: a gun of %s covers the road to its point %d" % [id, side, i])
+				check(guns.any(func(u: Unit) -> bool: return covers(battle, u, road)), "%s: a gun of %s covers the road to its point %d" % [id, side, i])
 			battle.deployment.clear(side)
 			for point in battle.points:
 				point.owner = ""
@@ -203,13 +203,3 @@ func test_attackers_start_equally_far_along_their_roads() -> void:
 					road += path[i - 1].distance_to(path[i])
 				check(road < Deployment.HEAD_START + 20.0, "%s: %s starts %d m ahead" % [id, unit.id, road])
 		finish(battle)
-
-
-## Whether a gun can hit something on the last part of a road.
-func _covers(battle: Battle, gun: Unit, road: PackedVector3Array) -> bool:
-	for i in range(1, road.size()):
-		for part in 10:
-			var at := road[i - 1].lerp(road[i], part / 10.0)
-			if at.distance_to(road[-1]) > 25.0 and at.distance_to(gun.position) < gun.def.weapons[0].range and battle.in_view(gun.position + Vector3.UP * 3.0, at + Vector3.UP * 2.5):
-				return true
-	return false

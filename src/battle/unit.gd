@@ -8,6 +8,8 @@ const SCAN_TIME := 0.3
 const RANK_BONUS := 0.09
 const REPAIR_DELAY := 7.0
 const REPAIR_RATE := 0.035
+const BURIED := 0.8  ## Share of its height that is still in the ground when the work on a defence begins.
+const HALF_BUILT := 0.3  ## Share of its strength that a defence has when the work begins.
 
 var battle: Battle
 var id: String
@@ -23,6 +25,7 @@ var order := Order.HOLD
 var airborne := false
 var fixed := false  ## A defence, which never moves.
 var inert := false  ## Without a weapon: sandbags and tank traps.
+var building := 0.0  ## Seconds until a defence that was ordered during the battle is ready.
 var flight: Flight  ## Only for helicopters.
 var bogey: Flyer  ## Jet or drone a SAM is tracking.
 var focus: Unit  ## Target the player ordered.
@@ -113,6 +116,34 @@ func stand(at: Vector3, facing: float) -> void:
 	_track_from = position
 
 
+func start_building() -> void:
+	building = def.build
+	health = max_health * HALF_BUILT
+	_show_work()
+
+
+## A defence rises from the ground while it is being built, and can neither fire nor protect anyone.
+func _build(delta: float) -> void:
+	delta = minf(delta, building)
+	building -= delta
+	health = minf(health + max_health * (1.0 - HALF_BUILT) * delta / def.build, max_health)
+	_show_work()
+	_lay_dust -= delta
+	if spotted and _lay_dust <= 0.0:
+		_lay_dust = 0.35
+		battle.fx.dust(position + forward().rotated(Vector3.UP, randf() * TAU) * radius + Vector3.UP * 0.4, 1.0, Vector3.UP * 1.2, battle.kicked_up(Color(0.60, 0.47, 0.33)))
+	if building <= 0.0:
+		battle.complete(self)
+
+
+func work_done() -> float:
+	return 1.0 - building / def.build if building > 0.0 else 1.0
+
+
+func _show_work() -> void:
+	view.position.y = -view.height() * BURIED * (1.0 - work_done())
+
+
 ## Stands by while the battle is being set up.
 func wait(delta: float) -> void:
 	view.visible = true
@@ -136,7 +167,7 @@ func to_save(numbers: Dictionary) -> Dictionary:
 			tasks.append({"order": task.order, "goal": task.goal, "enemy": enemy})
 	return {"id": id, "at": position, "heading": heading, "speed": speed, "health": health, "dealt": dealt, "rank": rank, "hurt_at": _hurt_at,
 		"seen_until": seen_until.duplicate(), "reload": _reload.duplicate(), "turret": view.turret_yaw, "gun": view.gun_pitch,
-		"tasks": tasks, "flight": flight.to_save() if airborne else {}, "revealed": revealed}
+		"tasks": tasks, "flight": flight.to_save() if airborne else {}, "revealed": revealed, "building": building}
 
 
 ## Everything but the orders, which may point at units that are not there yet.
@@ -148,6 +179,9 @@ func from_save(saved: Dictionary) -> void:
 	_hurt_at = saved.hurt_at
 	seen_until = saved.seen_until.duplicate()
 	revealed = saved.get("revealed", false)
+	building = saved.get("building", 0.0)
+	if fixed:
+		_show_work()
 	_reload.assign(saved.reload)
 	view.turret_yaw = saved.turret
 	view.gun_pitch = saved.gun
@@ -199,6 +233,20 @@ func remaining_path() -> PackedVector3Array:
 	if airborne:
 		return PackedVector3Array([battle.data.on_ground(flight.goal)]) if is_moving() else PackedVector3Array()
 	return _path.slice(_leg)
+
+
+## Whether the rest of its way leads past this place.
+func crosses(at: Vector3, within: float) -> bool:
+	var from := position
+	for to in remaining_path() if not airborne else PackedVector3Array():
+		if Geometry3D.get_closest_point_to_segment(at, from, to).distance_to(at) < within:
+			return true
+		from = to
+	return false
+
+
+func find_another_way() -> void:
+	_go(goal)
 
 
 func set_selected(on: bool) -> void:
@@ -284,6 +332,10 @@ func _go(to: Vector3) -> void:
 # --- Simulation -------------------------------------------------------------
 
 func tick(delta: float) -> void:
+	if building > 0.0:
+		_build(delta)
+		view.visible = spotted
+		return
 	if inert:
 		view.visible = spotted
 		return

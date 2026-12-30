@@ -91,7 +91,7 @@ func test_the_texts_in_the_code_are_translated() -> void:
 			found += 1
 			check(rows.has(text), "%s: '%s' is not in the table" % [path.get_file(), text])
 	# Hints and refusals can depend on something: every sentence in such a line counts.
-	var hints := RegEx.create_from_string("(?m)^.*(?:_say\\(|_refuse\\(|hinted\\.emit\\(|var why := |\treturn \").*$")
+	var hints := RegEx.create_from_string("(?m)^.*(?:_say\\(|toast\\(|_refuse\\(|hinted\\.emit\\(|var why := |\treturn \").*$")
 	var sentence := RegEx.create_from_string("\"([A-Z][^\"]*[a-z] [^\"]+|[A-Z]{4,})\"")
 	for path: String in ["res://src/battle/battle.gd", "res://src/battle/deployment.gd", "res://src/control/player_control.gd", "res://src/ui/hud.gd"]:
 		for line in hints.search_all(FileAccess.get_file_as_string(path)):

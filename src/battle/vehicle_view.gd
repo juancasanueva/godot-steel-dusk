@@ -22,6 +22,7 @@ var _scroll: Array[float] = [0.0, 0.0]
 var _recoil := 0.0
 var _gun_rest := Vector3.ZERO
 var _flash := 0.0
+var _height := 0.0
 
 
 static func load_scene(id: String) -> PackedScene:
@@ -93,6 +94,19 @@ func paint(parameter: String, value: Variant) -> void:
 	for mesh in meshes:
 		if is_instance_valid(mesh):
 			mesh.set_instance_shader_parameter(parameter, value)
+
+
+## Of the whole model above the ground, in metres.
+func height() -> float:
+	if _height == 0.0:
+		for mesh in meshes:
+			var box := mesh.get_aabb()
+			var node: Node3D = mesh
+			while node != self:
+				box = node.transform * box
+				node = node.get_parent_node_3d()
+			_height = maxf(_height, box.end.y)
+	return _height
 
 
 func muzzle_position() -> Vector3:

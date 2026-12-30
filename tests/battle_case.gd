@@ -54,3 +54,12 @@ func finish(battle: Battle) -> void:
 	battle.navigator.finish()
 	battle.world.free()
 	battle.free()
+
+## Whether a gun can hit something on the last part of a road.
+func covers(battle: Battle, gun: Unit, road: PackedVector3Array) -> bool:
+	for i in range(1, road.size()):
+		for part in 10:
+			var at := road[i - 1].lerp(road[i], part / 10.0)
+			if at.distance_to(road[-1]) > 25.0 and at.distance_to(gun.position) < gun.def.weapons[0].range and battle.in_view(gun.position + Vector3.UP * 3.0, at + Vector3.UP * 2.5):
+				return true
+	return false

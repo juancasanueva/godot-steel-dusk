@@ -15,6 +15,10 @@ var progress := 0.0
 var contested := false
 
 
+func belongs_to(side: String) -> bool:
+	return owner == side and progress >= 1.0
+
+
 ## `present` counts living units per faction. Returns "neutral" or a faction when ownership changes, else "".
 func advance(present: Dictionary, delta: float) -> String:
 	contested = present.get("nato", 0) > 0 and present.get("russia", 0) > 0

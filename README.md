@@ -99,15 +99,24 @@ Guns at your flags alone do not stop **Ace**. It gathers a group out of their re
 
 ![The bridge of Friedrichstadt under attack, with the countdown at the top](docs/mission.jpg)
 
-A small bridge on the campaign map marks a place where the attack is a mission. So far there are two: Friedrichstadt and Dresden.
+A small sign on the campaign map marks a place where the attack is a mission: a bridge for Friedrichstadt and Dresden, a truck for Leer and Wismar. In a mission tickets do not count, and a counter-attack on one of these places is an ordinary battle.
 
 **Hold the bridge.** Your spearhead has already taken the bridge in the middle of the map. Set up around it and hold it for six minutes until help arrives.
 
-- Tickets do not count. Other flags bring supply, but only the bridge decides.
+- Other flags bring supply, but only the bridge decides.
 - The enemy comes in waves. Red dots on the countdown show when it gets reinforcements.
 - When the bridge falls you have 45 seconds to take it back. When you do, the 45 seconds start anew.
 - If the time is up while the bridge is not yours, help cannot cross: take it back to win.
-- A counter-attack on one of these places is an ordinary battle.
+
+![A convoy in Leer after an air strike](docs/convoy.jpg)
+
+**Bring the convoy through.** Six trucks have to cross the town, past two flags to a third one. Three have to arrive within eight minutes.
+
+- The trucks leave after 45 seconds, or as soon as you press **Set off**. They follow the marked road by themselves and have no weapons.
+- They wait before every flag on their road until it is yours, and when they see an enemy ahead. They also drive out of the circle of a strike.
+- One button (or T) commands them. **Halt** stops the convoy and **Drive on** lets it go again. **Break through** sends it past a flag or an enemy that it waits for.
+- The line at the top shows the road with its flags and the trucks on it. Below it you see how many trucks have arrived (green), are on the road (white) or are lost (red).
+- Nobody can build on the road of the convoy.
 
 ### Skirmish
 
@@ -159,6 +168,7 @@ Shots give a position away in any weather, and radar sees aircraft through all o
 | Turn a defence, and any vehicle before the battle | Button beside the minimap | R or Shift+R |
 | Before the battle: take back | Button beside the minimap | Delete |
 | Attack-move, stop | Buttons beside the minimap | F, X |
+| Command the convoy of a mission | Button below its road at the top | T |
 | Select all, centre on selection | Button beside the minimap | C, Space |
 | Groups | – | Ctrl+1 to 9, then 1 to 9 |
 
@@ -233,6 +243,7 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/field.tscn     
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/war.tscn             # counter-attacks and veterans
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/skirmish.tscn        # skirmishes
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/bridge.tscn          # the bridge mission
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/convoy.tscn          # the convoy mission
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/medals.tscn          # medals
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/languages.tscn       # every panel in every language on a phone
 godot --headless --path . res://tests/resume.tscn -- berlin                         # stores a battle and compares it after loading: map
@@ -241,7 +252,8 @@ python3 tools/models/check_vehicles.py                                          
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7       # unattended battle: map, seconds, seed
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 420 7 0 fog # the same at midnight in fog
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 900 7 19.5 clear nato # the same, defended by BLUE
-godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- dresden 520 7 19 clear nato 1 # the mission, held by BLUE, against an average enemy
+godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- dresden 520 7 19 clear nato 1 # the bridge mission of BLUE, against an average enemy
+godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 520 7 19 clear russia 2 # the convoy of RED, against Ace
 godot --headless --fixed-fps 20 --path . res://tests/duel.tscn -- fulda 7 nato 2     # a player who digs in at three flags against Ace: map, seed, side of the player, level
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```

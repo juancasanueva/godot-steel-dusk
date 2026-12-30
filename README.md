@@ -23,7 +23,11 @@ Before a battle you have 1400 supplies to spend, and all the time you want. What
 - Veterans cost nothing, but take the place of ordinary vehicles in your budget.
 - When you fight the same battle again, your last plan is already in place.
 
-Defences can only be bought now. They cost no tickets when they fall, but hold no control points either. A side can have twelve.
+### Defences
+
+![Building guns, sandbags and tank traps around a captured flag in Leer](docs/field.jpg)
+
+Defences cost no tickets when they fall, but hold no control points either. A side can have twelve.
 
 | Defence | Use |
 |---------|-----|
@@ -31,6 +35,14 @@ Defences can only be bought now. They cost no tickets when they fall, but hold n
 | Tank traps | Hold up every vehicle until it has broken through |
 | Machine gun nest | Stops light vehicles and helicopters, but no tanks |
 | Anti-tank gun | Stops tanks and is hard to see until it fires. Weak from the side |
+
+During the battle you can build them around the flags you hold:
+
+- Click the circle of the flag. With vehicles selected, that click sends them there, so click its letter instead. A plus on the letter shows where you can build.
+- Choose a card, then places inside the lit ring. A click outside the ring closes it.
+- The flag has to be fully yours, with no enemy in its circle.
+- A gun or a nest takes 15 seconds, sandbags and tank traps take 5. Until then they are weak and of no use, and nothing is refunded.
+- The enemy digs in at its flags too. Flank its guns or shell them.
 
 ### Campaign
 
@@ -89,7 +101,9 @@ Shots give a position away in any weather, and radar sees aircraft through all o
 | Select all of one type | Double tap | Double click |
 | Move | Tap the ground | Click the ground |
 | Attack | Tap an enemy | Click an enemy |
-| Before the battle: turn, take back | Buttons beside the minimap | R or Shift+R, Delete |
+| Build at a flag you hold | Tap its circle or its letter | Click its circle or its letter |
+| Turn a defence, and any vehicle before the battle | Button beside the minimap | R or Shift+R |
+| Before the battle: take back | Button beside the minimap | Delete |
 | Attack-move, stop | Buttons beside the minimap | F, X |
 | Select all, centre on selection | Button beside the minimap | C, Space |
 | Groups | – | Ctrl+1 to 9, then 1 to 9 |
@@ -161,6 +175,7 @@ Cities are drawn larger than life so that tanks fit the small streets: 1.4 times
 godot --headless --path . -s tests/run_tests.gd                                     # game rules, camera, touch
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn            # campaign: attack, win, lose, resume, start over
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/setup.tscn           # setting up before a battle
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/field.tscn           # building at a flag during the battle
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/war.tscn             # counter-attacks and veterans
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/skirmish.tscn        # skirmishes
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/medals.tscn          # medals

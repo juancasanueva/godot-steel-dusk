@@ -610,9 +610,12 @@ func _advance(step: Vector3, delta: float, wish: float) -> void:
 
 
 ## Whether a vehicle of its own side stands against it and wants to go the other way.
+## Making room for one that waits or fires is of no use: it does not come any closer.
 func _meets_a_friend() -> bool:
 	for other in battle.units:
-		if other == self or other.faction != faction or not other.alive or other.airborne or not other.is_moving() or other._backing > 0.0 or (cargo and not other.cargo):
+		if other == self or other.faction != faction or not other.alive or other.airborne or (cargo and not other.cargo):
+			continue
+		if not other.is_moving() or other.held or other._should_halt() or other._backing > 0.0:
 			continue
 		if position.distance_to(other.position) < radius + other.radius + Battle.APART + 1.0 and _way().dot(other._way()) < 0.0:
 			return true

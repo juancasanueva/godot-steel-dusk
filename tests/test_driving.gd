@@ -144,3 +144,74 @@ func test_vehicles_let_each_other_pass_in_the_gap_behind_doemitz() -> void:
 		_pass(battle, 45.0)
 		check(one.position.distance_to(north) < 14.0 and other.position.distance_to(south) < 14.0, "%s: they stop at %s and %s" % [ids, one.position, other.position])
 		finish_strikes(battle)
+
+
+## Whoever stands still makes no room, however often the other one backs out.
+func test_vehicles_get_past_trucks_that_wait() -> void:
+	var battle := make_battle_with_strikes("wismar")
+	for i in battle.points.size():
+		battle.points[i].id = battle.data.meta.objectives[i].id
+	var mission := ConvoyMission.new(battle, "russia", "ECB")
+	for place: int in [123, 125, 126, 128]:
+		for i in ConvoyMission.TRUCKS:
+			var truck := battle.spawn("truck_russia", mission.road[place - roundi(i * ConvoyMission.GAP / Deployment.STEP)])
+			truck.follow(mission.road)
+			truck.held = true
+		var gun := battle.spawn("msta", mission.road[place + 12])
+		gun.command_move(mission.road[place - 50])
+		_pass(battle, 100.0)
+		check(not gun.is_moving(), "%d: it is still at %s" % [place, gun.position])
+		for unit in battle.units:
+			unit.free()
+		battle.units.clear()
+	finish_strikes(battle)
+
+
+func test_vehicles_get_past_a_howitzer_that_fires() -> void:
+	for spot: Array in [["cologne", "pzh2000", "m1a2", Vector3(-45, 0, 178), -3.07, Vector3(-89, 0, 78), Vector3(-25.5, 0, 223.5), Vector3(-55.5, 0, 145.5)],
+			["tittmoning", "pzh2000", "leopard2a7", Vector3(-272, 0, -247), -1.12, Vector3(-402, 0, -304), Vector3(-220.5, 0, -289.5), Vector3(-325.5, 0, -205.5)]]:
+		var battle := make_battle_with_strikes(spot[0])
+		battle.shells = Shells.new()
+		battle.shells.battle = battle
+		battle.add_child(battle.shells)
+		var howitzer := battle.spawn(spot[1], spot[3], spot[4])
+		var enemy := battle.spawn("store_russia", spot[5])
+		enemy.seen_until.nato = INF
+		howitzer.command_move(spot[6], true)
+		_pass(battle, 1.5)
+		var tank := battle.spawn(spot[2], spot[6], 0.0)
+		tank.command_move(spot[7])
+		_pass(battle, 60.0)
+		check(howitzer.can_hit(enemy) and not tank.is_moving(), "%s: the tank is still at %s" % [spot[0], tank.position])
+		finish_strikes(battle)
+
+
+## Its orders outlast the time in which it makes room, also when the battle is stored meanwhile.
+func test_a_vehicle_that_backs_out_keeps_its_orders() -> void:
+	for stored: bool in [false, true]:
+		var battle := make_battle_with_strikes("doemitz")
+		var one := battle.spawn("t90m", battle.data.on_ground(Vector3(704, 0, 292)), 0.0)
+		var other := battle.spawn("t90m", battle.data.on_ground(Vector3(722, 0, 242)), PI)
+		one.command_move(battle.data.on_ground(Vector3(735, 0, 225)))
+		one.command_move(battle.data.on_ground(Vector3(745, 0, 205)), false, true)
+		other.command_move(battle.data.on_ground(Vector3(700, 0, 310)))
+		other.command_move(battle.data.on_ground(Vector3(690, 0, 330)), false, true)
+		var time := 0.0
+		while one.right_of_way() == 0 and other.right_of_way() == 0 and time < 30.0:
+			_pass(battle, TICK)
+			time += TICK
+		check(time < 30.0, "one of them backs out")
+		var units: Array[Unit] = [one, other]
+		if stored:
+			var saved := units.map(func(unit: Unit) -> Dictionary: return unit.to_save({}))
+			finish_strikes(battle)
+			battle = make_battle_with_strikes("doemitz")
+			for i in 2:
+				units[i] = battle.spawn(saved[i].id, saved[i].at, saved[i].heading)
+				units[i].from_save(saved[i])
+				units[i].resume_orders(saved[i].tasks, units)
+		_pass(battle, 60.0)
+		for i in 2:
+			var goal: Vector3 = [Vector3(745, 0, 205), Vector3(690, 0, 330)][i]
+			check(units[i].order == Unit.Order.HOLD and Vector2(units[i].position.x - goal.x, units[i].position.z - goal.z).length() < 14.0, "%s: it stops at %s" % [stored, units[i].position])
+		finish_strikes(battle)

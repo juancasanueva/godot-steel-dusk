@@ -4,6 +4,7 @@ extends RefCounted
 
 const AUTHOR := "Juan Casanueva"
 const MORE_GAMES := "https://apps.apple.com/developer/juan-casanueva/id427769040"
+const PRIVACY := "https://steel-dusk.juancasanueva.com/privacy"  ## App Store Connect names the same address.
 const FONT_LICENCE := "res://assets/fonts/OFL.txt"
 
 const CREDITS: Array[Dictionary] = [
@@ -33,7 +34,7 @@ static func page(licences: Callable, closed: Callable) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	column.add_child(row)
-	for button: Button in [Dialogs.button(row, "Licences", licences), Dialogs.button(row, "More Games", open_store), Dialogs.button(row, "Done", closed, true)]:
+	for button: Button in [Dialogs.button(row, "Licences", licences), Dialogs.button(row, "Privacy policy", open_privacy), Dialogs.button(row, "More Games", open_store), Dialogs.button(row, "Done", closed, true)]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return parts[0]
 
@@ -41,6 +42,10 @@ static func page(licences: Callable, closed: Callable) -> Control:
 ## The other games and apps in the App Store.
 static func open_store() -> void:
 	OS.shell_open(MORE_GAMES)
+
+
+static func open_privacy() -> void:
+	OS.shell_open(PRIVACY)
 
 
 static func licences(back: Callable) -> Control:

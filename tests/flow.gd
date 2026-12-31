@@ -130,6 +130,8 @@ func _play() -> void:
 	_expect(_shows_part("OpenStreetMap contributors"), "and the credits")
 	_expect(main._modal.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "More Games" and b.pressed.is_connected(AboutView.open_store)),
 		"with a button for the other games")
+	_expect(main._modal.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "Privacy policy" and b.pressed.is_connected(AboutView.open_privacy)),
+		"and one for the privacy policy")
 	_expect(_press("Licences") and _shows_part("Permission is hereby granted"), "the licences can be read")
 	_escape()
 	await get_tree().process_frame

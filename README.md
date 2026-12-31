@@ -314,7 +314,7 @@ On macOS, set `HOME` instead of `XDG_DATA_HOME`, or the tests change your own sa
 
 ## Credits
 
-The game shows these under About, on the campaign map. New sources belong in `src/ui/about.gd` too.
+The game shows these under About, on the campaign map. New sources belong in `src/ui/about.gd` too. About also leads to the [privacy policy](https://steel-dusk.juancasanueva.com/privacy), which the App Store asks for.
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License. The files in `maps/` are derived from it.
 - District borders on the campaign map: © [BKG](https://www.bkg.bund.de) (2026) [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), VG2500, simplified and merged. Countries, rivers and main roads: [Natural Earth](https://www.naturalearthdata.com), public domain.

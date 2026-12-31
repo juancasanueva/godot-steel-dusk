@@ -23,3 +23,7 @@ func test_licences_cover_the_engine_its_parts_and_the_font() -> void:
 
 func test_more_games_leads_to_the_page_of_the_developer() -> void:
 	equal(AboutView.MORE_GAMES, "https://apps.apple.com/developer/juan-casanueva/id427769040")
+
+
+func test_the_privacy_policy_is_on_the_website_of_the_game() -> void:
+	equal(AboutView.PRIVACY, "https://steel-dusk.juancasanueva.com/privacy")

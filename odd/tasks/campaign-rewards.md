@@ -49,4 +49,4 @@ What the user agreed to: "Right now every place you conquer counts the same, so 
 - The menu was 20 units too high in ten languages. The title is a little smaller and the gaps are narrower now. Nothing more fits into the left column.
 - Tests (2026-12-31): 303 unit tests, eleven scene tests, storing on four maps, all languages, 116 tests of the tools and 24 models pass. Native assessment: medium, no review due.
 - Risk: none of the items. Saves only get optional entries, and battles stored before go on.
-- Next step: the user tries it. Merging and pushing wait for their OK.
+- User (2026-12-31, verbatim), after trying it in the Linux version: "its perfect", then "yes, merge it into main and push". Feature closed.

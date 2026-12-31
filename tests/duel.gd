@@ -1,14 +1,17 @@
 extends Node3D
-## The enemy against a player who digs in at three flags: godot --headless --fixed-fps 20 --path . res://tests/duel.tscn -- map seed side level [digs|drives|mission [income [log]]]
+## The enemy against a player who digs in at three flags: godot --headless --fixed-fps 20 --path . res://tests/duel.tscn -- map seed side level [digs|drives|mission [income [log]]] [rewards=side:place,place]
 ## With `drives` the player attacks everywhere instead, with `mission` they hold the bridge.
 ## `side` is that of the player, `level` (0 to 2) that of the enemy. More `income` than 1 stands for a player who gets more out of the same supply.
 
 const DugIn := preload("res://tests/dug_in.gd")
+const Sim := preload("res://tests/sim.gd")
 const LIMIT := 1200.0
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	var rewards := Sim.rewards_in(args)
+	args = Array(args).filter(func(arg: String) -> bool: return not arg.begins_with("rewards="))
 	seed(int(args[1]))
 	var side := args[2]
 	var enemy := UnitCatalog.opponent(side)
@@ -21,7 +24,7 @@ func _ready() -> void:
 	var battle := Battle.new()
 	add_child(battle)
 	var mission := args.size() > 4 and args[4] == "mission"
-	battle.begin(world, "", int(args[3]), audio, null, {}, {"defender": side if mission else "", "mission": mission})
+	battle.begin(world, "", int(args[3]), audio, null, {}, {"defender": side if mission else "", "mission": mission, "rewards": rewards})
 	var index := 0 if side == "nato" else 1
 	battle.commanders[index] = Commander.new(battle, side, 2) if args.size() > 4 and args[4] == "drives" else DugIn.new(battle, side)
 	battle.sides[side].income_factor = 1.0

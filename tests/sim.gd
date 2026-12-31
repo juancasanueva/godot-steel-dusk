@@ -6,13 +6,8 @@ extends Node3D
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var rewards := {}
-	for arg in args.duplicate():
-		if arg.begins_with("rewards="):
-			args.remove_at(args.find(arg))
-			var places: Array[String] = []
-			places.assign(arg.get_slice(":", 1).split(","))
-			rewards[arg.trim_prefix("rewards=").get_slice(":", 0)] = Rewards.of(places)
+	var rewards := rewards_in(args)
+	args = Array(args).filter(func(arg: String) -> bool: return not arg.begins_with("rewards="))
 	seed(int(args[2]) if args.size() > 2 else 7)
 	var file := MapFile.open(args[0])
 	var data := MapData.from_file(file)
@@ -108,6 +103,17 @@ func _notice_jams(battle: Battle, stands: Dictionary) -> void:
 		else:
 			entry.from = unit.position
 			entry.time = 0.0
+
+
+## The rewards for each side, from texts like "rewards=nato:hamburg,cologne".
+static func rewards_in(args: PackedStringArray) -> Dictionary:
+	var out := {}
+	for arg in args:
+		if arg.begins_with("rewards="):
+			var places: Array[String] = []
+			places.assign(arg.get_slice(":", 1).split(","))
+			out[arg.trim_prefix("rewards=").get_slice(":", 0)] = Rewards.of(places)
+	return out
 
 
 ## A Raider leads the raid. RAID can name its vehicles, separated by commas, instead of those that Auto chooses. With STILL nobody leads it, and it stays where it is.

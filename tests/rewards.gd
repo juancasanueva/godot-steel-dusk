@@ -6,6 +6,8 @@ extends "res://tests/war.gd"
 func _play() -> void:
 	var land: Dictionary = main.board.file.meta
 	_expect(land.places.all(func(place: Dictionary) -> bool: return _tells(place.id)), "every card tells what its place gives")
+	var nameless := _markers()._order.filter(func(entry: Dictionary) -> bool: return entry.shift == Vector2.INF).map(func(entry: Dictionary) -> String: return entry.name)
+	_expect(nameless.is_empty(), "every name has room on the map: %s" % [nameless])
 	for id: String in ["cologne", "frankfurt", "leer", "hamburg"]:
 		main.campaign.conquer(id)
 	await _reopen()

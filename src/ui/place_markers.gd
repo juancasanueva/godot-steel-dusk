@@ -64,7 +64,7 @@ func _choose_names() -> void:
 		var at := map.screen_of(entry.id)
 		entry.size = size_
 		entry.shift = Vector2.INF
-		for shift: Vector2 in [Vector2(0, 40), Vector2(width * 0.5 + 26, 7), Vector2(-width * 0.5 - 26, 7), Vector2(0, -26)]:
+		for shift: Vector2 in [Vector2(0, 40), Vector2(width * 0.5 + 26, 7), Vector2(-width * 0.5 - 26, 7), Vector2(0, -26), Vector2(width * 0.5 + 36, 7), Vector2(-width * 0.5 - 36, 7)]:
 			var frame := Rect2(at + shift - Vector2(width * 0.5, 17), Vector2(width, 22)).grow(2)
 			if not used.any(func(r: Rect2) -> bool: return r.intersects(frame)):
 				used.append(frame)

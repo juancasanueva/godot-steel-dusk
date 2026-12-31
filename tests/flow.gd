@@ -111,7 +111,7 @@ func _play() -> void:
 	_expect(main.campaign.taken() == 1, "a defeat changes nothing")
 
 	_expect(_press("RED"), "the side can be changed")
-	_expect(main.campaign.taken() == 0 and main.board.chosen == "berlin", "RED has a campaign of its own and starts in Berlin")
+	_expect(main.campaign.taken() == 0 and main.board.chosen == "buckow", "RED has a campaign of its own and starts in Buckow")
 	_expect(_press("BLUE"), "and changed back")
 	main.board.present(main.campaign, ["cologne"] as Array[String])
 	main.board.present(main.campaign)

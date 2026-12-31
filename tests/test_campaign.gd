@@ -110,6 +110,16 @@ func test_the_suggested_target_is_open() -> void:
 	equal(campaign.suggest("a"), "b", "after a victory the nearest target comes next")
 
 
+## Not in Dresden, which waits with a mission.
+func test_a_campaign_starts_at_a_simple_place() -> void:
+	var land := MapFile.open("campaign/germany").meta
+	for side: String in ["nato", "russia"]:
+		DirAccess.remove_absolute(PATH)
+		var campaign := Campaign.new(land, side, PATH)
+		equal(campaign.suggest(""), "cologne" if side == "nato" else "buckow", side)
+		equal(Mission.at(campaign.suggest("")), "", "without a mission")
+
+
 func test_an_unreadable_save_is_kept_beside_the_new_one() -> void:
 	var damaged := "[campaign]\n\nnato=[\"a\", \"b"
 	var kept := PATH + ".damaged"

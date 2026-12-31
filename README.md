@@ -156,7 +156,7 @@ Fifteen medals reward what you do in the campaign and in skirmishes, six of them
 |-----|--------|
 | Berlin, Hamburg, Cologne, Frankfurt, Dresden | City centres |
 | Rothenburg, Tübingen, Straubing, Torgau, Görlitz, Wismar, Leer, Friedrichstadt | Old towns: town walls, market squares, rivers and canals |
-| Ummerstadt | A little town with few buildings among open fields |
+| Ummerstadt, Dömitz, Ornbau, Buckow, Tittmoning | Little towns with few buildings: open fields, a harbour, river meadows, two lakes, a castle |
 | Fulda Gap, Magdeburg Börde | Open fields, villages, wind farm |
 
 ![Cologne, tanks in front of the cathedral](docs/cologne.jpg)

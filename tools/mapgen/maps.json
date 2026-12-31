@@ -240,5 +240,68 @@
       {"name": "Schelmsrangen", "kind": "park", "x": 190, "y": 265},
       {"name": "Alte Töpferei", "kind": "culture", "x": 262, "y": -18}
     ]
+  },
+  {
+    "id": "doemitz",
+    "name": "Dömitz",
+    "subtitle": "Harbour town on the Elbe",
+    "kind": "town",
+    "lat": 53.1385,
+    "lon": 11.2587,
+    "objectives": [
+      {"name": "Elbe Meadows", "kind": "park", "x": -286, "y": 31},
+      {"name": "Feuerwehr Dömitz", "kind": "civic", "x": -112, "y": 187},
+      {"name": "Elde Bridge", "kind": "transit", "x": 78, "y": 89},
+      {"name": "Mühlenstraße", "kind": "home", "x": 243, "y": -256},
+      {"name": "Hafenplatz", "kind": "civic", "x": 250, "y": -12}
+    ]
+  },
+  {
+    "id": "ornbau",
+    "name": "Ornbau",
+    "subtitle": "Walled town on the Altmühl",
+    "kind": "town",
+    "lat": 49.1730,
+    "lon": 10.6553,
+    "brooks": 8,
+    "objectives": [
+      {"name": "Wehr Ornbau", "kind": "park", "x": -292, "y": -121},
+      {"name": "Untere Bastei", "kind": "culture", "x": -154, "y": 242},
+      {"name": "Altmühl Bridge", "kind": "transit", "x": -20, "y": 40},
+      {"name": "Marienkapelle", "kind": "worship", "x": 123, "y": 245},
+      {"name": "Altmühl Meadows", "kind": "park", "x": 299, "y": -89}
+    ]
+  },
+  {
+    "id": "buckow",
+    "name": "Buckow",
+    "subtitle": "Between two lakes in the hills",
+    "kind": "town",
+    "lat": 52.5676,
+    "lon": 14.0750,
+    "brooks": 4,
+    "objectives": [
+      {"name": "Stadtmühlenbrücke", "kind": "transit", "x": -160, "y": 110},
+      {"name": "Schlosspark Buckow", "kind": "park", "x": -70, "y": 290},
+      {"name": "Königstraße", "kind": "civic", "x": 8, "y": -60},
+      {"name": "Lindenstraße", "kind": "home", "x": 250, "y": -65},
+      {"name": "Griepensee", "kind": "park", "x": 308, "y": 127}
+    ]
+  },
+  {
+    "id": "tittmoning",
+    "name": "Tittmoning",
+    "subtitle": "Castle town on the Salzach",
+    "kind": "town",
+    "lat": 48.0622,
+    "lon": 12.7676,
+    "brooks": 4,
+    "objectives": [
+      {"name": "Burg Tittmoning", "kind": "culture", "x": -284, "y": -185},
+      {"name": "Alter Sportplatz", "kind": "park", "x": -106, "y": -284},
+      {"name": "St. Sebastian", "kind": "worship", "x": -100, "y": 400},
+      {"name": "Stadtplatz", "kind": "civic", "x": -37, "y": 40},
+      {"name": "Salzachbrücke", "kind": "transit", "x": 80, "y": 292}
+    ]
   }
 ]

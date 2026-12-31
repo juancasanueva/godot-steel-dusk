@@ -8,6 +8,7 @@ const PATH := "user://campaign.cfg"
 const STRIKES: Array[float] = [0.25, 0.45, 0.65]  ## Chance of a counter-attack after a battle, for each difficulty.
 const FOOTHOLD := 2  ## The enemy leaves a side alone that holds fewer places.
 const VETERANS := 3
+const STARTS := {"nato": "cologne", "russia": "buckow"}  ## The first battle that each side is offered.
 
 var side: String
 var threat := ""  ## A taken place that the enemy marches on. It falls unless the player defends it in the next battle.
@@ -186,7 +187,7 @@ func suggest(wish: String) -> String:
 	if can_fight(wish) or open.is_empty():
 		return wish if can_fight(wish) else ""
 	if _held.is_empty():
-		return open[0]
+		return STARTS[side] if STARTS[side] in open else open[0]
 	var last := _spot(_held.back())
 	open.sort_custom(func(a: String, b: String) -> bool: return _spot(a).distance_squared_to(last) < _spot(b).distance_squared_to(last))
 	return open[0]

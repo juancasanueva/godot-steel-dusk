@@ -814,8 +814,8 @@ func separation(unit: Unit) -> Vector3:
 				away = Vector3(randf() - 0.5, 0, randf() - 0.5)
 				distance = maxf(away.length(), 0.01)
 			var yield_ := 1.0 if unit.is_moving() == other.is_moving() else (0.55 if unit.is_moving() else 1.5)
-			if unit.cargo != other.cargo and unit.faction == other.faction and not other.fixed:
-				yield_ = 0.25 if unit.cargo else 3.0  # Trucks have the right of way.
+			if unit.right_of_way() != other.right_of_way() and unit.faction == other.faction and not other.fixed:
+				yield_ = 0.25 if unit.right_of_way() > other.right_of_way() else 3.0  # Trucks go first, and whoever backs out goes last.
 			push += away / distance * (limit - distance) * 2.6 * yield_
 	return push.limit_length(9.0)
 

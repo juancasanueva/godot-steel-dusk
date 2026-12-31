@@ -11,6 +11,7 @@ const REPAIR_RATE := 0.035
 const REJOIN := 5  ## Places of a road that it leaves out when it cannot get on.
 const LOOKS := 20.0  ## Metres that have to be free of walls before it cuts a corner.
 const LEAVES_WALLS := 1.5  ## Metres per second.
+const BACKS_OUT := 4.0  ## Seconds that it drives back when it meets another vehicle in a narrow street.
 const BURIED := 0.8  ## Share of its height that is still in the ground when the work on a defence begins.
 const HALF_BUILT := 0.3  ## Share of its strength that a defence has when the work begins.
 
@@ -55,6 +56,7 @@ var _reload: Array[float] = []
 var _scan := 0.0
 var _hurt_at := -100.0
 var _stuck := 0.0
+var _backing := 0.0  ## Seconds that it still makes room for a vehicle it has met.
 var _up := Vector3.UP
 var _rock := 0.0
 var _rock_speed := 0.0
@@ -361,6 +363,7 @@ func _go(to: Vector3) -> void:
 		flight.goal = to
 		return
 	_waiting = true
+	_backing = 0.0
 	_request += 1
 	var ticket := _request
 	var rest := PackedVector3Array()
@@ -473,7 +476,18 @@ func _drive(delta: float) -> void:
 	var wish := 0.0
 	var turn := 0.0
 	var reversing := false
-	if not held and not _waiting and _leg < _path.size() and not _should_halt():
+	if _backing > 0.0 and not held and _leg < _path.size():
+		_backing -= delta
+		var back := _path[maxi(_leg - 1, 0)] - position
+		back.y = 0.0
+		if back.length() < 3.0 and _leg > 1:
+			_leg -= 1
+		elif back.length() >= 3.0:
+			turn = clampf(wrapf(atan2(back.x, back.z) - heading, -PI, PI), -1.0, 1.0)
+		wish = def.speed * _terrain_pace() * -0.5
+		if _backing <= 0.0:
+			_go(goal)
+	elif not held and not _waiting and _leg < _path.size() and not _should_halt():
 		var to := _path[_leg] - position
 		to.y = 0.0
 		var distance := to.length()
@@ -587,9 +601,32 @@ func _advance(step: Vector3, delta: float, wish: float) -> void:
 		_stuck += delta
 		if _stuck > 2.6:
 			_stuck = 0.0
-			_go(goal)
+			if _meets_a_friend():
+				_backing = BACKS_OUT
+			else:
+				_go(goal)
 	else:
 		_stuck = maxf(_stuck - delta, 0.0)
+
+
+## Whether a vehicle of its own side stands against it and wants to go the other way.
+func _meets_a_friend() -> bool:
+	for other in battle.units:
+		if other == self or other.faction != faction or not other.alive or other.airborne or not other.is_moving() or other._backing > 0.0 or (cargo and not other.cargo):
+			continue
+		if position.distance_to(other.position) < radius + other.radius + Battle.APART + 1.0 and _way().dot(other._way()) < 0.0:
+			return true
+	return false
+
+
+## Where it wants to go next.
+func _way() -> Vector3:
+	return position.direction_to(_path[_leg]) if _leg < _path.size() else Vector3.ZERO
+
+
+## In a narrow street the one with the lower number makes room.
+func right_of_way() -> int:
+	return -1 if _backing > 0.0 and is_moving() else 1 if cargo else 0
 
 
 func _terrain_pace() -> float:

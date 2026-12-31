@@ -93,3 +93,54 @@ func test_trucks_get_around_the_corners_of_their_road() -> void:
 				_pass(battle, 9.0)
 				check(mission.place_at(truck.position) - from > 4, "%s from %s to %s" % [spot[0], at, truck.position])
 		finish_strikes(battle)
+
+
+## Two squares with a lane of 6 m between them.
+func _lane() -> Battle:
+	return _town([Rect2i(4, 24, 14, 14), Rect2i(18, 30, 26, 2), Rect2i(44, 24, 14, 14)])
+
+
+func test_vehicles_that_meet_in_a_narrow_street_let_each_other_pass() -> void:
+	for ids: Array in [["m1a2", "leopard2a7"], ["bradley", "m1a2"], ["fennek", "pzh2000"], ["iris_t", "bradley"]]:
+		for lead: int in [0, 6, 12]:  # Metres that the first one is ahead.
+			var battle := _lane()
+			var one := battle.spawn(ids[0], _at(battle, 24 + lead / 3, 30), -PI / 2.0)
+			var other := battle.spawn(ids[1], _at(battle, 42, 31), PI / 2.0)
+			var east := _at(battle, 54, 28)
+			var west := _at(battle, 8, 34)
+			one.command_move(east)
+			other.command_move(west)
+			_pass(battle, 50.0)
+			check(one.position.distance_to(east) < 12.0 and other.position.distance_to(west) < 12.0, "%s %d: they stop at %s and %s" % [ids, lead, one.position, other.position])
+			finish_strikes(battle)
+
+
+func test_columns_that_meet_in_a_narrow_street_let_each_other_pass() -> void:
+	var battle := _lane()
+	var goals := {}
+	for i in 3:
+		var one := battle.spawn("m1a2", _at(battle, 26 - i * 4, 30), -PI / 2.0)
+		goals[one] = _at(battle, 50 + i * 3, 27 + i * 3)
+		var other := battle.spawn("bradley", _at(battle, 36 + i * 4, 31), PI / 2.0)
+		goals[other] = _at(battle, 12 - i * 3, 27 + i * 3)
+	for unit: Unit in goals:
+		unit.command_move(goals[unit])
+	_pass(battle, 90.0)
+	for unit: Unit in goals:
+		check(unit.position.distance_to(goals[unit]) < 14.0, "%s stops at %s, %d m from its goal" % [unit.id, unit.position, unit.position.distance_to(goals[unit])])
+	finish_strikes(battle)
+
+
+## They blocked each other for good in this gap between two houses, where neither is right in front of the other.
+func test_vehicles_let_each_other_pass_in_the_gap_behind_doemitz() -> void:
+	for ids: Array in [["t90m", "t90m"], ["msta", "pantsir"], ["t14", "bmp3"]]:
+		var battle := make_battle_with_strikes("doemitz")
+		var one := battle.spawn(ids[0], battle.data.on_ground(Vector3(704, 0, 292)), 0.0)
+		var other := battle.spawn(ids[1], battle.data.on_ground(Vector3(722, 0, 242)), PI)
+		var north := battle.data.on_ground(Vector3(735, 0, 225))
+		var south := battle.data.on_ground(Vector3(700, 0, 310))
+		one.command_move(north)
+		other.command_move(south)
+		_pass(battle, 45.0)
+		check(one.position.distance_to(north) < 14.0 and other.position.distance_to(south) < 14.0, "%s: they stop at %s and %s" % [ids, one.position, other.position])
+		finish_strikes(battle)

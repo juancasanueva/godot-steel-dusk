@@ -15,7 +15,7 @@ var _icons := {}  ## Drawing does not hold on to textures, so they are kept here
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for name_: String in ["attack", "flag", "lock", "shield", "bridge", "truck", "fuel"]:
+	for name_: String in ["attack", "flag", "lock", "shield", "bridge", "truck", "fuel"] + Rewards.KINDS.values().map(func(kind: Dictionary) -> String: return kind.icon):
 		_icons[name_] = UiStyle.icon(name_)
 
 
@@ -45,6 +45,7 @@ func _choose_names() -> void:
 		var mine := map.campaign.holder(place.id) == map.campaign.side
 		var threatened: bool = place.id == map.campaign.threat and not map.skirmish
 		_order.append({"id": place.id, "name": place.name, "open": open, "threatened": threatened, "mine": mine, "mission": Mission.at(place.id) if _has_mission(place.id) else "", "chosen": place.id == map.chosen,
+			"reward": "" if map.skirmish else Rewards.at(place.id),
 			"rank": 0 if place.id == map.chosen else 1 if open or threatened else 2 if mine else 3})
 	_order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank)
 	var used: Array[Rect2] = []
@@ -90,10 +91,15 @@ func _draw_place(entry: Dictionary) -> void:
 	var picture: Texture2D = _icons["attack" if entry.open else "shield" if entry.threatened else "flag" if entry.mine else "lock"]
 	draw_texture_rect(picture, Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, UiStyle.INK if entry.open else Color(1, 1, 1, 1.0 if entry.mine else 0.75))
 	if entry.mission != "":
-		var spot := at + Vector2(radius, -radius) * 0.9
+		var spot := at + Vector2(0.707, -0.707) * (radius + 9.0)
 		draw_circle(spot, 13.0, UiStyle.INK, true, -1.0, true)
 		draw_circle(spot, 11.5, Color.WHITE if entry.open else Color(0.8, 0.77, 0.88), true, -1.0, true)
 		draw_texture_rect(_icons[SIGNS[entry.mission]], Rect2(spot - Vector2.ONE * 9.0, Vector2.ONE * 18.0), false, UiStyle.INK)
+	if entry.reward != "":
+		var spot := at - Vector2(0.707, 0.707) * (radius + 9.0)
+		draw_circle(spot, 13.0, UiStyle.INK, true, -1.0, true)
+		draw_circle(spot, 11.5, UiStyle.GOOD if entry.mine else UiStyle.GOOD.lerp(Color(0.8, 0.77, 0.88), 0.35) if entry.open else Color(0.62, 0.68, 0.70), true, -1.0, true)
+		draw_texture_rect(_icons[Rewards.KINDS[entry.reward].icon], Rect2(spot - Vector2.ONE * 7.5, Vector2.ONE * 15.0), false, UiStyle.INK)
 	if entry.shift == Vector2.INF:
 		return
 	var width := UiStyle.BOLD.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, entry.size).x

@@ -22,7 +22,7 @@ func test_every_kind_is_at_two_places_one_near_each_side() -> void:
 		var kind: String = Rewards.PLACES[id]
 		found[kind] = found.get(kind, []) + [id]
 		equal(Rewards.at(id), kind, id)
-		check(Rewards.about(id) != "" and not Rewards.about(id).contains("%d"), "it says what it gives: " + Rewards.about(id))
+		check(Rewards.about(id, "nato") != "" and not Rewards.about(id, "nato").contains("%"), "it says what it gives: " + Rewards.about(id, "nato"))
 	equal(found.keys().size(), Rewards.KINDS.size(), "kinds that are somewhere")
 	for kind: String in found:
 		equal(found[kind].size(), 2, "places with a " + kind)
@@ -30,7 +30,8 @@ func test_every_kind_is_at_two_places_one_near_each_side() -> void:
 	for near_: Array in [near_blue, near_red]:
 		check(near_.filter(func(id: String) -> bool: return Rewards.at(id) != "").size() >= 3, "a choice for the first attack: %s" % [near_])
 		check(near_.any(func(id: String) -> bool: return Rewards.at(id) == ""), "and a place without a reward")
-	equal([Rewards.at("fulda"), Rewards.about("fulda")], ["", ""], "a place without a reward")
+	check(Rewards.about("cologne", "nato").contains("Leopard 2A7") and Rewards.about("cologne", "russia").contains("T-90M"), "each side has its own tank")
+	equal([Rewards.at("fulda"), Rewards.about("fulda", "nato")], ["", ""], "a place without a reward")
 
 
 func test_a_campaign_has_the_rewards_of_the_places_it_holds() -> void:
@@ -60,13 +61,13 @@ func test_nothing_changes_without_rewards() -> void:
 		equal(side.price(id), float(UnitCatalog.SUPPORTS[id].cost), id)
 
 
-func test_factories_make_tanks_cheaper_and_nothing_else() -> void:
+func test_factories_make_the_battle_tank_cheaper_and_nothing_else() -> void:
 	for factories: int in [1, 2]:
 		var side := SideState.new("nato")
 		side.accept({"factory": factories})
 		for id: String in UnitCatalog.UNITS:
 			var def: Dictionary = UnitCatalog.UNITS[id]
-			equal(side.price(id), roundf(def.cost * (1.0 - Rewards.DISCOUNT * factories)) if def.role in ["mbt", "heavy"] else float(def.cost), id)
+			equal(side.price(id), def.cost - Rewards.CHEAPER * factories if id in ["leopard2a7", "t90m"] else float(def.cost), id)
 		for id: String in UnitCatalog.SUPPORTS:
 			equal(side.price(id), float(UnitCatalog.SUPPORTS[id].cost), id)
 
@@ -96,18 +97,19 @@ func test_the_lower_price_counts_during_the_battle() -> void:
 	var side: SideState = battle.sides.nato
 	side.accept({"factory": 2})
 	battle.start()
-	var price := side.price("m1a2")
+	var price := side.price("leopard2a7")
+	check(price < UnitCatalog.UNITS.leopard2a7.cost, "it is cheaper: %d" % price)
 	side.supply = price - 1.0
-	check(not battle.can_deploy("m1a2"), "one short")
+	check(not battle.can_deploy("leopard2a7"), "one short")
 	side.supply = price + 5.0
-	check(battle.deploy("m1a2") != null, "just enough")
-	equal([side.supply, side.ledger.of("m1a2").paid], [5.0, price], "supply left and paid")
+	check(battle.deploy("leopard2a7") != null, "enough")
+	equal([side.supply, side.ledger.of("leopard2a7").paid], [5.0, price], "supply left and paid")
 	finish(battle)
 
 
 func test_a_veteran_takes_the_place_of_a_tank_at_its_present_price() -> void:
 	var old := [{"id": "leopard2a7", "rank": 2, "dealt": 900.0}]
-	equal(Deployment.budget("nato", old, {"factory": 1}), Deployment.BUDGET - roundf(UnitCatalog.UNITS.leopard2a7.cost * (1.0 - Rewards.DISCOUNT)), "with a factory")
+	equal(Deployment.budget("nato", old, {"factory": 1}), Deployment.BUDGET - (UnitCatalog.UNITS.leopard2a7.cost - Rewards.CHEAPER), "with a factory")
 	equal(Deployment.budget("nato", old), Deployment.BUDGET - UnitCatalog.UNITS.leopard2a7.cost, "without one")
 
 
@@ -140,12 +142,12 @@ func test_a_battle_keeps_the_rewards_it_began_with() -> void:
 	var again := SideState.new("nato")
 	again.from_save(stored)
 	equal([again.rewards, again.free_strikes, again.supply], [side.rewards, 1, side.supply], "after resuming")
-	equal(again.price("m1a2"), side.price("m1a2"), "price of a tank")
+	equal(again.price("leopard2a7"), side.price("leopard2a7"), "price of a tank")
 	stored.erase("rewards")
 	stored.erase("free_strikes")
 	var old := SideState.new("nato")
 	old.from_save(stored)
-	equal([old.rewards, old.free_strikes, old.price("m1a2")], [{}, 0, float(UnitCatalog.UNITS.m1a2.cost)], "a battle from before there were rewards")
+	equal([old.rewards, old.free_strikes, old.price("leopard2a7")], [{}, 0, float(UnitCatalog.UNITS.leopard2a7.cost)], "a battle from before there were rewards")
 
 
 func test_a_battle_remembers_the_veterans_that_it_cost() -> void:

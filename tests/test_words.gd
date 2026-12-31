@@ -67,6 +67,8 @@ func test_the_catalogues_are_translated() -> void:
 	for medal: Dictionary in Medals.LIST.values():
 		texts.append_array([medal.name, medal.text])
 	texts.append_array(MedalsView.LEVELS.slice(1))
+	for reward: Dictionary in Rewards.KINDS.values():
+		texts.append_array([reward.name, reward.about])
 	for lesson: Array in Hud.LESSONS:
 		texts.append_array(lesson.slice(1))
 	for id in UnitCatalog.defences("nato"):

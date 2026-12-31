@@ -34,6 +34,7 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var def: Dictionary = UnitCatalog.SUPPORTS[id]
+	var price: float = battle.sides[control.side].price(id)
 	var wait := battle.supports.ready_in(control.side, id)
 	var ready_ := battle.supports.can_call(control.side, id)
 	var armed := control.mode == id
@@ -47,4 +48,4 @@ func _draw() -> void:
 		draw_arc(middle, radius - 5.0, -PI / 2, -PI / 2 + TAU * (1.0 - wait / def.cooldown), 48, Color(1, 1, 1, 0.55), 4.0, true)
 		draw_string(UiStyle.BOLD, Vector2(0, size.y - 13), "%d" % ceilf(wait), HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, UiStyle.TEXT)
 	else:
-		draw_string(UiStyle.BOLD, Vector2(0, size.y - 13), str(def.cost), HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, UiStyle.INK if armed else UiStyle.AMBER)
+		draw_string(UiStyle.BOLD, Vector2(0, size.y - 13), "%d" % price, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, UiStyle.INK if armed else UiStyle.GOOD if price < def.cost else UiStyle.AMBER)

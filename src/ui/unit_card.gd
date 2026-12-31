@@ -45,20 +45,21 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var def: Dictionary = UnitCatalog.UNITS[id]
 	var supply: float = battle.sides[def.faction].supply
+	var price: float = battle.sides[def.faction].price(id)
 	var ready_ := battle.deployment.refusal(id) == "" if _placed else battle.can_deploy(id)
 	var armed := control.mode == id
 	var frame := Rect2(Vector2.ZERO, size)
 	var lift := 0.10 if is_hovered() and ready_ else 0.0
 	draw_style_box(UiStyle.box(Color(0.21, 0.165, 0.31, 0.9).lightened(0.25 if armed else lift + _shine * 0.4) if ready_ or armed else Color(0.12, 0.09, 0.18, 0.84), 13,
 		UiStyle.AMBER if armed else Color(UiStyle.AMBER, 0.75) if ready_ else UiStyle.LINE, 4 if armed else 2 if ready_ else 1), frame)
-	var share := clampf(supply / def.cost, 0.0, 1.0)
+	var share := clampf(supply / price, 0.0, 1.0)
 	if share < 1.0:
 		draw_style_box(UiStyle.box(Color(1, 1, 1, 0.06), 12, Color.TRANSPARENT, 0), Rect2(2, 2 + (size.y - 4) * (1.0 - share), size.x - 4, (size.y - 4) * share))
 	var width := size.x + 6.0
 	draw_texture_rect(_portrait, Rect2(Vector2(-3, 9), Vector2(width, width * 2.0 / 3.0)), false, Color(1, 1, 1, 1.0 if ready_ else 0.42))
 	var font := UiStyle.BOLD
-	var cost := str(def.cost)
-	var tone := UiStyle.AMBER if ready_ else (UiStyle.MUTED if supply >= def.cost else Color(1.0, 0.55, 0.5, 0.8))
+	var cost := "%d" % price
+	var tone := (UiStyle.GOOD if price < def.cost else UiStyle.AMBER) if ready_ else (UiStyle.MUTED if supply >= price else Color(1.0, 0.55, 0.5, 0.8))
 	var cost_width := font.get_string_size(cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 19.0
 	var left := (size.x - cost_width) * 0.5
 	draw_texture_rect(UiStyle.icon("supply"), Rect2(left, size.y - 25, 15, 15), false, tone)

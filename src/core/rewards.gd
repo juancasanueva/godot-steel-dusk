@@ -4,14 +4,13 @@ extends RefCounted
 
 const PLACES := {"hamburg": "port", "wismar": "port", "frankfurt": "airport", "berlin": "airport",
 	"cologne": "factory", "goerlitz": "factory", "tuebingen": "hospital", "dresden": "hospital"}
-const SUPPLY := 150.0  ## More to set up the force, for every port.
-const DISCOUNT := 0.1  ## On tanks, for every factory.
-const TANKS: Array[String] = ["mbt", "heavy"]
+const SUPPLY := 100.0  ## More to set up the force, for every port.
+const CHEAPER := 30.0  ## The battle tank, for every factory.
 const KINDS := {
-	"port": {"icon": "port", "about": "Port: %d more supply to set up your force"},
-	"airport": {"icon": "airstrike", "about": "Airport: one free air strike in every battle"},
-	"factory": {"icon": "factory", "about": "Factory: tanks cost %d%% less"},
-	"hospital": {"icon": "health", "about": "Hospital: your best lost veteran comes back"},
+	"port": {"icon": "port", "name": "Port", "about": "Port: %d more supply to set up your force"},
+	"airport": {"icon": "airstrike", "name": "Airport", "about": "Airport: one free air strike in every battle"},
+	"factory": {"icon": "factory", "name": "Factory", "about": "Factory: the %s costs %d less"},
+	"hospital": {"icon": "health", "name": "Hospital", "about": "Hospital: your best lost veteran comes back"},
 }
 
 
@@ -20,13 +19,33 @@ static func at(place: String) -> String:
 	return PLACES.get(place, "")
 
 
-## What a place gives, in the language of the player. Empty when it gives nothing.
-static func about(place: String) -> String:
+## What a place gives a side, in the language of the player. Empty when it gives nothing.
+static func about(place: String, side: String) -> String:
 	var kind := at(place)
 	if kind == "":
 		return ""
 	var text := Words.t(KINDS[kind].about)
-	return text % SUPPLY if kind == "port" else text % roundi(DISCOUNT * 100.0) if kind == "factory" else text
+	match kind:
+		"port":
+			return text % SUPPLY
+		"factory":
+			return text % [UnitCatalog.title(UnitCatalog.roster(side).filter(_is_cheaper)[0]), CHEAPER]
+	return text
+
+
+## What a kind of place is called, in the language of the player.
+static func title(place: String) -> String:
+	return Words.t(KINDS[at(place)].name) if at(place) != "" else ""
+
+
+## What so many places of a kind give together, for a short sign.
+static func amount(kind: String, places: int) -> String:
+	match kind:
+		"port":
+			return "+%d" % (SUPPLY * places)
+		"factory":
+			return "−%d" % (CHEAPER * places)
+	return "×%d" % places
 
 
 ## How many places of each kind are among these.
@@ -42,5 +61,8 @@ static func of(places: Array[String]) -> Dictionary:
 static func price(id: String, rewards: Dictionary) -> float:
 	if UnitCatalog.SUPPORTS.has(id):
 		return UnitCatalog.SUPPORTS[id].cost
-	var def: Dictionary = UnitCatalog.UNITS[id]
-	return roundf(def.cost * (1.0 - DISCOUNT * rewards.get("factory", 0))) if def.role in TANKS else float(def.cost)
+	return UnitCatalog.UNITS[id].cost - (CHEAPER * rewards.get("factory", 0) if _is_cheaper(id) else 0.0)
+
+
+static func _is_cheaper(id: String) -> bool:
+	return UnitCatalog.UNITS[id].role == "mbt"

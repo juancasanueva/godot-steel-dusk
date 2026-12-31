@@ -198,12 +198,18 @@ static func _news(campaign: Campaign, all: bool, defending: bool, report: Dictio
 		out.append(["The last place has fallen. The campaign is won.", UiStyle.MUTED])
 	elif report.taken != "":
 		out.append([Words.t("The front line moves. %d of %d places taken.") % [campaign.taken(), campaign.ids().size()], UiStyle.MUTED])
+		if Rewards.at(report.taken) != "":
+			out.append([Rewards.about(report.taken, campaign.side), UiStyle.GOOD])
 	elif not defending:
 		out.append(["The front line did not move.", UiStyle.MUTED])
 	if report.lost != "" and not defending:
 		out.append([Words.t("Nobody defended %s, and it fell to %s.") % [campaign.title(report.lost), enemy], UiStyle.BAD])
+	if Rewards.at(report.lost) != "":
+		out.append([Words.t("Reward lost: %s") % Rewards.title(report.lost), UiStyle.BAD])
 	if report.threat != "":
 		out.append([Words.t("%s strikes back and marches on %s.") % [enemy, campaign.title(report.threat)], UiStyle.BAD])
+	if report.back:
+		out.append([Words.t("Back from the hospital: %s") % ", ".join(report.back.map(func(veteran: Dictionary) -> String: return UnitCatalog.title(veteran.id))), UiStyle.GOOD])
 	return out
 
 

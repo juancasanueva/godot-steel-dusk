@@ -32,6 +32,7 @@ var _picture: TextureRect
 var _name: Label
 var _about: Label
 var _state: Label
+var _reward: HBoxContainer  ## What the place gives to whoever holds it.
 var _enemy: VBoxContainer
 var _start: Button
 var _mission: Button  ## The other way to fight at a place with a mission, for skirmishes.
@@ -90,7 +91,7 @@ func _build_left(area: Control) -> void:
 	column.add_theme_constant_override("separation", 6)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area.add_child(column)
-	column.add_child(UiStyle.label("STEEL DUSK", 60, UiStyle.TEXT, UiStyle.BOLD))
+	column.add_child(UiStyle.label("STEEL DUSK", 56, UiStyle.TEXT, UiStyle.BOLD))
 	Dialogs.choice(column, ["Campaign", "Skirmish"], int(settings.skirmish), func(i: int) -> void:
 		if settings.skirmish != (i == 1):
 			settings.skirmish = i == 1
@@ -105,10 +106,10 @@ func _build_left(area: Control) -> void:
 
 func _panel(column: Container) -> VBoxContainer:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiStyle.box(UiStyle.GLASS, 20, UiStyle.LINE, 1, 12))
+	card.add_theme_stylebox_override("panel", UiStyle.box(UiStyle.GLASS, 20, UiStyle.LINE, 1, 11))
 	column.add_child(card)
 	var inside := VBoxContainer.new()
-	inside.add_theme_constant_override("separation", 8)
+	inside.add_theme_constant_override("separation", 6)
 	card.add_child(inside)
 	return inside
 
@@ -122,7 +123,7 @@ func _build_campaign(column: Container) -> void:
 			side_changed.emit(next),
 		[UnitCatalog.FACTION_COLOURS.nato, UnitCatalog.FACTION_COLOURS.russia])
 	_standing = VBoxContainer.new()
-	_standing.add_theme_constant_override("separation", 8)
+	_standing.add_theme_constant_override("separation", 5)
 	inside.add_child(_standing)
 	var row := HBoxContainer.new()
 	row.custom_minimum_size.y = 40
@@ -168,11 +169,14 @@ func _build_card(column: Container) -> void:
 	_about = UiStyle.label("", 16, UiStyle.MUTED)
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(_about)
+	_reward = HBoxContainer.new()
+	_reward.add_theme_constant_override("separation", 8)
+	inside.add_child(_reward)
 	_state = UiStyle.label("", 18, UiStyle.TEXT)
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	inside.add_child(_state)
 	_enemy = VBoxContainer.new()
-	_enemy.add_theme_constant_override("separation", 6)
+	_enemy.add_theme_constant_override("separation", 5)
 	inside.add_child(_enemy)
 	_build_hours()
 	_enemy.add_child(UiStyle.label("Enemy commander", 16, UiStyle.MUTED))
@@ -311,6 +315,7 @@ func choose(id: String) -> void:
 	_about.text = place.subtitle
 	_about.add_theme_color_override("font_color", UiStyle.MUTED)
 	_picture.texture = _picture_of(id)
+	_show_reward(id)
 	var open := settings.skirmish or campaign.can_fight(id)
 	var mine := campaign.holder(id) == campaign.side
 	var resumes := _resumes(id)
@@ -350,6 +355,19 @@ func choose(id: String) -> void:
 		if id == campaign.threat and not settings.skirmish:
 			_about.text = Words.t("%s is attacking. If you fight elsewhere first, this place falls.") % UnitCatalog.side_name(UnitCatalog.opponent(campaign.side))
 			_about.add_theme_color_override("font_color", UiStyle.BAD)
+
+
+func _show_reward(id: String) -> void:
+	_reward.visible = Rewards.at(id) != "" and not settings.skirmish
+	for part in _reward.get_children():
+		_reward.remove_child(part)
+		part.queue_free()
+	if _reward.visible:
+		_reward.add_child(RewardsRow.sign_of(Rewards.at(id), 18.0))
+		var text := UiStyle.label(Rewards.about(id, map.campaign.side), 16, UiStyle.GOOD)
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_reward.add_child(text)
 
 
 func _resumes(id: String) -> bool:

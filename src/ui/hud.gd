@@ -237,6 +237,10 @@ func _build_top(area: Control) -> void:
 		_sky.add_theme_stylebox_override(state, style)
 	_sky.pressed.connect(func() -> void: toast(_weather_report()))
 	corner.add_child(_sky)
+	if battle.sides[control.side].rewards:
+		var gifts := RewardsRow.of(battle.sides[control.side].rewards)
+		corner.add_child(gifts)
+		_preparing.append(gifts)
 	area.add_child(corner)
 	_show_sky()
 	_pin(corner, Control.PRESET_TOP_RIGHT)

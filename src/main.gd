@@ -212,6 +212,8 @@ func _attack(id: String) -> void:
 		price.append(Words.t("This gives up the battle for %s that you left.") % campaign.title(_waiting.map))
 	if not campaign.threat in ["", id] and not settings.skirmish:
 		price.append(Words.t("%s is marching on %s. It falls if you fight here first.") % [UnitCatalog.side_name(UnitCatalog.opponent(campaign.side)), campaign.title(campaign.threat)])
+		if Rewards.at(campaign.threat) != "":
+			price.append(Words.t("You would lose its reward: %s.") % Rewards.title(campaign.threat))
 	if price.is_empty():
 		start.call()
 	else:
@@ -283,7 +285,7 @@ func _start_battle(saved := {}) -> void:
 	var weather := Weather.chosen(settings.sky, settings.window, randi()) if skirmish else Weather.expected(settings.map, campaign.taken(), settings.window, randi())
 	var mission := _has_mission()
 	battle.begin(world, settings.side, settings.difficulty, audio, weather, saved.get("battle", {}),
-		{"defender": settings.side if _kind == "defend" or mission else "", "mission": mission, "veterans": [] if skirmish else campaign.veterans})
+		{"defender": settings.side if _kind == "defend" or mission else "", "mission": mission, "veterans": [] if skirmish else campaign.veterans, "rewards": {} if skirmish else {settings.side: campaign.rewards()}})
 	battle.fx.shake = camera.add_shake
 	weather_view = WeatherView.new()
 	_stage.add_child(weather_view)
@@ -364,10 +366,10 @@ func _restart() -> void:
 func _on_ended(winner: String) -> void:
 	var finished := battle
 	var won := winner == battle.player
-	var report := {"taken": "", "lost": "", "threat": ""}
+	var report := {"taken": "", "lost": "", "threat": "", "back": []}
 	if _kind != "skirmish":
 		report = campaign.settle(settings.map, won, Campaign.STRIKES[settings.difficulty])
-		campaign.keep_veterans(battle.survivors(battle.player))
+		report.back = campaign.keep_veterans(battle.survivors(battle.player), battle.fallen(battle.player))
 	var earned := medals.record(Medals.facts(battle, winner, _kind, settings, campaign, report))
 	_forget_battle()
 	audio.ui("victory" if won else "defeat", -2.0)

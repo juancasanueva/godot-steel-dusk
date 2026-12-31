@@ -25,9 +25,9 @@ var box := Rect2()
 var edge_scroll := false
 var pointer := Vector2.ZERO
 var touch_used := false
+var groups := VehicleGroups.new()
 
 var _gestures := TouchGestures.new()
-var _groups := {}
 var _left_from := Vector2.INF
 var _right_from := Vector2.INF
 var _middle := false
@@ -181,13 +181,13 @@ func _mouse_motion(event: InputEventMouseMotion) -> void:
 
 
 func _key(event: InputEventKey) -> void:
-	var number := event.physical_keycode - KEY_1
-	if number >= 0 and number < 9:
-		if event.ctrl_pressed or event.meta_pressed:
-			_groups[number] = selection.duplicate()
-			hinted.emit(Words.t("Group %d set") % (number + 1))
-		elif _groups.has(number):
-			_recall(number)
+	var number := event.physical_keycode - KEY_0
+	if number >= 1 and number <= 9:
+		if not event.ctrl_pressed and not event.meta_pressed:
+			recall(number)
+		elif not selection.is_empty():
+			groups.put(number, selection)
+			hinted.emit(Words.t("Group %d set") % number)
 		return
 	match event.physical_keycode:
 		KEY_R when battle.preparing or site:
@@ -358,16 +358,26 @@ func select_same_type(at: Vector2) -> void:
 		return u.id == unit.id and not camera.is_position_behind(u.position) and view.has_point(camera.unproject_position(u.position))))
 
 
-func _recall(number: int) -> void:
-	var alive: Array[Unit] = []
-	for unit in _groups[number]:
-		if is_instance_valid(unit) and unit.alive:
-			alive.append(unit)
-	_groups[number] = alive
-	if alive == selection and not alive.is_empty():
+## Selects a group, or goes there when it is selected already.
+func recall(number: int) -> void:
+	var members := groups.of(number)
+	if members.is_empty():
+		return
+	if UnitCatalog.UNITS.has(mode):
+		set_mode("")
+	if groups.is_group(number, selection):
 		centre_on_selection()
 	else:
-		select(alive.duplicate())
+		select(members)
+
+
+## Makes the selection this group and returns true. It dissolves the group when nothing else is selected.
+func change_group(number: int) -> bool:
+	var next := selection
+	if groups.is_group(number, selection):
+		next = []
+	groups.put(number, next)
+	return not next.is_empty()
 
 
 func centre_on_selection() -> void:
@@ -378,6 +388,7 @@ func centre_on_selection() -> void:
 
 
 func _forget(unit: Unit) -> void:
+	groups.forget(unit)
 	if selection.has(unit):
 		selection.erase(unit)
 		selection_changed.emit()

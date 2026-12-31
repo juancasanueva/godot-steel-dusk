@@ -299,6 +299,7 @@ func _start_battle(saved := {}) -> void:
 	control.edge_scroll = settings.edge_scroll
 	_stage.add_child(control)
 	control.setup(battle, camera, settings.side)
+	control.groups.from_save(saved.get("groups", {}), battle.units)
 	control.pause_requested.connect(_pause)
 	overlay.join(battle, control)
 	hud = Hud.new()
@@ -324,7 +325,7 @@ func _keep_battle() -> void:
 		return
 	var rig := camera.rig
 	BattleSave.keep({
-		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "sky": settings.sky, "mission": settings.mission, "battle": battle.to_save(), "plan": _plan,
+		"kind": _kind, "map": settings.map, "side": settings.side, "difficulty": settings.difficulty, "window": settings.window, "sky": settings.sky, "mission": settings.mission, "battle": battle.to_save(), "plan": _plan, "groups": control.groups.to_save(battle.units),
 		"camera": {"focus": rig.focus, "yaw": rig.yaw, "distance": rig.distance, "tilt": rig.tilt},
 	})
 

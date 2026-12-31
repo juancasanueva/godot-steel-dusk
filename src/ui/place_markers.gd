@@ -3,6 +3,9 @@ extends Control
 ## Badges and names of the battlefields on the campaign map.
 
 const SIGNS := {"bridge": "bridge", "convoy": "truck", "raid": "fuel"}  ## The icon of every kind of mission.
+const MISSION_SIGN := Vector2(0.707, -0.707)  ## Where it is, seen from the badge.
+const REWARD_SIGN := Vector2(-0.707, -0.707)
+const SIGN_GAP := 9.0
 
 var map: CampaignMap
 
@@ -50,7 +53,11 @@ func _choose_names() -> void:
 	_order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank < b.rank)
 	var used: Array[Rect2] = []
 	for entry in _order:
-		used.append(Rect2(map.screen_of(entry.id) - Vector2(17, 17), Vector2(34, 34)))
+		var at := map.screen_of(entry.id)
+		used.append(Rect2(at - Vector2(17, 17), Vector2(34, 34)))
+		for sign_: Array in [[entry.mission, MISSION_SIGN], [entry.reward, REWARD_SIGN]]:
+			if sign_[0] != "":
+				used.append(Rect2(at + sign_[1] * (_radius(entry) + SIGN_GAP) - Vector2(11, 11), Vector2(22, 22)))
 	for entry in _order:
 		var size_ := 23 if entry.chosen else 19
 		var width := UiStyle.BOLD.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
@@ -65,6 +72,10 @@ func _choose_names() -> void:
 				break
 
 
+func _radius(entry: Dictionary) -> float:
+	return (17.0 if entry.open or entry.threatened else 14.0 if entry.mine else 12.0) + (3.0 if entry.chosen else 0.0)
+
+
 func _draw() -> void:
 	if map == null or map.campaign == null:
 		return
@@ -76,9 +87,7 @@ func _draw_place(entry: Dictionary) -> void:
 	var at := map.screen_of(entry.id)
 	var holder := map.campaign.holder(entry.id)
 	var tone: Color = UnitCatalog.FACTION_COLOURS[holder]
-	var radius := 17.0 if entry.open or entry.threatened else 14.0 if entry.mine else 12.0
-	if entry.chosen:
-		radius += 3.0
+	var radius := _radius(entry)
 	if (entry.open and not map.skirmish) or entry.threatened:
 		var beat := fposmod(_clock * (1.3 if entry.threatened else 0.8), 1.0)
 		var alarm: Color = UnitCatalog.FACTION_COLOURS[UnitCatalog.opponent(holder)] if entry.threatened else UiStyle.AMBER
@@ -91,12 +100,12 @@ func _draw_place(entry: Dictionary) -> void:
 	var picture: Texture2D = _icons["attack" if entry.open else "shield" if entry.threatened else "flag" if entry.mine else "lock"]
 	draw_texture_rect(picture, Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, UiStyle.INK if entry.open else Color(1, 1, 1, 1.0 if entry.mine else 0.75))
 	if entry.mission != "":
-		var spot := at + Vector2(0.707, -0.707) * (radius + 9.0)
+		var spot := at + MISSION_SIGN * (radius + SIGN_GAP)
 		draw_circle(spot, 13.0, UiStyle.INK, true, -1.0, true)
 		draw_circle(spot, 11.5, Color.WHITE if entry.open else Color(0.8, 0.77, 0.88), true, -1.0, true)
 		draw_texture_rect(_icons[SIGNS[entry.mission]], Rect2(spot - Vector2.ONE * 9.0, Vector2.ONE * 18.0), false, UiStyle.INK)
 	if entry.reward != "":
-		var spot := at - Vector2(0.707, 0.707) * (radius + 9.0)
+		var spot := at + REWARD_SIGN * (radius + SIGN_GAP)
 		draw_circle(spot, 13.0, UiStyle.INK, true, -1.0, true)
 		draw_circle(spot, 11.5, UiStyle.GOOD if entry.mine else UiStyle.GOOD.lerp(Color(0.8, 0.77, 0.88), 0.35) if entry.open else Color(0.62, 0.68, 0.70), true, -1.0, true)
 		draw_texture_rect(_icons[Rewards.KINDS[entry.reward].icon], Rect2(spot - Vector2.ONE * 7.5, Vector2.ONE * 15.0), false, UiStyle.INK)

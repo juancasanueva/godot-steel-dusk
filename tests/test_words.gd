@@ -102,7 +102,7 @@ func test_the_texts_in_the_code_are_translated() -> void:
 		for text: String in texts.values():
 			check(rows.has(text), "'%s' is not in the table" % text)
 	var said := RegEx.create_from_string("\"([A-Z%][^\"]* [^\"]*)\"")
-	for path: String in ["res://src/battle/bridge_mission.gd", "res://src/battle/convoy_mission.gd", "res://src/battle/raid_mission.gd"]:
+	for path: String in ["res://src/battle/bridge_mission.gd", "res://src/battle/convoy_mission.gd", "res://src/battle/raid_mission.gd", "res://src/ui/group_bar.gd", "res://src/ui/group_button.gd"]:
 		for hit in said.search_all(FileAccess.get_file_as_string(path)):
 			check(rows.has(hit.get_string(1)), "%s: '%s' is not in the table" % [path.get_file(), hit.get_string(1)])
 	check(found > 90, "the code was searched: %d texts" % found)

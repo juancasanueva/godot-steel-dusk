@@ -272,12 +272,23 @@ func _draw_units() -> void:
 			var share := unit.health / unit.max_health
 			var tone := colour if not mine else UiStyle.BAD.lerp(UiStyle.AMBER, share * 2.0) if share < 0.5 else UiStyle.AMBER.lerp(UiStyle.GOOD, share * 2.0 - 1.0)
 			draw_rect(Rect2(frame.position, Vector2(width * share, frame.size.y)), Color(tone, bars))
+		if mine:
+			_draw_groups(at + Vector2(-31 if unit.selected else -25, 6).lerp(Vector2(-18, 6 - 20 * bars), far), unit)
 		if unit.rank > 0 and far < 1.0:
 			for i in unit.rank:
 				var tip := at + Vector2(33 if unit.selected else 27, -4 - i * 5)
 				var chevron := PackedVector2Array([tip + Vector2(-6, 5), tip, tip + Vector2(6, 5)])
 				draw_polyline(chevron, Color(UiStyle.INK, 0.8 * (1.0 - far)), 5.0, true)
 				draw_polyline(chevron, Color(UiStyle.AMBER, 1.0 - far), 2.5, true)
+
+
+## The numbers of its groups end where the bar or the badge of a vehicle begins.
+func _draw_groups(at: Vector2, unit: Unit) -> void:
+	var numbers := control.groups.numbers_of(unit)
+	if numbers.is_empty():
+		return
+	var text := "·".join(numbers.map(str))
+	_text(at - Vector2(UiStyle.BOLD.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, 0), text, 18, UiStyle.AMBER, UiStyle.BOLD)
 
 
 func _draw_orders() -> void:

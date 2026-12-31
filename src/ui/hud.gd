@@ -257,12 +257,17 @@ func _weather_report() -> String:
 func _build_left(area: Control, file: MapFile, camera: RtsCamera) -> void:
 	var stack := VBoxContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.alignment = BoxContainer.ALIGNMENT_END  # The small map stays at the edge, whatever appears above it.
 	stack.add_theme_constant_override("separation", 8)
 	area.add_child(stack)
 	var chosen := SelectionPanel.new()
 	chosen.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	stack.add_child(chosen)
 	chosen.setup(control)
+	var groups := GroupBar.new()
+	stack.add_child(groups)
+	groups.setup(control)
+	groups.told.connect(func(text: String) -> void: toast(text, 5.0))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 8)

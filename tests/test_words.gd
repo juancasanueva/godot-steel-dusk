@@ -28,6 +28,18 @@ func test_translations_are_complete_and_take_the_same_values() -> void:
 			equal(text.count("%"), key.count("%"), "percent signs in '%s'" % text)
 
 
+## The table can be complete and the game still not find a text, for example one with a line break.
+func test_the_game_finds_every_translation() -> void:
+	var before := TranslationServer.get_locale()
+	var rows := _rows()
+	var languages := Words.LANGUAGES.keys()
+	for i in range(1, languages.size()):
+		TranslationServer.set_locale(languages[i])
+		for key: String in rows:
+			equal(Words.t(key), String(rows[key][i - 1]).c_unescape(), "'%s' in %s" % [key, languages[i]])
+	TranslationServer.set_locale(before)
+
+
 ## Run tools/fonts/subset_noto.py when a character is missing.
 func test_the_fonts_have_every_character() -> void:
 	var rows := _rows()

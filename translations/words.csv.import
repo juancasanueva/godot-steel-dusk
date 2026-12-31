@@ -15,5 +15,5 @@ dest_files=["res://translations/words.de.translation", "res://translations/words
 
 compress=1
 delimiter=0
-unescape_keys=false
+unescape_keys=true
 unescape_translations=true

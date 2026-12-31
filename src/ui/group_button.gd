@@ -25,11 +25,17 @@ func setup(player: PlayerControl, group: int) -> void:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	_looks[false] = UiStyle.box(UiStyle.GLASS, 14, UiStyle.LINE)
 	_looks[true] = UiStyle.box(Color(0.40, 0.31, 0.55, 0.95), 14, UiStyle.AMBER, 2)
-	button_down.connect(func() -> void: _down = 0.0)
+	gui_input.connect(_on_touched)
 	pressed.connect(func() -> void:
 		if _down >= 0.0:
 			control.recall(number)
 		_down = -1.0)
+
+
+## Not button_down: it stays silent once after the button was hidden under a finger, like when holding it dissolves the group.
+func _on_touched(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		_down = 0.0
 
 
 ## A finger that goes up during a pause is never reported.

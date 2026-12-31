@@ -66,6 +66,20 @@ func _play() -> void:
 	await _touch_button(first, 0.7)
 	_expect(_numbers().is_empty() and control.selection.is_empty(), "so does holding without a selection, and nothing gets selected")
 
+	for i in 3:
+		control.select(pair)
+		await _settle()
+		await _touch_button(_plus())
+		await _touch_button(first, 0.7)
+		_expect(_numbers().is_empty(), "the only group dissolves while it is selected, every time: %d" % (i + 1))
+	await _touch_button(_plus())
+	control.select([])
+	await _touch_button(first)
+	_expect(control.selection == pair, "a new group with the number of a dissolved one answers the first tap")
+	await _touch_button(first, 0.7)
+	_expect(_numbers().is_empty(), "and the first hold after a tap")
+	control.select([])
+
 	control._key(_number_key(1, true))
 	_expect(control.groups.numbers().is_empty(), "the keyboard makes no group of nobody either")
 	control.select(pair)

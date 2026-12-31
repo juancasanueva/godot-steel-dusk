@@ -33,3 +33,4 @@ What the user agreed to: "Next, I'd build **vehicle groups for iPhone and iPad**
 - Ctrl and a number without a selection used to save an empty group. It does nothing now.
 - Tests (2026-12-31): 289 unit tests, ten scene tests, storing on four maps, all languages, 116 tests of the tools and 24 models pass.
 - User (2026-12-31, verbatim), after trying it in the Linux version: "merge it into main and push". Feature closed.
+- (2026-12-31, user, verbatim, on the iPad): "When I only havew one group, holding it does not disolve it". Holding hides the button under the finger, and Godot then leaves out the next `button_down` of that button. A new group with the same number ignored its first tap or hold. The button now listens to the touch itself. `tests/groups.tscn` dissolves the only group three times in a row.

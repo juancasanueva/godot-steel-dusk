@@ -4,6 +4,7 @@ extends "res://tests/field.gd"
 
 const PLUS := "Save the selection as a group (Ctrl and a number)"
 const SET := "Group %d set. Its button calls it back, and holding the button changes it"
+const HOLD := "Hold Shift and click a vehicle to add it to the selection or remove it"
 
 var _map_at := Vector2.ZERO
 
@@ -33,6 +34,25 @@ func _play() -> void:
 	_quiet_battle()
 	await _settle()
 	_expect(_numbers() == [1] and _map() == _map_at, "it goes along into the battle")
+
+	_expect(not main.settings.told_hold and not _shows(HOLD), "setting up says nothing about adding vehicles")
+	main.hud.toast("", 0.0)
+	main.settings.taught = false
+	control.select(_list([force[2]]))
+	_expect(not _shows(HOLD), "nor do the lessons get interrupted")
+	main.settings.taught = true
+	control.select(pair)
+	_expect(not _shows(HOLD), "nor is it news to somebody who has selected two")
+	main.hud.toast("Something else", 5.0)
+	control.select(_list([force[2]]))
+	_expect(_shows("Something else") and not main.settings.told_hold, "another message comes first")
+	main.hud.toast("", 0.0)
+	control.select(_list([force[2]]))
+	_expect(_shows(HOLD) and Settings.restore().told_hold, "the first single vehicle tells how to add others")
+	main.hud.toast("", 0.0)
+	control.select(_list([force[1]]))
+	_expect(not _shows(HOLD), "but only once")
+	control.select(pair)
 
 	var first: GroupButton = _buttons()[0]
 	var at: Vector2 = first.global_position

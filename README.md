@@ -185,6 +185,7 @@ Shots give a position away in any weather, and radar sees aircraft through all o
 | Zoom | Pinch with two fingers | Wheel |
 | Select a vehicle | Tap it | Click it |
 | Select several | Hold, then drag a box | Drag a box |
+| Add a vehicle to the selection, or remove it | Hold your finger on it | Shift and click it |
 | Select all of one type | Double tap | Double click |
 | Move | Tap the ground | Click the ground |
 | Attack | Tap an enemy | Click an enemy |
@@ -196,7 +197,7 @@ Shots give a position away in any weather, and radar sees aircraft through all o
 | Select all, centre on selection | Button beside the minimap | C, Space |
 | Save the selection as a group | The plus above the minimap | The plus, or Ctrl+1 to 9 |
 | Call a group, go there | Tap its button, tap it again | Click its button, or 1 to 9 |
-| Change a group | Hold its button: it takes the selection, or dissolves when nothing else is selected | The same, or Ctrl+1 to 9 |
+| Change a group, for example with one vehicle less | Hold its button: it takes the selection, or dissolves when nothing else is selected | The same, or Ctrl+1 to 9 |
 
 ![Four groups above the minimap, the first one selected](docs/groups.jpg)
 

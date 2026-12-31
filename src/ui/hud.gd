@@ -77,7 +77,8 @@ func setup(running: Battle, player: PlayerControl, file: MapFile, camera: RtsCam
 		_advise())
 	control.selection_changed.connect(func() -> void:
 		_show_commands()
-		_advise())
+		_advise()
+		_tell_about_holding())
 	control.acted.connect(_learn)
 	battle.unit_added.connect(func(unit: Unit) -> void:
 		if unit.faction == control.side:
@@ -158,6 +159,17 @@ func _tell_about_flags(_point: CapturePoint, change: String) -> void:
 	settings.told_flags = true
 	settings.store()
 	toast("Tap the circle of a flag you hold to build defences there" if DisplayServer.is_touchscreen_available() else "Click the circle of a flag you hold to build defences there", 8.0)
+
+
+## Nothing on the screen shows how to select a few vehicles of different types. It waits for the lessons and other messages.
+func _tell_about_holding() -> void:
+	if settings.told_hold or not settings.taught or battle.preparing or _toast_left > 0.0:
+		return
+	if control.selection.size() != 1 or control.selection[0].fixed or control.own_units().size() < 2:
+		return
+	settings.told_hold = true
+	settings.store()
+	toast("Hold your finger on a vehicle to add it to the selection or remove it" if DisplayServer.is_touchscreen_available() else "Hold Shift and click a vehicle to add it to the selection or remove it", 8.0)
 
 
 func _tell_about_the_bridge(point: CapturePoint, change: String) -> void:

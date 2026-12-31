@@ -38,11 +38,11 @@ func _init(battle: Battle) -> void:
 # --- Money ------------------------------------------------------------------
 
 ## What a side may spend. Veterans cost nothing but take the place of ordinary vehicles, so a force does not grow with them.
-static func budget(side: String, veterans: Array) -> float:
+static func budget(side: String, veterans: Array, rewards := {}) -> float:
 	var ordinary: Array[String] = []
 	for role: String in ATTACK[0]:
 		ordinary.append(of(side, role))
-	return BUDGET - _price(ordinary) + _price(without(ordinary, veterans))
+	return BUDGET - _price(ordinary, rewards) + _price(without(ordinary, veterans), rewards)
 
 
 ## The vehicles still to buy when these veterans join: one of the same type less for each of them, or else the cheapest.
@@ -59,8 +59,8 @@ static func without(vehicles: Array[String], veterans: Array) -> Array[String]:
 	return out
 
 
-static func _price(ids: Array[String]) -> float:
-	return ids.reduce(func(sum: float, id: String) -> float: return sum + UnitCatalog.UNITS[id].cost, 0.0)
+static func _price(ids: Array[String], rewards: Dictionary) -> float:
+	return ids.reduce(func(sum: float, id: String) -> float: return sum + Rewards.price(id, rewards), 0.0)
 
 
 ## The vehicle or defence that a side has for a role.
@@ -166,7 +166,7 @@ func refusal(id: String) -> String:
 	var def: Dictionary = UnitCatalog.UNITS[id]
 	if _battle.mission and _battle.mission.refuses(id) != "":
 		return _battle.mission.refuses(id)
-	if _battle.sides[def.faction].supply < def.cost:
+	if _battle.sides[def.faction].supply < _battle.sides[def.faction].price(id):
 		return "Not enough supply"
 	if def.get("fixed", false):
 		if defences(def.faction) >= MOST_DEFENCES:
@@ -249,7 +249,7 @@ func place(id: String, at: Vector3, facing := INF, flag: CapturePoint = null) ->
 		facing = ahead(def.faction, at)
 	if problem(id, at, facing, [], flag) != "":
 		return null
-	_battle.sides[def.faction].spend(def.cost)
+	_battle.sides[def.faction].spend(_battle.sides[def.faction].price(id))
 	var unit := _battle.spawn(id, at, facing)
 	if flag:
 		_battle.build(unit)
@@ -260,7 +260,7 @@ func place(id: String, at: Vector3, facing := INF, flag: CapturePoint = null) ->
 func take_back(unit: Unit) -> bool:
 	if unit.rank > 0:
 		return false
-	_battle.sides[unit.faction].supply += unit.def.cost
+	_battle.sides[unit.faction].supply += _battle.sides[unit.faction].price(unit.id)
 	_battle.remove(unit)
 	return true
 

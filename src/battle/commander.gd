@@ -134,7 +134,7 @@ func _dig_in(id: String) -> bool:
 	var flag := _flag_to_hold()
 	if flag == null or _battle.deployment.defences(side) >= Deployment.MOST_DEFENCES:
 		return true
-	if _battle.sides[side].supply < UnitCatalog.UNITS[id].cost or not _battle.deployment.knows_road(side, flag):
+	if _battle.sides[side].supply < _battle.sides[side].price(id) or not _battle.deployment.knows_road(side, flag):
 		return false
 	_battle.deployment.dig_in(id, side, flag)
 	return true

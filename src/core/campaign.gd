@@ -38,7 +38,7 @@ func _init(land: Dictionary, player_side: String, path := PATH) -> void:
 		threat = marked
 	var kept: Variant = file.get_value("veterans", side, [])
 	if kept is Array:
-		_choose_veterans(kept)
+		veterans = _fit(kept).slice(0, VETERANS)
 
 
 func ids() -> Array[String]:
@@ -120,6 +120,8 @@ func settle(id: String, victory: bool, chance: float) -> Dictionary:
 	if before == "" and taken() >= FOOTHOLD and randf() < chance * (1.0 if victory else 1.5):
 		var open := _exposed()
 		open.erase(id)
+		# What gives the player something is worth more.
+		open += open.filter(func(place: String) -> bool: return Rewards.at(place) != "")
 		if not open.is_empty():
 			threat = open.pick_random()
 			out.threat = threat
@@ -132,20 +134,35 @@ func _exposed() -> Array[String]:
 	return _held.filter(func(id: String) -> bool: return _beside(id).any(func(other: String) -> bool: return holder(other) == UnitCatalog.opponent(side)))
 
 
-## Picks those who come along to the next battle from the vehicles that survived this one.
-func keep_veterans(survivors: Array) -> void:
-	_choose_veterans(survivors)
+## What the places in the hands of the player give, see Rewards.
+func rewards() -> Dictionary:
+	return Rewards.of(_held)
+
+
+## Picks those who come along to the next battle from the vehicles that survived this one. Each hospital adds the best of the lost ones.
+## Returns those who come along because of a hospital.
+func keep_veterans(survivors: Array, lost: Array = []) -> Array[Dictionary]:
+	var healed := _fit(lost).slice(0, rewards().get("hospital", 0))
+	var all := _fit(survivors) + healed
+	all.sort_custom(_is_better)
+	veterans = all.slice(0, VETERANS)
 	_store()
+	return veterans.filter(func(veteran: Dictionary) -> bool: return healed.any(func(entry: Dictionary) -> bool: return is_same(entry, veteran)))
 
 
-func _choose_veterans(from: Array) -> void:
-	veterans.clear()
+## The vehicles of this side that have a rank, the best first.
+func _fit(from: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	for entry: Variant in from:
 		if entry is Dictionary and entry.get("id") is String and entry.get("rank") is int and entry.get("dealt") is float and entry.rank > 0 \
 				and UnitCatalog.UNITS.get(entry.id, {}).get("faction") == side:
-			veterans.append({"id": entry.id, "rank": mini(entry.rank, Ballistics.RANK_DAMAGE.size() - 1), "dealt": entry.dealt})
-	veterans.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.dealt > b.dealt if a.rank == b.rank else a.rank > b.rank)
-	veterans = veterans.slice(0, VETERANS)
+			out.append({"id": entry.id, "rank": mini(entry.rank, Ballistics.RANK_DAMAGE.size() - 1), "dealt": entry.dealt})
+	out.sort_custom(_is_better)
+	return out
+
+
+static func _is_better(a: Dictionary, b: Dictionary) -> bool:
+	return a.dealt > b.dealt if a.rank == b.rank else a.rank > b.rank
 
 
 func taken() -> int:

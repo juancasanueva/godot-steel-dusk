@@ -54,12 +54,14 @@ var _wrecks: Array[Dictionary] = []
 var _turrets: Array[Dictionary] = []
 var _deploy_wait := {"nato": 0.0, "russia": 0.0}
 var _at_home: Array[Dictionary] = []  ## Veterans of the player that a mission has no use for.
+var _fallen: Array[Dictionary] = []  ## Vehicles with a rank that were destroyed: faction, id, rank and dealt.
 var _leaving: Array[Dictionary] = []  ## Vehicles that drive off the map.
 var _lines := {}
 
 
 ## With `saved`, from to_save(), an earlier battle goes on. Its map must not have been fought over yet.
 ## `plan` can name a `defender`, who holds the points near its base, and the `veterans` of the player.
+## `rewards` says for a side what the places of the campaign give it, see Rewards.
 ## With `mission` set, the defender has the task of the map instead, see Mission.
 ## A new battle waits for start(), so that the player can set up. Commanders do that at the last moment.
 func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBank, conditions: Weather = null, saved := {}, plan := {}) -> void:
@@ -105,6 +107,7 @@ func begin(map_world: MapWorld, faction: String, difficulty: int, audio: AudioBa
 	else:
 		for side: String in ["nato", "russia"]:
 			sides[side].supply = Deployment.BUDGET
+			sides[side].accept(plan.get("rewards", {}).get(side, {}))
 		if plan.get("mission", false):
 			mission = Mission.begin(self, data.meta.id, plan.defender)
 		elif plan.get("defender", "") != "":
@@ -139,7 +142,7 @@ func _welcome(veterans: Array) -> void:
 		var unit := spawn(veterans[i].id, slots[i])
 		unit.rank = veterans[i].rank
 		unit.dealt = veterans[i].dealt
-	sides[player].supply += Deployment.budget(player, here) - Deployment.BUDGET
+	sides[player].supply += Deployment.budget(player, here, sides[player].rewards) - Deployment.BUDGET
 
 
 ## Everyone has set up: the clock starts.
@@ -160,7 +163,7 @@ func start() -> void:
 
 ## Writes down what a new vehicle or defence has cost. Veterans come for free.
 func _book(unit: Unit, veteran := false) -> void:
-	sides[unit.faction].ledger.buy(unit.id, 0.0 if veteran else float(unit.def.cost))
+	sides[unit.faction].ledger.buy(unit.id, 0.0 if veteran else sides[unit.faction].price(unit.id))
 
 
 ## Battles stored before there was a ledger only know what is still there.
@@ -256,6 +259,15 @@ func survivors(side: String) -> Array[Dictionary]:
 	return out
 
 
+## The vehicles with a rank that a side has lost, for the hospitals of the campaign.
+func fallen(side: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for entry in _fallen:
+		if entry.faction == side:
+			out.append({"id": entry.id, "rank": entry.rank, "dealt": entry.dealt})
+	return out
+
+
 ## Everything needed to go on later. Wrecks, smoke and shots that are about to hit are left out.
 func to_save() -> Dictionary:
 	var living := units.filter(func(unit: Unit) -> bool: return unit.alive)
@@ -270,7 +282,7 @@ func to_save() -> Dictionary:
 		"points": points.map(func(point: CapturePoint) -> Dictionary: return point.to_save()),
 		"units": living.map(func(unit: Unit) -> Dictionary: return unit.to_save(numbers)),
 		"supports": supports.to_save(), "shells": shells.to_save(numbers),
-		"buildings": world.damage.to_save(), "props": world.props.to_save(), "mission": mission.to_save() if mission else {}, "at_home": _at_home.duplicate(true),
+		"buildings": world.damage.to_save(), "props": world.props.to_save(), "mission": mission.to_save() if mission else {}, "at_home": _at_home.duplicate(true), "fallen": _fallen.duplicate(true),
 	}
 
 
@@ -279,6 +291,7 @@ func _from_save(saved: Dictionary) -> void:
 	preparing = saved.get("preparing", false)
 	_deploy_wait = saved.deploy_wait.duplicate()
 	_at_home.assign(saved.get("at_home", []))
+	_fallen.assign(saved.get("fallen", []))
 	for side: String in sides:
 		sides[side].from_save(saved.sides[side])
 	for i in points.size():
@@ -464,7 +477,7 @@ func count(side: String) -> int:
 
 func can_deploy(id: String) -> bool:
 	var def: Dictionary = UnitCatalog.UNITS[id]
-	return not over and not preparing and sides[def.faction].supply >= def.cost and count(def.faction) < SideState.UNIT_LIMIT and _deploy_wait[def.faction] <= 0.0 \
+	return not over and not preparing and sides[def.faction].supply >= sides[def.faction].price(id) and count(def.faction) < SideState.UNIT_LIMIT and _deploy_wait[def.faction] <= 0.0 \
 		and (mission == null or mission.lets_deploy(def.faction))
 
 
@@ -472,7 +485,7 @@ func deploy(id: String) -> Unit:
 	if not can_deploy(id):
 		return null
 	var def: Dictionary = UnitCatalog.UNITS[id]
-	sides[def.faction].spend(def.cost)
+	sides[def.faction].spend(sides[def.faction].price(id))
 	_deploy_wait[def.faction] = DEPLOY_DELAY
 	var at: Vector3 = bases[def.faction]
 	for slot in navigator.formation(at, 24, 14.0):
@@ -830,6 +843,8 @@ func bury_the_dead() -> void:
 		if unit.inert:
 			_break_up(unit)
 			continue
+		if unit.rank > 0 and unit.fights():
+			_fallen.append({"faction": unit.faction, "id": unit.id, "rank": unit.rank, "dealt": unit.dealt})
 		var killer: Unit = unit.get_meta("killer") if unit.has_meta("killer") and is_instance_valid(unit.get_meta("killer")) else null
 		if not unit.fixed:
 			sides[unit.faction].lose_unit(unit.def.cost)

@@ -18,6 +18,8 @@ var kills := 0
 var losses := 0
 var damage_dealt := 0.0
 var ledger := Ledger.new()
+var rewards := {}  ## How many places of the campaign help this side, for each kind. See Rewards.
+var free_strikes := 0  ## Air strikes that cost nothing.
 var helicopters := 0  ## Destroyed ones of the enemy.
 var aces := 0  ## Own vehicles that have reached the highest rank in this battle.
 
@@ -32,6 +34,18 @@ func income(points: int) -> float:
 
 func earn(points: int, delta: float) -> void:
 	supply = minf(supply + income(points) * delta, 2000.0)
+
+
+## Takes what the places of the campaign give, once at the beginning.
+func accept(gifts: Dictionary) -> void:
+	rewards = gifts.duplicate()
+	free_strikes = rewards.get("airport", 0)
+	supply += Rewards.SUPPLY * rewards.get("port", 0)
+
+
+## What a vehicle, a defence or a strike costs this side now.
+func price(id: String) -> float:
+	return 0.0 if id == "airstrike" and free_strikes > 0 else Rewards.price(id, rewards)
 
 
 ## Strikes get ready again as time passes.
@@ -56,7 +70,7 @@ func lose_unit(cost: float) -> void:
 
 func to_save() -> Dictionary:
 	return {"supply": supply, "tickets": tickets, "cooldowns": cooldowns.duplicate(), "kills": kills, "losses": losses, "damage_dealt": damage_dealt,
-		"helicopters": helicopters, "aces": aces, "ledger": ledger.to_save()}
+		"helicopters": helicopters, "aces": aces, "ledger": ledger.to_save(), "rewards": rewards.duplicate(), "free_strikes": free_strikes}
 
 
 func from_save(saved: Dictionary) -> void:
@@ -69,6 +83,8 @@ func from_save(saved: Dictionary) -> void:
 	helicopters = saved.helicopters
 	aces = saved.aces
 	ledger.from_save(saved.get("ledger", {}))
+	rewards = saved.get("rewards", {}).duplicate()
+	free_strikes = saved.get("free_strikes", 0)
 
 
 static func bleed(first: SideState, second: SideState, first_points: int, second_points: int, delta: float) -> void:

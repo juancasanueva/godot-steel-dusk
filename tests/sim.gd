@@ -1,10 +1,18 @@
 extends Node3D
-## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds [seed [hour weather [defender [level [strength [supply]]]]]]
+## Unattended battle between two commanders: godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- map seconds [seed [hour weather [defender [level [strength [supply]]]]]] [rewards=side:place,place]
 ## With a level (0 to 2) it is the mission of the map: the defender is an average commander, the level is that of its enemy, and it gets the supply on top.
+## The rewards are those that a side gets for holding these places of the campaign.
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	var rewards := {}
+	for arg in args.duplicate():
+		if arg.begins_with("rewards="):
+			args.remove_at(args.find(arg))
+			var places: Array[String] = []
+			places.assign(arg.get_slice(":", 1).split(","))
+			rewards[arg.trim_prefix("rewards=").get_slice(":", 0)] = Rewards.of(places)
 	seed(int(args[2]) if args.size() > 2 else 7)
 	var file := MapFile.open(args[0])
 	var data := MapData.from_file(file)
@@ -20,7 +28,7 @@ func _ready() -> void:
 		weather = Weather.new(float(args[3]), args[4], args[4] in ["snow", "blizzard"], int(args[2]))
 		weather.changing = false
 	var raid := args.size() > 6 and Mission.at(args[0]) == "raid"
-	battle.begin(world, "", int(args[6]) if raid else 1, audio, weather, {}, {"defender": args[5] if args.size() > 5 else "", "mission": args.size() > 6})
+	battle.begin(world, "", int(args[6]) if raid else 1, audio, weather, {}, {"defender": args[5] if args.size() > 5 else "", "mission": args.size() > 6, "rewards": rewards})
 	if raid:
 		_lead_a_raid(battle, args)
 	elif args.size() > 6:

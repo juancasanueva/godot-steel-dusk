@@ -28,7 +28,7 @@ func ready_in(side: String, id: String) -> float:
 
 
 func can_call(side: String, id: String) -> bool:
-	return not battle.over and ready_in(side, id) <= 0.0 and battle.sides[side].supply >= UnitCatalog.SUPPORTS[id].cost
+	return not battle.over and ready_in(side, id) <= 0.0 and battle.sides[side].supply >= battle.sides[side].price(id)
 
 
 ## Headquarters are out of bounds, so nobody loses the starting force to an opening strike. Drones may look.
@@ -51,9 +51,13 @@ func call_in(side: String, id: String, at: Vector3) -> bool:
 	if not can_call(side, id) or not allows(side, id, at):
 		return false
 	var def: Dictionary = UnitCatalog.SUPPORTS[id]
-	battle.sides[side].spend(def.cost)
-	battle.sides[side].ledger.buy(id, def.cost)
-	battle.sides[side].cooldowns[id] = def.cooldown
+	var caller: SideState = battle.sides[side]
+	var price := caller.price(id)
+	caller.spend(price)
+	caller.ledger.buy(id, price)
+	if price == 0.0:
+		caller.free_strikes -= 1
+	caller.cooldowns[id] = def.cooldown
 	at = battle.data.on_ground(at)
 	match id:
 		"drone":

@@ -103,7 +103,7 @@ Eight places give you something for as long as you hold them. A green sign marks
 |------|--------|------|
 | Anchor: port | Hamburg, Wismar | 100 more supply to set up your force |
 | Aircraft: airport | Frankfurt, Berlin | One free air strike |
-| Chimney: factory | Cologne, Görlitz | Your battle tank, the Leopard 2A7 or the T-90M, costs 30 less |
+| Chimney: factory | Cologne, Görlitz | Your battle tank, the Leopard 2A7 or the T-90M, costs 20 less |
 | Cross: hospital | Tübingen, Dresden | The best vehicle with a rank that you lose comes back for the next battle |
 
 A place counts from the next battle after you took it. If it falls, its reward is gone too. The enemy gets no rewards, and skirmishes have none.

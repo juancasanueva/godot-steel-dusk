@@ -26,7 +26,7 @@ static func of(rewards: Dictionary) -> RewardsRow:
 
 static func sign_of(kind: String, size_: float) -> TextureRect:
 	var out := TextureRect.new()
-	out.texture = UiStyle.icon(Rewards.KINDS[kind].icon) if kind != "" else null
+	out.texture = UiStyle.icon(Rewards.KINDS[kind].icon)
 	out.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	out.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	out.custom_minimum_size = Vector2(size_, size_)

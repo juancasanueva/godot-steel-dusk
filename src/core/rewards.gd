@@ -5,7 +5,7 @@ extends RefCounted
 const PLACES := {"hamburg": "port", "wismar": "port", "frankfurt": "airport", "berlin": "airport",
 	"cologne": "factory", "goerlitz": "factory", "tuebingen": "hospital", "dresden": "hospital"}
 const SUPPLY := 100.0  ## More to set up the force, for every port.
-const CHEAPER := 30.0  ## The battle tank, for every factory.
+const CHEAPER := 20.0  ## The battle tank, for every factory.
 const KINDS := {
 	"port": {"icon": "port", "name": "Port", "about": "Port: %d more supply to set up your force"},
 	"airport": {"icon": "airstrike", "name": "Airport", "about": "Airport: one free air strike in every battle"},

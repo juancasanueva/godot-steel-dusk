@@ -89,12 +89,29 @@ func _play() -> void:
 			main.battle.sides[side].ledger.lose(id)
 	await _finish(true)
 	await _measure("victory")
+	await _measure_the_longest_result()
 	for language: String in Words.LANGUAGES:
 		Words.apply(language)
 		_expect(_press("Battle report"), "the report opens")
 		await _measure(language + ": report")
 		_press("Done")
 		await get_tree().process_frame
+
+
+## A place won and another one lost, each with its reward, a veteran from the hospital and medals, all at once.
+func _measure_the_longest_result() -> void:
+	var report := {"taken": "hamburg", "lost": "tuebingen", "threat": "", "back": [{"id": "m1a2", "rank": 3, "dealt": 2000.0}, {"id": "leopard2a7", "rank": 3, "dealt": 1800.0}]}
+	var earned: Array[Dictionary] = []
+	for id: String in Medals.LIST.keys().slice(0, 4):
+		earned.append({"id": id, "level": 1})
+	var before := main._modal
+	for language: String in Words.LANGUAGES:
+		Words.apply(language)
+		main._modal = Dialogs.finished(main.battle, "nato", main.campaign, "attack", report, earned, {"restart": func() -> void: pass, "leave": func() -> void: pass, "report": func() -> void: pass})
+		main._layer.add_child(main._modal)
+		await _measure(language + ": the longest result")
+		main._modal.queue_free()
+	main._modal = before
 
 
 ## Everything a mission says, in every language.

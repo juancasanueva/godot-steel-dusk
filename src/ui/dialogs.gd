@@ -187,6 +187,8 @@ static func finished(battle: Battle, winner: String, campaign: Campaign, kind: S
 	button(row, "Campaign map" if again or not won else "Continue", actions.leave, not again)
 	for each: Button in row.get_children():
 		each.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if column.get_child_count() > 10:  # So much news that it would not fit on a phone.
+		column.add_theme_constant_override("separation", 5)
 	return parts[0]
 
 

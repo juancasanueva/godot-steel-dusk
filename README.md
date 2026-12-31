@@ -88,18 +88,31 @@ Guns at your flags alone do not stop **Ace**. It gathers a group out of their re
 
 - BLUE attacks from the west, RED from the east. Each side has its own campaign, and progress is saved after every victory.
 - Only places that touch your own ground can be attacked. A victory takes the place and moves the front line. After a defeat the line stays where it was.
-- The enemy strikes back. After a battle it may march on one of your places at the front, more often under a better commander and after a failed attack. **Defend** the place in your next battle, where you start with the two points near your base, or it falls.
+- The enemy strikes back. After a battle it may march on one of your places at the front, more often under a better commander and after a failed attack. **Defend** the place in your next battle, where you start with the two points near your base, or it falls. Places with a reward are twice as likely to be its target.
 - Your three best surviving vehicles with a rank are veterans. They wait at your headquarters before your next battle and keep their rank for as long as they survive.
 - You can leave a battle at any time, or close the game. The place then offers **Resume battle**, which opens it paused. Only one battle waits; attacking elsewhere gives it up, after a question.
 - The campaign is won when all of Germany is yours. **Start over** gives everything back.
 - Drag the map to move it, and pinch or scroll to zoom.
 - The game speaks the language of the device, or English when it has no translation for it. The flag in the menu opens all of them: English, German, Spanish, French, Italian, Portuguese, Dutch, Polish, Czech, Turkish, Russian, Chinese, Japanese and Korean.
 
+#### Rewards
+
+Eight places give you something for as long as you hold them. A green sign marks them on the map, and the card of the place says what it is. Two places of the same kind add up.
+
+| Sign | Places | What you get in every battle of the campaign |
+|------|--------|------|
+| Anchor: port | Hamburg, Wismar | 100 more supply to set up your force |
+| Aircraft: airport | Frankfurt, Berlin | One free air strike |
+| Chimney: factory | Cologne, Görlitz | Your battle tank, the Leopard 2A7 or the T-90M, costs 30 less |
+| Cross: hospital | Tübingen, Dresden | The best vehicle with a rank that you lose comes back for the next battle |
+
+A place counts from the next battle after you took it. If it falls, its reward is gone too. The enemy gets no rewards, and skirmishes have none.
+
 ### Missions
 
 ![The bridge of Friedrichstadt under attack, with the countdown at the top](docs/mission.jpg)
 
-A small sign on the campaign map marks a place where the attack is a mission: a bridge for Friedrichstadt and Dresden, a truck for Leer and Wismar, a flame for the Fulda Gap and Straubing. In a mission tickets do not count, and a counter-attack on one of these places is an ordinary battle.
+A white sign on the campaign map marks a place where the attack is a mission: a bridge for Friedrichstadt and Dresden, a truck for Leer and Wismar, a flame for the Fulda Gap and Straubing. In a mission tickets do not count, and a counter-attack on one of these places is an ordinary battle.
 
 **Hold the bridge.** Your spearhead has already taken the bridge in the middle of the map. Set up around it and hold it for six minutes until help arrives.
 
@@ -243,6 +256,7 @@ To add a place:
 1. Add an entry to `tools/mapgen/maps.json` with its name, latitude, longitude and `kind`: `city`, `town` or `fields`.
 2. Build it. The output names the five control points that were found. If one does not suit the battle, list better ones under `objectives`, by their name in OpenStreetMap.
 3. Build the campaign map. The place gets its own territory, and the ones around it shrink.
+4. If holding it should bring a reward, add it to `PLACES` in `src/core/rewards.gd`.
 
 In a town, both bases are placed so that the control points are equally far away for both sides. To check a new battlefield, run about 20 unattended battles with different seeds (see Test). Fewer say little, because single battles differ a lot.
 Territories are made of real districts, and each district joins the nearest place, so the front line adapts by itself.
@@ -257,6 +271,7 @@ XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/flow.tscn      
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/setup.tscn           # setting up before a battle
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/field.tscn           # building at a flag during the battle
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/war.tscn             # counter-attacks and veterans
+XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/rewards.tscn         # rewards of the campaign
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/skirmish.tscn        # skirmishes
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/bridge.tscn          # the bridge mission
 XDG_DATA_HOME=$(mktemp -d) godot --headless --path . res://tests/convoy.tscn          # the convoy mission
@@ -273,6 +288,7 @@ godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 900 7 19.5
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- dresden 520 7 19 clear nato 1 # the bridge mission of BLUE, against an average enemy
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- leer 520 7 19 clear russia 2 # the convoy of RED, against Ace
 godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- fulda 520 7 19 clear nato 1 # the raid of BLUE. RAID=mbt,mbt,ifv sets the vehicles that come along
+godot --headless --fixed-fps 20 --path . res://tests/sim.tscn -- berlin 1500 7 rewards=nato:hamburg,cologne # BLUE with the rewards of two places
 godot --headless --fixed-fps 20 --path . res://tests/duel.tscn -- fulda 7 nato 2     # a player who digs in at three flags against Ace: map, seed, side of the player, level
 godot --headless --fixed-fps 20 --path . res://tests/strikes.tscn -- fulda 30       # SAMs against air strikes
 ```

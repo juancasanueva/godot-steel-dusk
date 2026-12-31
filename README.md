@@ -155,7 +155,8 @@ Fifteen medals reward what you do in the campaign and in skirmishes, six of them
 | Map | Ground |
 |-----|--------|
 | Berlin, Hamburg, Cologne, Frankfurt, Dresden | City centres |
-| Rothenburg, Tübingen, Straubing, Torgau, Görlitz, Wismar, Leer, Friedrichstadt | Small towns: town walls, market squares, rivers and canals |
+| Rothenburg, Tübingen, Straubing, Torgau, Görlitz, Wismar, Leer, Friedrichstadt | Old towns: town walls, market squares, rivers and canals |
+| Ummerstadt | A little town with few buildings among open fields |
 | Fulda Gap, Magdeburg Börde | Open fields, villages, wind farm |
 
 ![Cologne, tanks in front of the cathedral](docs/cologne.jpg)
@@ -263,6 +264,8 @@ In a town, both bases are placed so that the control points are equally far away
 Territories are made of real districts, and each district joins the nearest place, so the front line adapts by itself.
 
 Cities are drawn larger than life so that tanks fit the small streets: 1.4 times wider and 1.2 times taller (`CITY_SCALE` in `tools/mapgen/build.py`). Towns have narrower lanes and lower houses: 1.6 and 1.3 (`TOWN_SCALE`). Fields keep their real size.
+
+Many small rivers are only a line in OpenStreetMap, and the maps leave them out. With `"brooks": 6` in `maps.json` they are drawn six real metres wide. Vehicles ford them.
 
 ## Test
 

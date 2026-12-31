@@ -11,7 +11,7 @@ const ATTACK := {"Deutsch": "Angreifen", "Español": "Atacar", "Italiano": "Atta
 
 
 func _play() -> void:
-	for id: String in ["cologne", "fulda", "frankfurt"]:
+	for id: String in ["cologne", "fulda", "ummerstadt", "frankfurt"]:
 		main.campaign.settle(id, true, 0.0)
 	main.campaign.threat = "fulda"
 	main.campaign.keep_veterans([{"id": "bradley", "rank": 3, "dealt": 1900.0}, {"id": "leopard2a7", "rank": 3, "dealt": 1800.0}, {"id": "ah64", "rank": 3, "dealt": 1700.0}])

@@ -224,5 +224,21 @@
       "Ursulinenkirche",
       "Amtsgericht Straubing"
     ]
+  },
+  {
+    "id": "ummerstadt",
+    "name": "Ummerstadt",
+    "subtitle": "Little town among open fields",
+    "kind": "town",
+    "lat": 50.2593,
+    "lon": 10.8117,
+    "brooks": 6,
+    "objectives": [
+      {"name": "Sports Ground", "kind": "park", "x": -145, "y": 332},
+      {"name": "Rodach Bridge", "kind": "transit", "x": -190, "y": -50},
+      {"name": "Marktplatz", "kind": "civic", "x": 37, "y": 16},
+      {"name": "Schelmsrangen", "kind": "park", "x": 190, "y": 265},
+      {"name": "Alte Töpferei", "kind": "culture", "x": 262, "y": -18}
+    ]
   }
 ]

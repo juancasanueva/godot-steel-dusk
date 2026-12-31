@@ -177,7 +177,7 @@ def build(config: dict) -> str:
     wanted, central = config.get("objectives", []), places.places(data, 640 / scale)
     if missing := places.unknown(central, wanted):
         sys.exit(f"{map_id}: no place in reach is called {', '.join(missing)}. Check the names under objectives in {CONFIG.name}")
-    lc = landcover.build_landcover(data, half, play, kind, seed)
+    lc = landcover.build_landcover(data, half, play, kind, seed, config.get("brooks", 0.0))
     terrain, level = build_terrain(fetch.fetch_elevation(map_id, bbox), back.transform, half, lc.water,
                                    step=8.0 / scale, smooth={"city": 11.0, "town": 8.0, "fields": 5.0}[kind])
     landmarks = [{**m, **dict(zip("xy", forward.transform(m["lon"], m["lat"])))} for m in config.get("landmarks", [])]

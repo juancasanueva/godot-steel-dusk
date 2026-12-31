@@ -129,7 +129,7 @@ def minimap(raster: Raster, lc, solids, lamps_light: np.ndarray | None) -> np.nd
             paint(layer.shapes, tuple(c * 0.62 + p for c, p in zip(layer.colour, (18, 10, 34))))
     paint([lc.walk], (126, 108, 124))
     paint([lc.road], (176, 142, 140))
-    paint([lc.water], (58, 92, 142))
+    paint([lc.water, *(s for layer in lc.layers if layer.name == "brook" for s in layer.shapes)], (58, 92, 142))
     paint([lc.road.intersection(lc.water)] if not lc.water.is_empty else [], (196, 166, 156))
     paint([s.poly for s in solids], (70, 56, 82))
     if lamps_light is not None:

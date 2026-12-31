@@ -173,7 +173,7 @@ func test_a_hospital_brings_the_best_lost_veteran_back() -> void:
 	campaign.conquer("tuebingen")
 	equal(ids.call(campaign.keep_veterans(left, lost)), ["m1a2"], "back from the hospital")
 	equal(ids.call(campaign.veterans), ["m1a2", "leopard2a7"], "the best come first")
-	for id: String in ["fulda", "dresden"]:
+	for id: String in ["fulda", "ummerstadt", "dresden"]:
 		campaign.conquer(id)
 	equal(ids.call(campaign.keep_veterans(left, lost)), ["m1a2", "ah64"], "two hospitals")
 	equal(campaign.keep_veterans(left, []), [] as Array[Dictionary], "nobody was lost")

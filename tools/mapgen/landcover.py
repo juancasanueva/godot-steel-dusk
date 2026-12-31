@@ -33,7 +33,7 @@ COL = {
     "soil": (150, 122, 100), "sand": (212, 186, 146), "ballast": (128, 112, 112), "tie": (98, 84, 86),
     "rail": (214, 206, 208), "garden": (122, 134, 80), "track": (164, 138, 112), "yard": (160, 146, 144),
     "tartan": (176, 74, 58), "pitch": (92, 146, 62), "court": (74, 128, 190), "clay": (190, 98, 66),
-    "wall": (170, 158, 160), "parking_blue": (70, 130, 214),
+    "wall": (170, 158, 160), "parking_blue": (70, 130, 214), "brook": (126, 164, 160),
 }
 CROPS = [(214, 178, 92), (224, 196, 66), (118, 148, 66), (150, 116, 88), (196, 170, 112), (98, 134, 62), (178, 158, 86)]
 
@@ -202,7 +202,8 @@ def _courtyards(osm: OsmData, bounds):
     return shapely.union_all([p for p in polygons(blocks) if p.area > 1400]).simplify(0.4).intersection(bounds)
 
 
-def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int) -> Landcover:
+def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int, brooks: float = 0.0) -> Landcover:
+    """`brooks` is how wide streams are, in real metres, where OpenStreetMap only has a line. They are shallow and stop nobody."""
     rng = random.Random(seed)
     lc = Landcover()
     bounds, detail = box(-half, -half, half, half), box(-play, -play, play, play)
@@ -323,6 +324,9 @@ def build_landcover(osm: OsmData, half: float, play: float, kind: str, seed: int
                 lc.forest = merged
     if "plaza" in groups:
         add(Layer("plaza", 0.13, [shapely.union_all(groups["plaza"])], COL["plaza"], PAVING))
+    streams = [strip_round(f.geom, brooks) for f in osm.lines if f.tags.get("waterway") in {"stream", "river"} and not _underground(f.tags)] if brooks else []
+    if streams:
+        add(Layer("brook", 0.14, [shapely.union_all(streams).intersection(bounds).difference(lc.water).difference(road)], COL["brook"], PLAIN))
     if walks:
         add(Layer("path", 0.15, [shapely.union_all(walks).difference(road)], COL["path"], PLAIN))
     if tracks:

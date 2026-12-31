@@ -7,7 +7,7 @@ extends Node
 ##        map id (for start, wherever the front is) | choose id | take id... | threaten id | veterans id... | win | lose |
 ##        go place | follow unit | zoom d | yaw degrees | lens tilt | fight point | spawn place unit... | strike side id place | tickets side n | left s (of a mission) | crush radius |
 ##        weather hour kind [cold] | turn kind | lightning | own point [side] | supply side n | card id | hover x y | autopilot |
-##        alarm | wreck n (both of a raid) | blast metres place (an explosion with this splash) | frames s (how long they take, with --disable-vsync)
+##        group n first last (own vehicles, counted from 0) | alarm | wreck n (both of a raid) | blast metres place (an explosion with this splash) | frames s (how long they take, with --disable-vsync)
 
 var main: Main
 
@@ -136,6 +136,8 @@ func _run(step: PackedStringArray) -> void:
 				main.battle._process(0.05)
 				if i % 20 == 0:
 					await get_tree().process_frame
+		"group":
+			main.control.groups.put(int(step[1]), main.control.own_units().slice(int(step[2]), int(step[3]) + 1))
 		"go":
 			main.camera.jump_to(_place(step[1]))
 			await get_tree().create_timer(0.8).timeout

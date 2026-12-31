@@ -185,6 +185,8 @@ Shots give a position away in any weather, and radar sees aircraft through all o
 | Call a group, go there | Tap its button, tap it again | Click its button, or 1 to 9 |
 | Change a group | Hold its button: it takes the selection, or dissolves when nothing else is selected | The same, or Ctrl+1 to 9 |
 
+![Four groups above the minimap, the first one selected](docs/groups.jpg)
+
 ### Worth knowing
 
 - Split your force into groups. Their buttons show how many vehicles are left and how healthy they are, wherever the camera is.

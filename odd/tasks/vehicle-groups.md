@@ -32,4 +32,4 @@ What the user agreed to: "Next, I'd build **vehicle groups for iPhone and iPad**
 - Holding takes 0.45 seconds and fills the button, because it changes something. A finger that goes up during a pause does nothing.
 - Ctrl and a number without a selection used to save an empty group. It does nothing now.
 - Tests (2026-12-31): 289 unit tests, ten scene tests, storing on four maps, all languages, 116 tests of the tools and 24 models pass.
-- Next step: the user tries it in the Linux version. Merge and push only after their OK.
+- User (2026-12-31, verbatim), after trying it in the Linux version: "merge it into main and push". Feature closed.

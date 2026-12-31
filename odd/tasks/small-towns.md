@@ -18,7 +18,7 @@ Test runners: `cd tools && uv run pytest -q`, `godot --headless --path . -s test
 - [x] T1 (S1, S2, S4) Ummerstadt: the map, its control points, unattended battles. Route: inline. Evidence: `tools/tests/test_brooks.py` (RED, then 5 passed), 96 battles.
 - [x] T2 (S2, S5, S6) Ummerstadt on the campaign map, languages, README, all tests, a Linux version to try. Route: inline. Evidence: the tests in L9.
 - [x] T3 (S3-S6) Dömitz, Ornbau, Buckow and Tittmoning. Route: inline. Evidence: 96 battles in each, the tests in L15.
-- [x] T4 (S1) Two vehicles that meet in a kink of a narrow street no longer block each other. Route: inline. Evidence: `tests/test_driving.gd` (RED, then 10 passed).
+- [x] T4 (S1) Two vehicles that meet in a kink of a narrow street no longer block each other. Route: inline. Evidence: `tests/test_driving.gd` (RED, then all passed).
 
 ## Log
 
@@ -38,5 +38,6 @@ Test runners: `cd tools && uv run pytest -q`, `godot --headless --path . -s test
 - L14 In one battle in Dömitz vehicles stood in a gap between two houses for ten minutes. Two that meet head-on in a kink of a narrow street blocked each other for good, on every map. Now the one that notices first backs out for four seconds and the other has the right of way, like the trucks of a convoy. 80 meetings of two to four vehicles in that gap: about half ended in a block before, none does now (9 to 32 s). The battles in L12 were repeated with it where the result could change: Dömitz and Ornbau 96, Buckow 27 of 48, Tittmoning 25 of 48, Ummerstadt 29 of 48.
 - L15 Tests (2026-12-31): 311 unit tests, eleven scene tests, storing in the four towns, all languages, 126 tests of the tools pass. Pictures checked at 1600x900, the campaign map also on a phone and on an iPad. `docs/campaign.jpg` shows 20 places.
 - L16 An independent check of T4 (2026-12-31) found one new block: a vehicle that met a truck of a waiting convoy or a friend that had stopped to fire backed out again and again. It makes no room for those any more. Its three tests are in `tests/test_driving.gd` (two were RED). Of 16431 random meetings of two vehicles on all maps 106 do not end now, 503 before. 314 unit tests pass.
+- L17 Native review of T4 (2026-12-31): one reviewer, approved. One suggestion, not taken for now: a truck that has to wait while it backs out finishes the rest of its four seconds afterwards. Linux, Windows and macOS were exported from 70f62d5.
 - Risk: item 3 for T4 (all vehicles on all maps drive with this code): the previous behaviour is held by the tests for driving, convoys, raids and groups. T3: none, existing maps do not change, and a stored campaign keeps its places.
 - Next step: the user tries the four towns.

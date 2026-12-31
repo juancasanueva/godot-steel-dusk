@@ -3,7 +3,7 @@ extends RefCounted
 ## What the player has achieved over all battles. Medals with three goals come in bronze, silver and gold.
 
 const PATH := "user://medals.cfg"
-const BLITZ := 300.0  ## Seconds.
+const BLITZ := 480.0  ## Seconds.
 const HAIR := 50.0  ## Tickets.
 
 const LIST := {
@@ -15,7 +15,7 @@ const LIST := {
 	"gale": {"name": "Storm rider", "text": "Win in a thunderstorm or a blizzard", "icon": "weather_storm", "goals": [1, 5, 15]},
 	"ace": {"name": "Ace of aces", "text": "Beat the Ace commander", "icon": "medal", "goals": [1]},
 	"spotless": {"name": "Not one lost", "text": "Win without losing a vehicle", "icon": "tank", "goals": [1]},
-	"blitz": {"name": "Lightning war", "text": "Win within five minutes", "icon": "play", "goals": [1]},
+	"blitz": {"name": "Lightning war", "text": "Win within eight minutes", "icon": "play", "goals": [1]},
 	"hair": {"name": "By a hair", "text": "Win with fewer than 50 tickets left", "icon": "health", "goals": [1]},
 	"control": {"name": "Full control", "text": "Win while holding all five points", "icon": "locate", "goals": [1]},
 	"hunter": {"name": "Clear skies", "text": "Destroy three helicopters in one battle and win", "icon": "helicopter", "goals": [1]},

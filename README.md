@@ -10,7 +10,7 @@ Runs on iPhone, iPad, Linux, macOS and Windows, in 14 languages. Built with Godo
 1. Install [Godot 4.8](https://godotengine.org/download) and run `godot --path .` in this folder.
 2. Choose a side, then a place beside the front line, and press **Attack**.
 3. Place your vehicles behind the dashed line and press **Start battle**. **Auto** places them for you.
-4. Hold more control points than the enemy. Every point you hold more, and every vehicle you destroy, costs the enemy tickets. The side that runs out of tickets loses.
+4. Hold more control points than the enemy. Every point you hold more, and every vehicle you destroy, costs the enemy tickets. The side that runs out of its 1200 tickets loses.
 
 ### Setting up
 

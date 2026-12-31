@@ -109,6 +109,13 @@ func test_side_with_fewer_points_bleeds_tickets() -> void:
 	equal(nato.tickets, SideState.START_TICKETS, "even split does not bleed")
 
 
+func test_even_with_every_flag_a_battle_takes_a_while() -> void:
+	var nato := SideState.new("nato")
+	var russia := SideState.new("russia")
+	SideState.bleed(nato, russia, 5, 0, 360.0)
+	check(russia.tickets > 0.0, "tickets last for six minutes against all five flags")
+
+
 func test_losing_a_unit_costs_tickets_in_proportion() -> void:
 	var side := SideState.new("nato")
 	side.lose_unit(200.0)

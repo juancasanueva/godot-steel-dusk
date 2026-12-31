@@ -2,7 +2,7 @@ class_name SideState
 extends RefCounted
 ## Supply, tickets and battle statistics of one faction.
 
-const START_TICKETS := 600.0
+const START_TICKETS := 1200.0  ## They set how long a battle takes at least: more than six minutes against all five flags.
 const BASE_INCOME := 4.2
 const POINT_INCOME := 1.9
 const BLEED := 0.62

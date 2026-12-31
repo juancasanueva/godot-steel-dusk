@@ -26,11 +26,15 @@ func test_a_plain_victory_earns_nothing() -> void:
 
 
 func test_every_feat_earns_its_medal_once() -> void:
-	for feat: Array in [["ace", {"difficulty": 2}], ["spotless", {"losses": 0}], ["blitz", {"clock": 299.0}], ["hair", {"tickets": 49.0}], ["control", {"points": 5}],
+	for feat: Array in [["ace", {"difficulty": 2}], ["spotless", {"losses": 0}], ["blitz", {"clock": 479.0}], ["hair", {"tickets": 49.0}], ["control", {"points": 5}],
 			["hunter", {"helicopters": 3}], ["blue", {"won": true}], ["red", {"won": true, "side": "russia"}]]:
 		var medals := _fresh()
 		equal(_ids(medals.record(_battle(feat[1]))), [feat[0]], "medal for %s" % feat[1])
 		equal(_ids(medals.record(_battle(feat[1]))), [], "%s the second time" % feat[0])
+
+
+func test_a_lightning_war_ends_before_eight_minutes() -> void:
+	equal(_ids(_fresh().record(_battle({"clock": 480.0}))), [], "medals after eight minutes")
 
 
 func test_a_defeat_only_counts_what_was_destroyed() -> void:

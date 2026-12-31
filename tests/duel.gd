@@ -5,7 +5,7 @@ extends Node3D
 
 const DugIn := preload("res://tests/dug_in.gd")
 const Sim := preload("res://tests/sim.gd")
-const LIMIT := 1200.0
+const LIMIT := 2700.0
 
 
 func _ready() -> void:
